@@ -1,0 +1,4 @@
+<resources>
+    <style name="Theme.TailPrint" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="Theme.TailPrint.Share" parent="Theme.Material3.DayNight.Dialog" />
+</resources>

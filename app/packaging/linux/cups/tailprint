@@ -1,0 +1,118 @@
+#!/usr/bin/python3
+"""CUPS backend for TailPrint Time.
+
+Device URI:  tailprint://<server-key>/<printer>
+Servers are listed in /etc/tailprint-time/cups-servers.json (root:lp, mode 0640).
+Create queues with:  tailprint-time cups add
+"""
+import json
+import os
+import re
+import shlex
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+CONF = os.environ.get("TAILPRINT_CUPS_CONF", "/etc/tailprint-time/cups-servers.json")
+
+
+def log(prefix, msg):
+    sys.stderr.write(f"{prefix}: {msg}\n")
+    sys.stderr.flush()
+
+
+def parse_options(s):
+    try:
+        toks = shlex.split(s)
+    except ValueError:
+        toks = s.split()
+    out = {}
+    for t in toks:
+        k, _, v = t.partition("=")
+        out[k] = v
+    return out
+
+
+def want_duplex(o):
+    v = (o.get("sides") or o.get("Duplex") or "").lower()
+    if v in ("two-sided-long-edge", "duplexnotumble"):
+        return "long"
+    if v in ("two-sided-short-edge", "duplextumble"):
+        return "short"
+    return ""
+
+
+def want_mono(o):
+    return (o.get("print-color-mode", "").lower() == "monochrome"
+            or o.get("ColorModel", "").lower() in ("gray", "kgray", "mono")
+            or o.get("output-mode", "").lower() in ("monochrome", "process-monochrome"))
+
+
+def want_paper(o):
+    v = (o.get("PageSize") or o.get("media") or "").lower()
+    m = re.search(r"(?<![a-z0-9])(a3|a4|a5|a6|letter|legal|tabloid)(?![a-z0-9])", v)
+    return m.group(1) if m else ""
+
+
+def multipart(fields, filename, data):
+    boundary = uuid.uuid4().hex
+    parts = []
+    for k, v in fields.items():
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+                  f"Content-Type: application/pdf\r\n\r\n").encode())
+    parts.append(data)
+    parts.append(f"\r\n--{boundary}--\r\n".encode())
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def main(argv):
+    if len(argv) == 1:  # device discovery
+        print('network tailprint "Unknown" "TailPrint Time remote printer"')
+        return 0
+    if len(argv) not in (6, 7):
+        sys.stderr.write("Usage: tailprint job-id user title copies options [file]\n")
+        return 1
+    _, job_id, user, title, copies, options = argv[:6]
+    uri = urllib.parse.urlparse(os.environ.get("DEVICE_URI", ""))
+    key = urllib.parse.unquote(uri.netloc)
+    printer = urllib.parse.unquote(uri.path.lstrip("/"))
+    try:
+        with open(CONF, encoding="utf-8") as fh:
+            server = json.load(fh)["servers"][key]
+    except (OSError, KeyError, ValueError):
+        log("ERROR", f"Server '{key}' isn't configured. Run: tailprint-time cups add")
+        return 1
+
+    data = open(argv[6], "rb").read() if len(argv) == 7 else sys.stdin.buffer.read()
+    o = parse_options(options)
+    name = re.sub(r'[^\w .()-]', "_", title or "document")[:80] or "document"
+    fields = {"printer": printer, "copies": str(max(1, min(int(copies or 1), 99))),
+              "duplex": want_duplex(o), "mono": "true" if want_mono(o) else "false",
+              "paper": want_paper(o), "pages": "", "orientation": ""}
+    body, ctype = multipart(fields, name + ".pdf", data)
+    base = server["url"] if server["url"].startswith("http") else "http://" + server["url"]
+    req = urllib.request.Request(base.rstrip("/") + "/print", data=body, method="POST",
+                                 headers={"X-Token": server["token"], "Content-Type": ctype})
+    log("INFO", f"Sending to {server.get('name', key)} / {printer}")
+    try:
+        urllib.request.urlopen(req, timeout=300).read()
+    except urllib.error.HTTPError as e:
+        try:
+            detail = json.loads(e.read().decode()).get("detail", "")
+        except Exception:
+            detail = ""
+        msg = "Wrong token" if e.code == 401 else (detail or f"HTTP {e.code}")
+        log("ERROR", f"{server.get('name', key)}: {msg}")
+        return 1
+    except (urllib.error.URLError, OSError) as e:
+        log("ERROR", f"Can't reach {server.get('name', key)} ({e}). Is Tailscale on?")
+        return 6  # CUPS_BACKEND_RETRY
+    log("INFO", "Sent")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

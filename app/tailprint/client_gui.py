@@ -23,8 +23,9 @@ def f(size=14, bold=False):
 
 
 class ClientApp(ctk.CTk):
-    def __init__(self, files=()):
+    def __init__(self, files=(), delete_after=False):
         super().__init__()
+        self.delete_after = delete_after
         self.cfg = cl.ClientConfig()
         self.q = queue.Queue()
         self.files = []
@@ -41,6 +42,8 @@ class ClientApp(ctk.CTk):
         self.tabs.grid(row=0, column=0, sticky="nsew", padx=16, pady=(12, 4))
         self._build_print(self.tabs.add("Print"))
         self._build_servers(self.tabs.add("Servers"))
+        if IS_WIN:
+            self._build_vprinter(self.tabs.add("Virtual printer"))
         build_about(self.tabs.add("About ☕"), "Client")
         self.status = ctk.CTkLabel(self, text="", anchor="w", text_color=GREY)
         self.status.grid(row=1, column=0, sticky="ew", padx=24, pady=(0, 10))
@@ -312,6 +315,78 @@ class ClientApp(ctk.CTk):
         self.refresh_servers()
         self.say(f"Removed {server.name}")
 
+    # ------------------------------------------------------------ virtual printer tab (Windows)
+    def _build_vprinter(self, p):
+        p.grid_columnconfigure(0, weight=1)
+        ctk.CTkLabel(p, text="Print from any Windows app", font=f(17, True), anchor="w").grid(
+            row=0, column=0, sticky="w", padx=12, pady=(10, 2))
+        ctk.CTkLabel(p, anchor="w", justify="left", wraplength=640, text_color=GREY,
+                     text="Adds a printer called “TailPrint Time” to Windows. Choose it in the Print dialog of Word, "
+                          "Chrome, Photos… and the job opens here so you can pick the server and printer. "
+                          "A small helper in the system tray catches the jobs, so keep it running."
+                     ).grid(row=1, column=0, sticky="w", padx=12, pady=(0, 10))
+        self.vp_status = ctk.CTkLabel(p, text="Checking…", anchor="w", font=f(14, True))
+        self.vp_status.grid(row=2, column=0, sticky="w", padx=12, pady=4)
+        self.vp_auto = ctk.CTkSwitch(p, text="Skip this window: send straight to my default server & printer",
+                                     command=self._toggle_auto)
+        if self.cfg.data.get("agent_auto"):
+            self.vp_auto.select()
+        self.vp_auto.grid(row=3, column=0, sticky="w", padx=12, pady=8)
+        row = ctk.CTkFrame(p, fg_color="transparent")
+        row.grid(row=4, column=0, sticky="w", padx=8, pady=8)
+        for text, cmd, color in (("Install / repair printer…", self._vp_install, None),
+                                 ("Send a test page", self._vp_test, "gray40"),
+                                 ("Remove printer…", self._vp_remove, "gray40"),
+                                 ("Start helper", self._vp_start_agent, "gray40")):
+            kw = {"fg_color": color, "hover_color": "gray30"} if color else {}
+            ctk.CTkButton(row, text=text, command=cmd, **kw).pack(side="left", padx=4)
+        ctk.CTkLabel(p, anchor="w", justify="left", wraplength=640, text_color=GREY,
+                     text="Installing needs administrator approval (a Windows prompt appears)."
+                     ).grid(row=5, column=0, sticky="w", padx=12)
+        self._vp_refresh()
+
+    def _toggle_auto(self):
+        self.cfg.data["agent_auto"] = bool(self.vp_auto.get())
+        self.cfg.save()
+
+    def _vp_refresh(self):
+        from . import printer_win
+
+        def work():
+            st = printer_win.status()
+            text = {"installed": "✔ The “TailPrint Time” printer is installed",
+                    "missing": "✘ Not installed yet. Click “Install / repair printer…”"}.get(st, "Couldn't check the printer")
+            self.q.put(("vp_status", text))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _vp_install(self):
+        from . import printer_win
+        self.say("Waiting for administrator approval…" if printer_win.install() else "Install was cancelled")
+        self.after(6000, self._vp_refresh)
+
+    def _vp_remove(self):
+        from . import printer_win
+        printer_win.remove()
+        self.after(6000, self._vp_refresh)
+
+    def _vp_test(self):
+        from . import printer_win
+
+        def work():
+            try:
+                printer_win.send_test_page()
+                self.q.put(("status", "Test page sent. A print window should appear in a moment."))
+            except Exception as e:
+                self.q.put(("status", f"✘ Test failed: {e}"))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _vp_start_agent(self):
+        import subprocess
+        import sys
+        subprocess.Popen([sys.executable, "--agent"] if getattr(sys, "frozen", False)
+                         else [sys.executable, "-m", "tailprint.client_gui_main", "--agent"], close_fds=True)
+        self.say("Helper started (look for the cup in the system tray).")
+
     # ------------------------------------------------------------ main loop
     def poll(self):
         try:
@@ -327,7 +402,15 @@ class ClientApp(ctk.CTk):
                     if msg[1]:
                         self.cfg.data["last_printer"][self.server_menu.get()] = self.printer_menu.get()
                         self.cfg.save()
+                        if self.delete_after:      # job came from the virtual printer: tidy up the temp PDF
+                            for fp in self.files:
+                                try:
+                                    Path(fp).unlink()
+                                except OSError:
+                                    pass
                         self.clear_files()
+                elif kind == "vp_status":
+                    self.vp_status.configure(text=msg[1])
                 elif kind == "printers":
                     _, sname, names, default = msg
                     if sname == self.server_menu.get():

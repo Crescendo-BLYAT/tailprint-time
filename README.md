@@ -23,9 +23,19 @@ Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **A
 
 | Workflow | Produces |
 |---|---|
-| Build Windows installer | `TailPrintTime-Setup-1.1.0.exe` (choose Server, Client or both) |
-| Build Linux packages | `tailprint-time_1.1.0_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
+| Build Windows installer | `TailPrintTime-Setup-1.2.0.exe` (choose Server, Client or both) |
+| Build Linux packages | `tailprint-time_1.2.0_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
 | Build Android APK | `app-debug.apk` |
+
+## Print from any app (system print dialogs)
+| | How | Setup |
+|---|---|---|
+| **Android** | Appears in the normal Print menu of Chrome, Gallery, Docs, Files... | Open TailPrint Time → **Open Android printing settings** → turn on **TailPrint Time**. (Samsung: Settings → Connections → More connection settings → Printing.) |
+| **Windows** | A printer named **TailPrint Time** in every Print dialog | Tick "Add a TailPrint Time printer to Windows" in the installer (or Client → *Virtual printer* tab). A tray helper catches the job and opens the client window, or sends it straight to your default printer. |
+| **Linux** | One printer per server printer in LibreOffice, Firefox, GNOME/KDE apps... | `tailprint-time pair "<link>"` then `tailprint-time cups add` (asks for sudo once). Remove with `tailprint-time cups remove`. |
+
+Page range, copies, two-sided, colour/black & white and paper size from those dialogs are passed through.
+(`tailprint-time cups add` uses a printer description file; CUPS prints a "printer drivers are deprecated" notice, which is harmless today.)
 
 ## Windows
 Run the installer. **Server**: open "TailPrint Time Server", scan the QR from the phone app.
@@ -34,7 +44,7 @@ Any printer with a Windows driver works.
 
 ## Linux (Ubuntu, Debian, Mint, Raspberry Pi OS...)
 ```bash
-sudo apt install ./tailprint-time_1.1.0_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
+sudo apt install ./tailprint-time_1.2.0_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
 ```
 (Needs internet during install: it sets up its own Python environment in /opt/tailprint-time.
  Raspberry Pi OS Lite: `sudo apt install --no-install-recommends ./file.deb` skips the GUI libraries.)
@@ -67,9 +77,10 @@ Install the APK, open TailPrint Time → **Scan QR from computer**. Then in any 
 The server only accepts Tailscale addresses (100.64.0.0/10) and needs the token on every request.
 Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan on`).
 
-## Not included (yet)
-The client sends files; it isn't a system-wide virtual printer, so apps' normal Print dialogs can't target it.
-A Windows virtual printer / CUPS backend would be the next step.
+## Good to know
+- The Windows virtual printer uses Windows' built-in "Microsoft Print To PDF" driver with a file port. It needs that
+  Windows feature (on by default; the installer enables it if missing).
+- Jobs from the virtual printer are kept in `C:\ProgramData\TailPrintTime\jobs` for 3 days if you close the window.
 
 ## Support ☕
 Free to use. If it saves you a trip to the printer, you can buy me a coffee:

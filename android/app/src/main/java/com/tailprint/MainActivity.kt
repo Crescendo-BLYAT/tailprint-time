@@ -3,6 +3,7 @@ package com.tailprint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -34,6 +35,13 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.save).setOnClickListener { saveAndTest() }
         findViewById<Button>(R.id.scan).setOnClickListener { scanQr() }
+        findViewById<Button>(R.id.sysprint).setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_PRINT_SETTINGS))
+            } catch (e: Exception) {
+                status.text = "Open Settings and search for “Printing”, then turn on TailPrint Time."
+            }
+        }
         intent?.data?.let { applyPairing(it) }
 
         // Support / about links

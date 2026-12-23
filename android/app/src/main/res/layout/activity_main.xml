@@ -41,6 +41,15 @@
             android:layout_marginTop="16dp" android:textIsSelectable="true" />
 
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="28dp" android:text="Print from any app" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Turn on TailPrint Time in Android's printing settings. Then the normal Print menu in Chrome, Gallery, Docs and others lists your printers." />
+        <Button android:id="@+id/sysprint" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="Open Android printing settings" />
+
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginTop="36dp" android:text="Support the developer ☕"
             android:textSize="18sp" android:textStyle="bold" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -56,6 +65,6 @@
                 android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Reddit" />
         </LinearLayout>
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="Made by Crescendo · v1.1" android:alpha="0.6" />
+            android:layout_marginTop="8dp" android:text="Made by Crescendo · v1.2" android:alpha="0.6" />
     </LinearLayout>
 </ScrollView>

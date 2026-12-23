@@ -8,10 +8,12 @@ import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.Response
 import okio.BufferedSink
 import okio.source
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 data class PrintOptions(
@@ -89,6 +91,23 @@ object Api {
             .addFormDataPart("paper", o.paper)
             .addFormDataPart("pages", o.pages)
             .addFormDataPart("file", name, fileBody)
+            .build()
+        val req = Request.Builder().url("${base(s)}/print").header("X-Token", s.token).post(form).build()
+        client.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw Exception(errorOf(r))
+        }
+    }
+
+    /** Sends a ready PDF file (used by the Android print service). */
+    fun printFile(s: Server, file: File, name: String, o: PrintOptions) {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("printer", o.printer)
+            .addFormDataPart("copies", o.copies.toString())
+            .addFormDataPart("duplex", o.duplex)
+            .addFormDataPart("mono", o.mono.toString())
+            .addFormDataPart("paper", o.paper)
+            .addFormDataPart("pages", "")
+            .addFormDataPart("file", name, file.asRequestBody("application/pdf".toMediaTypeOrNull()))
             .build()
         val req = Request.Builder().url("${base(s)}/print").header("X-Token", s.token).post(form).build()
         client.newCall(req).execute().use { r ->

@@ -12,6 +12,10 @@ if [ "$1" = "configure" ]; then
     "$APP/venv/bin/python" -m compileall -q "$APP/lib" >/dev/null 2>&1 || true
     command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q || true
     command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t /usr/share/icons/hicolor 2>/dev/null || true
+    # let CUPS pick up the new "tailprint" backend
+    if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+        systemctl try-restart cups.service >/dev/null 2>&1 || true
+    fi
     echo "TailPrint Time installed. Try:  tailprint-time-server info    or    tailprint-time-gui"
 fi
 exit 0

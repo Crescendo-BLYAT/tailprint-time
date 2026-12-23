@@ -38,6 +38,9 @@ WRAP
         install -D -m 644 "$here/icons/tailprint-time-$s.png" \
             "$pkg/usr/share/icons/hicolor/${s}x${s}/apps/tailprint-time.png"
     done
+    # CUPS plug-in: backend + printer description (queues are created with `tailprint-time cups add`)
+    install -D -m 755 "$here/cups/tailprint" "$pkg/usr/lib/cups/backend/tailprint"
+    install -D -m 644 "$here/cups/tailprint.ppd" "$pkg/usr/share/tailprint-time/tailprint.ppd"
     install -m 644 "$here/tailprint-time.desktop" "$here/tailprint-time-server.desktop" "$pkg/usr/share/applications/"
     install -m 644 "$here/tailprint-time-server@.service" "$pkg/lib/systemd/system/"
 

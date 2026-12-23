@@ -3,6 +3,10 @@ import sys
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if "--agent" in argv:              # Windows: background helper for the virtual printer
+        from .agent import main as agent_main
+        agent_main()
+        return
     try:
         import tkinter  # noqa: F401
     except ImportError:
@@ -12,7 +16,7 @@ def main(argv=None):
     from .client_gui import ClientApp
     ctk.set_appearance_mode("system")
     ctk.set_default_color_theme("blue")
-    ClientApp([a for a in argv if not a.startswith("-")]).mainloop()
+    ClientApp([a for a in argv if not a.startswith("-")], delete_after="--delete-after" in argv).mainloop()
 
 
 if __name__ == "__main__":

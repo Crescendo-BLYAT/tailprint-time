@@ -51,6 +51,8 @@ Write-Host "==> PyInstaller: Server" -ForegroundColor Cyan
 Write-Host "==> PyInstaller: Client" -ForegroundColor Cyan
 & $py -m PyInstaller @common --name TailPrintTimeClient --icon "$app\tailprint\assets\icon.ico" `
     --distpath "$app\dist\client" --workpath "$app\build\client" `
+    --add-data "$here\scripts;scripts" `
+    --hidden-import pystray._win32 `
     "$here\entry_client_gui.py"
 
 Write-Host "==> Installer" -ForegroundColor Cyan

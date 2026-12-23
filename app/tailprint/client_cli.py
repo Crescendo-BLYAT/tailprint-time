@@ -71,6 +71,27 @@ def cmd_print(cfg, a):
     return 1 if failed else 0
 
 
+def cmd_cups(cfg, a):
+    from . import cups_setup
+    if a.action == "list":
+        qs = cups_setup.queues_for()
+        if not qs:
+            print("No TailPrint queues. Add some with: tailprint-time cups add")
+        for q, uri in qs:
+            print(f"  {q:<40} {uri}")
+        return
+    s = cfg.find(a.server)
+    if a.action == "add":
+        made = cups_setup.add(s, a.printer or None)
+        print(f"Added {len(made)} printer(s) from '{s.name}' to the system print dialogs:")
+        for q in made:
+            print(f"  {q}")
+        print("They now appear in LibreOffice, Firefox, GNOME/KDE apps... (Print -> choose the printer).")
+    else:
+        removed = cups_setup.remove(s.name)
+        print(f"Removed {len(removed)} printer(s) of '{s.name}'")
+
+
 def cmd_ping(cfg, a):
     s = cfg.find(a.server)
     names, _ = cl.list_printers(s)
@@ -94,6 +115,10 @@ def main(argv=None):
     sp = sub.add_parser("default", help="choose the default server"); sp.add_argument("name")
     sp = sub.add_parser("printers", help="list printers on a server"); sp.add_argument("-s", "--server")
     sp = sub.add_parser("ping", help="test the connection"); sp.add_argument("-s", "--server")
+    sp = sub.add_parser("cups", help="Linux: add/remove the server's printers in the system print dialogs")
+    sp.add_argument("action", choices=["add", "remove", "list"])
+    sp.add_argument("-s", "--server")
+    sp.add_argument("-p", "--printer", action="append", help="only this printer (repeatable)")
 
     sp = sub.add_parser("print", help="print one or more files")
     sp.add_argument("files", nargs="+")
@@ -109,7 +134,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     cfg = cl.ClientConfig()
     handlers = {"pair": cmd_pair, "add": cmd_add, "servers": cmd_servers, "remove": cmd_remove,
-                "default": cmd_default, "about": cmd_about, "printers": cmd_printers, "print": cmd_print, "ping": cmd_ping}
+                "default": cmd_default, "about": cmd_about, "cups": cmd_cups, "printers": cmd_printers, "print": cmd_print, "ping": cmd_ping}
     try:
         return handlers[a.cmd](cfg, a) or 0
     except cl.ClientError as e:

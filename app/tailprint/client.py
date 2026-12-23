@@ -41,7 +41,7 @@ def parse_pair_link(text: str) -> Server:
 class ClientConfig:
     def __init__(self):
         self.path = data_dir() / "client.json"
-        self.data = {"servers": [], "default": "", "last_server": "", "last_printer": {}}
+        self.data = {"servers": [], "default": "", "last_server": "", "last_printer": {}, "agent_auto": False}
         try:
             self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
         except Exception:

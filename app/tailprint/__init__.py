@@ -1,4 +1,4 @@
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 APP_NAME = "TailPrint Time"
 SERVER_NAME = "TailPrint Time Server"
 CLIENT_NAME = "TailPrint Time Client"

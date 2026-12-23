@@ -1,6 +1,6 @@
 ; Inno Setup 6 script: builds TailPrintTime-Setup-x.y.z.exe  (Server + Client, pick during setup)
 #define MyAppName "TailPrint Time"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define ServerExe "TailPrintTimeServer.exe"
 #define ClientExe "TailPrintTimeClient.exe"
 
@@ -42,10 +42,12 @@ Name: "client"; Description: "TailPrint Time Client: print files on another comp
 
 [Tasks]
 Name: "desktopicon"; Description: "Create desktop shortcuts"; Flags: unchecked
+Name: "virtualprinter"; Description: "Add a ""TailPrint Time"" printer to Windows, so any app can print to a TailPrint Time server"; Components: client
 
 [Files]
 Source: "..\..\dist\server\TailPrintTimeServer\*"; DestDir: "{app}\server"; Components: server; Flags: recursesubdirs ignoreversion createallsubdirs
 Source: "..\..\dist\client\TailPrintTimeClient\*"; DestDir: "{app}\client"; Components: client; Flags: recursesubdirs ignoreversion createallsubdirs
+Source: "scripts\*"; DestDir: "{app}\client\scripts"; Components: client; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\TailPrint Time Server"; Filename: "{app}\server\{#ServerExe}"; Components: server
@@ -60,10 +62,18 @@ Name: "{sendto}\TailPrint Time"; Filename: "{app}\client\{#ClientExe}"; Componen
 ; Only Tailscale addresses (100.64.0.0/10) may reach the server port
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=TailPrint"; Flags: runhidden; Components: server
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=TailPrint dir=in action=allow protocol=TCP localport=8631 remoteip=100.64.0.0/10 profile=any"; Flags: runhidden; Components: server; StatusMsg: "Opening the firewall for Tailscale..."
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\client\scripts\install-printer.ps1"""; Flags: runhidden waituntilterminated; Components: client; Tasks: virtualprinter; StatusMsg: "Adding the TailPrint Time virtual printer..."
+Filename: "{app}\client\{#ClientExe}"; Parameters: "--agent"; Description: "Start the virtual printer helper now"; Components: client; Tasks: virtualprinter; Flags: nowait postinstall skipifsilent
 Filename: "{app}\server\{#ServerExe}"; Description: "Launch TailPrint Time Server"; Components: server; Flags: nowait postinstall skipifsilent
 Filename: "{app}\client\{#ClientExe}"; Description: "Launch TailPrint Time Client"; Components: client; Flags: nowait postinstall skipifsilent unchecked
 
+[Registry]
+; start the virtual-printer helper at sign-in (all users)
+Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "TailPrintTimeAgent"; ValueData: """{app}\client\{#ClientExe}"" --agent"; Flags: uninsdeletevalue; Components: client; Tasks: virtualprinter
+
 [UninstallRun]
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im {#ClientExe}"; Flags: runhidden; RunOnceId: "KillClient"
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\client\scripts\remove-printer.ps1"""; Flags: runhidden waituntilterminated; RunOnceId: "DelVirtualPrinter"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=TailPrint"; Flags: runhidden; RunOnceId: "DelFirewall"
 
 [Code]

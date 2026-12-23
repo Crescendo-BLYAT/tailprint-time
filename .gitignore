@@ -1,6 +1,9 @@
 .venv/
 build/
 dist/
-vendor/*.exe
-installer/Output/
+app/vendor/*.exe
+app/packaging/windows/Output/
 __pycache__/
+*.pyc
+.gradle/
+local.properties

@@ -39,5 +39,23 @@
 
         <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:textIsSelectable="true" />
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="36dp" android:text="Support the developer ☕"
+            android:textSize="18sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="TailPrint Time is free. If it saves you a trip to the printer, you can buy me a coffee." />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:orientation="horizontal">
+            <Button android:id="@+id/kofi" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:text="☕ Ko-fi" />
+            <Button android:id="@+id/paypal" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="PayPal" />
+            <Button android:id="@+id/reddit" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="Reddit" />
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="Made by Crescendo · v1.1" android:alpha="0.6" />
     </LinearLayout>
 </ScrollView>

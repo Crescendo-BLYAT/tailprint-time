@@ -1,0 +1,14 @@
+[Unit]
+Description=TailPrint Time server for %i
+Documentation=https://ko-fi.com/coffeetime_with_crescendo
+After=network-online.target tailscaled.service cups.service
+Wants=network-online.target
+
+[Service]
+User=%i
+ExecStart=/usr/bin/tailprint-time-server run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

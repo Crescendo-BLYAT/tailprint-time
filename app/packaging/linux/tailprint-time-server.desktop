@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TailPrint Time Server
+GenericName=Share printers over Tailscale
+Comment=Let phones and other computers print on this computer's printers
+Exec=tailprint-time-server-gui
+Icon=tailprint-time
+Terminal=false
+Categories=Office;Utility;
+Keywords=print;printer;tailscale;server;

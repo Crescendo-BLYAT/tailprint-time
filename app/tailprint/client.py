@@ -1,0 +1,130 @@
+"""TailPrint Time client core: talk to a TailPrint Time server (Windows app, Linux/Pi server, or the same API)."""
+import json
+import mimetypes
+import urllib.parse
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import requests
+
+from .paths import data_dir
+
+SUPPORTED_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".txt",
+                 ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".rtf"}
+
+
+class ClientError(Exception):
+    pass
+
+
+@dataclass
+class Server:
+    name: str
+    url: str
+    token: str
+
+    @property
+    def base(self) -> str:
+        u = self.url.strip().rstrip("/")
+        return u if u.startswith(("http://", "https://")) else f"http://{u}"
+
+
+def parse_pair_link(text: str) -> Server:
+    """tailprint://pair?name=..&url=host:port&token=..  (from the server's Status tab / `info`)."""
+    u = urllib.parse.urlparse(text.strip())
+    q = urllib.parse.parse_qs(u.query)
+    if u.scheme != "tailprint" or "url" not in q or "token" not in q:
+        raise ClientError("That isn't a TailPrint pairing link")
+    return Server((q.get("name") or ["Server"])[0], q["url"][0], q["token"][0])
+
+
+class ClientConfig:
+    def __init__(self):
+        self.path = data_dir() / "client.json"
+        self.data = {"servers": [], "default": "", "last_server": "", "last_printer": {}}
+        try:
+            self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+
+    def save(self):
+        self.path.write_text(json.dumps(self.data, indent=2), encoding="utf-8")
+
+    def servers(self) -> list:
+        return [Server(**s) for s in self.data["servers"]]
+
+    def add(self, server: Server):
+        items = [s for s in self.data["servers"] if s["name"].lower() != server.name.lower()]
+        items.append(asdict(server))
+        self.data["servers"] = items
+        if not self.data["default"]:
+            self.data["default"] = server.name
+        self.save()
+
+    def remove(self, name: str):
+        self.data["servers"] = [s for s in self.data["servers"] if s["name"].lower() != name.lower()]
+        if self.data["default"].lower() == name.lower():
+            self.data["default"] = self.data["servers"][0]["name"] if self.data["servers"] else ""
+        self.save()
+
+    def set_default(self, name: str):
+        self.data["default"] = name
+        self.save()
+
+    def find(self, name=None) -> Server:
+        servers = self.servers()
+        if not servers:
+            raise ClientError("No servers yet. Add one with: tailprint-time pair \"tailprint://pair?...\"")
+        if name:
+            for s in servers:
+                if name.lower() in (s.name.lower(), s.url.lower()):
+                    return s
+            raise ClientError(f"Unknown server '{name}'. Known: {', '.join(s.name for s in servers)}")
+        for s in servers:
+            if s.name.lower() == self.data["default"].lower():
+                return s
+        return servers[0]
+
+
+def _error_text(r: requests.Response) -> str:
+    if r.status_code == 401:
+        return "Wrong token"
+    if r.status_code == 403:
+        return "The server refused this computer (connect through Tailscale, or enable 'home Wi-Fi' on the server)"
+    try:
+        return r.json().get("detail") or f"HTTP {r.status_code}"
+    except Exception:
+        return r.text.strip()[:200] or f"HTTP {r.status_code}"
+
+
+def _request(method, server: Server, path: str, **kw):
+    try:
+        r = requests.request(method, server.base + path, headers={"X-Token": server.token}, **kw)
+    except requests.ConnectTimeout:
+        raise ClientError(f"Timed out reaching {server.name}. Is Tailscale on, and is the server running?")
+    except requests.ConnectionError:
+        raise ClientError(f"Can't reach {server.name} at {server.url}. Is Tailscale on, and is the server running?")
+    except requests.RequestException as e:
+        raise ClientError(str(e))
+    if not r.ok:
+        raise ClientError(_error_text(r))
+    return r
+
+
+def list_printers(server: Server):
+    """-> (printer names, default printer)"""
+    data = _request("GET", server, "/printers", timeout=(6, 30)).json()
+    return data.get("printers", []), data.get("default", "")
+
+
+def print_file(server: Server, path, printer="", copies=1, duplex="", mono=False, paper="", pages="",
+               orientation="") -> dict:
+    p = Path(path)
+    if not p.is_file():
+        raise ClientError(f"File not found: {p}")
+    mime = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+    data = {"printer": printer, "copies": str(int(copies)), "duplex": duplex, "mono": "true" if mono else "false",
+            "paper": paper, "pages": pages, "orientation": orientation}
+    with p.open("rb") as fh:
+        return _request("POST", server, "/print", data=data, files={"file": (p.name, fh, mime)},
+                        timeout=(8, 300)).json()

@@ -1,0 +1,20 @@
+Package: tailprint-time
+Version: @VERSION@
+Section: utils
+Priority: optional
+Architecture: @ARCH@
+Installed-Size: @SIZE@
+Depends: python3 (>= 3.9), python3-venv, python3-pip
+Recommends: python3-tk, cups-client, cups
+Suggests: libreoffice-writer, libreoffice-calc, libreoffice-impress, libnotify-bin
+Maintainer: Crescendo <noreply@localhost>
+Homepage: https://ko-fi.com/coffeetime_with_crescendo
+Description: Print from your phone or any computer over Tailscale (server + client)
+ TailPrint Time lets you print to a printer connected to another computer
+ or Raspberry Pi, from anywhere, over your Tailscale network.
+ .
+ Commands: tailprint-time-server (CLI server), tailprint-time-server-gui,
+ tailprint-time (CLI client), tailprint-time-gui.
+ .
+ Python dependencies are installed into /opt/tailprint-time/venv when the
+ package is configured (internet connection needed).

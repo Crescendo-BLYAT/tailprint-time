@@ -1,0 +1,134 @@
+"""tailprint-time: command-line client for a TailPrint Time server."""
+import argparse
+import sys
+
+from . import APP_NAME, LINKS, __version__
+from . import client as cl
+
+
+def cmd_pair(cfg, a):
+    s = cl.parse_pair_link(a.link)
+    if a.name:
+        s.name = a.name
+    cfg.add(s)
+    names, default = cl.list_printers(s)
+    print(f"Paired with '{s.name}' ({s.url}). Printers: {', '.join(names) or '(none enabled)'}")
+
+
+def cmd_add(cfg, a):
+    s = cl.Server(a.name, a.url, a.token)
+    names, default = cl.list_printers(s)  # verifies address + token before saving
+    cfg.add(s)
+    print(f"Added '{s.name}'. Printers: {', '.join(names) or '(none enabled)'}")
+
+
+def cmd_about(cfg, a):
+    print(f"{APP_NAME} client {__version__}, made by Crescendo\nFree to use. Like it? Buy me a coffee:")
+    for k, v in LINKS.items():
+        print(f"  {k:<7} {v}")
+
+
+def cmd_servers(cfg, a):
+    servers = cfg.servers()
+    if not servers:
+        print("No servers. Pair one with: tailprint-time pair \"tailprint://pair?...\"")
+    for s in servers:
+        mark = "*" if s.name.lower() == cfg.data["default"].lower() else " "
+        print(f"{mark} {s.name:<20} {s.url}")
+
+
+def cmd_remove(cfg, a):
+    cfg.remove(a.name)
+    print(f"Removed {a.name}")
+
+
+def cmd_default(cfg, a):
+    cfg.set_default(cfg.find(a.name).name)
+    print(f"Default server: {cfg.find(a.name).name}")
+
+
+def cmd_printers(cfg, a):
+    s = cfg.find(a.server)
+    names, default = cl.list_printers(s)
+    print(f"Printers on {s.name}:")
+    for n in names:
+        print(f"  {n}{'   (default)' if n == default else ''}")
+    if not names:
+        print("  (none enabled on the server)")
+
+
+def cmd_print(cfg, a):
+    s = cfg.find(a.server)
+    failed = 0
+    for f in a.files:
+        try:
+            r = cl.print_file(s, f, a.printer or "", a.copies, a.duplex or "", a.mono, a.paper or "",
+                              a.pages or "", a.orientation or "")
+            print(f"✔ {f} -> {r.get('printer', '')}")
+        except cl.ClientError as e:
+            failed += 1
+            print(f"✘ {f}: {e}", file=sys.stderr)
+    return 1 if failed else 0
+
+
+def cmd_ping(cfg, a):
+    s = cfg.find(a.server)
+    names, _ = cl.list_printers(s)
+    print(f"✔ {s.name} reachable, {len(names)} printer(s)")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="tailprint-time",
+                                 description=f"{APP_NAME} client: print files on a TailPrint Time server.")
+    ap.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sp = sub.add_parser("pair", help="add a server from its pairing link")
+    sp.add_argument("link")
+    sp.add_argument("--name", help="call the server something else")
+    sp = sub.add_parser("add", help="add a server by hand")
+    sp.add_argument("name"); sp.add_argument("url", help="host:port"); sp.add_argument("token")
+    sub.add_parser("servers", help="list saved servers")
+    sub.add_parser("about", help="version, support and links")
+    sp = sub.add_parser("remove", help="forget a server"); sp.add_argument("name")
+    sp = sub.add_parser("default", help="choose the default server"); sp.add_argument("name")
+    sp = sub.add_parser("printers", help="list printers on a server"); sp.add_argument("-s", "--server")
+    sp = sub.add_parser("ping", help="test the connection"); sp.add_argument("-s", "--server")
+
+    sp = sub.add_parser("print", help="print one or more files")
+    sp.add_argument("files", nargs="+")
+    sp.add_argument("-s", "--server", help="server name (default: your default server)")
+    sp.add_argument("-p", "--printer", help="printer name (default: the server's default)")
+    sp.add_argument("-n", "--copies", type=int, default=1)
+    sp.add_argument("--duplex", choices=["long", "short"], help="two-sided printing")
+    sp.add_argument("--mono", action="store_true", help="black & white")
+    sp.add_argument("--paper", choices=["a3", "a4", "a5", "a6", "letter", "legal"], help="paper size")
+    sp.add_argument("--pages", help="page range, e.g. 1-3,5")
+    sp.add_argument("--orientation", choices=["portrait", "landscape"])
+
+    a = ap.parse_args(argv)
+    cfg = cl.ClientConfig()
+    handlers = {"pair": cmd_pair, "add": cmd_add, "servers": cmd_servers, "remove": cmd_remove,
+                "default": cmd_default, "about": cmd_about, "printers": cmd_printers, "print": cmd_print, "ping": cmd_ping}
+    try:
+        return handlers[a.cmd](cfg, a) or 0
+    except cl.ClientError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
+def _run():
+    try:
+        return main()
+    except BrokenPipeError:  # e.g. `... | head`
+        try:
+            sys.stdout.close()
+        except Exception:
+            pass
+        return 0
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(_run())

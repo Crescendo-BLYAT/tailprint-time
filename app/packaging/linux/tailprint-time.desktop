@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TailPrint Time Client
+GenericName=Print over Tailscale
+Comment=Print files on a TailPrint Time server
+Exec=tailprint-time-gui %F
+Icon=tailprint-time
+Terminal=false
+Categories=Office;Utility;
+MimeType=application/pdf;image/png;image/jpeg;image/bmp;image/gif;image/tiff;image/webp;text/plain;application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.ms-excel;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-powerpoint;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.spreadsheet;application/vnd.oasis.opendocument.presentation;
+Keywords=print;printer;tailscale;remote;

@@ -1,0 +1,75 @@
+; Inno Setup 6 script: builds TailPrintTime-Setup-x.y.z.exe  (Server + Client, pick during setup)
+#define MyAppName "TailPrint Time"
+#define MyAppVersion "1.1.0"
+#define ServerExe "TailPrintTimeServer.exe"
+#define ClientExe "TailPrintTimeClient.exe"
+
+[Setup]
+AppId={{6F1B7C52-3D0A-4E8B-9C57-7A1E2B9D4F10}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher=Crescendo
+AppPublisherURL=https://ko-fi.com/coffeetime_with_crescendo
+AppSupportURL=https://www.reddit.com/user/Crescendo_BLYAT/
+DefaultDirName={autopf}\{#MyAppName}
+DefaultGroupName={#MyAppName}
+DisableProgramGroupPage=yes
+OutputDir=Output
+OutputBaseFilename=TailPrintTime-Setup-{#MyAppVersion}
+SetupIconFile=..\..\tailprint\assets\icon.ico
+UninstallDisplayIcon={app}\server\{#ServerExe}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+PrivilegesRequired=admin
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=yes
+RestartApplications=no
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Types]
+Name: "full"; Description: "Server and Client"
+Name: "server"; Description: "Server only (share this PC's printers)"
+Name: "client"; Description: "Client only (print to other computers)"
+Name: "custom"; Description: "Custom"; Flags: iscustom
+
+[Components]
+Name: "server"; Description: "TailPrint Time Server: share this PC's printers with phones and other computers"; Types: full server
+Name: "client"; Description: "TailPrint Time Client: print files on another computer's printer (adds 'Send to' menu)"; Types: full client
+
+[Tasks]
+Name: "desktopicon"; Description: "Create desktop shortcuts"; Flags: unchecked
+
+[Files]
+Source: "..\..\dist\server\TailPrintTimeServer\*"; DestDir: "{app}\server"; Components: server; Flags: recursesubdirs ignoreversion createallsubdirs
+Source: "..\..\dist\client\TailPrintTimeClient\*"; DestDir: "{app}\client"; Components: client; Flags: recursesubdirs ignoreversion createallsubdirs
+
+[Icons]
+Name: "{group}\TailPrint Time Server"; Filename: "{app}\server\{#ServerExe}"; Components: server
+Name: "{group}\TailPrint Time Client"; Filename: "{app}\client\{#ClientExe}"; Components: client
+Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\TailPrint Time Server"; Filename: "{app}\server\{#ServerExe}"; Components: server; Tasks: desktopicon
+Name: "{autodesktop}\TailPrint Time Client"; Filename: "{app}\client\{#ClientExe}"; Components: client; Tasks: desktopicon
+; right-click a file > Send to > TailPrint Time
+Name: "{sendto}\TailPrint Time"; Filename: "{app}\client\{#ClientExe}"; Components: client
+
+[Run]
+; Only Tailscale addresses (100.64.0.0/10) may reach the server port
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=TailPrint"; Flags: runhidden; Components: server
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=TailPrint dir=in action=allow protocol=TCP localport=8631 remoteip=100.64.0.0/10 profile=any"; Flags: runhidden; Components: server; StatusMsg: "Opening the firewall for Tailscale..."
+Filename: "{app}\server\{#ServerExe}"; Description: "Launch TailPrint Time Server"; Components: server; Flags: nowait postinstall skipifsilent
+Filename: "{app}\client\{#ClientExe}"; Description: "Launch TailPrint Time Client"; Components: client; Flags: nowait postinstall skipifsilent unchecked
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=TailPrint"; Flags: runhidden; RunOnceId: "DelFirewall"
+
+[Code]
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    // remove the "start with Windows" entry the server app created for the current user
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'TailPrint');
+end;

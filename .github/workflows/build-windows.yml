@@ -15,10 +15,10 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Build
-        working-directory: windows
+        working-directory: app/packaging/windows
         shell: powershell
         run: ./build.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: TailPrintTime-Setup
-          path: windows/installer/Output/*.exe
+          name: TailPrintTime-Windows-Setup
+          path: app/packaging/windows/Output/*.exe

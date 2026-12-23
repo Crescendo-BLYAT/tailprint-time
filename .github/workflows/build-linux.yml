@@ -1,0 +1,17 @@
+name: Build Linux packages
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build .deb for amd64, arm64 and armhf
+        run: bash app/packaging/linux/build-deb.sh all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TailPrintTime-Linux-deb
+          path: app/dist/deb/*.deb

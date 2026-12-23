@@ -1,58 +1,76 @@
-# TailPrint Time ☕🖨📱
+# TailPrint Time ☕🖨
 
-Print from your Android phone to any printer connected to your Windows PC (or Raspberry Pi), over Tailscale.
+Print from your phone or any computer to a printer connected to another computer or Raspberry Pi,
+from anywhere, over [Tailscale](https://tailscale.com). Free to use.
+
+| | Server (shares printers) | Client (prints to a server) |
+|---|---|---|
+| **Windows** | GUI + tray app | GUI + "Send to" menu |
+| **Linux (amd64) & Raspberry Pi** | GUI **and** command line, systemd service | GUI **and** command line |
+| **Android** | | Share menu → TailPrint Time |
 
 ```
-windows/     Windows app: GUI, tray icon, QR pairing, installer
-pi-server/   Raspberry Pi / Linux server (CUPS)
-android/     Android app (Share menu → TailPrint)
+app/        the Windows + Linux apps (Python)
+  tailprint/        shared code: server, client, GUIs, command-line tools
+  packaging/windows build.ps1 + installer.iss  (Server and Client in one setup.exe)
+  packaging/linux   build-deb.sh               (.deb for amd64, arm64, armhf)
+android/    the Android app
+.github/workflows/  GitHub builds all of it for you
 ```
 
-## 1. Windows app + installer
-You need a Windows machine to compile the installer (it can't be built on Mac/Linux).
+## Get the installers (GitHub does the compiling)
+Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **Actions** → pick a workflow → **Run workflow**:
 
-**Option A: on your laptop**
-1. Install Python 3.12: `winget install Python.Python.3.12`
-2. `cd windows` then `powershell -ExecutionPolicy Bypass -File build.ps1`
-3. Run `windows\installer\Output\TailPrintTime-Setup-1.0.0.exe`
+| Workflow | Produces |
+|---|---|
+| Build Windows installer | `TailPrintTime-Setup-1.1.0.exe` (choose Server, Client or both) |
+| Build Linux packages | `tailprint-time_1.1.0_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
+| Build Android APK | `app-debug.apk` |
 
-**Option B: GitHub (no local setup)**
-Create a (private) GitHub repo, upload everything in this zip (keep the `.github` folder), then
-Actions → "Build Windows installer" → Run workflow → download the artifact.
+## Windows
+Run the installer. **Server**: open "TailPrint Time Server", scan the QR from the phone app.
+**Client**: right-click any file → **Send to → TailPrint Time**, or open "TailPrint Time Client".
+Any printer with a Windows driver works.
 
-After installing, TailPrint Time lives in the system tray and starts with Windows.
-Open it → **Status** tab → scan the QR from the phone app.
+## Linux (Ubuntu, Debian, Mint, Raspberry Pi OS...)
+```bash
+sudo apt install ./tailprint-time_1.1.0_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
+```
+(Needs internet during install: it sets up its own Python environment in /opt/tailprint-time.
+ Raspberry Pi OS Lite: `sudo apt install --no-install-recommends ./file.deb` skips the GUI libraries.)
 
-Run from source for development: `cd windows; pip install -r requirements.txt; python run.py`
+**Server, command line**
+```bash
+tailprint-time-server printers            # what CUPS knows about; [x] = shared
+tailprint-time-server enable|disable|default NAME
+tailprint-time-server info                # address, token, pairing link + QR code in the terminal
+sudo systemctl enable --now tailprint-time-server@$USER   # run in the background, starts at boot
+```
+**Server, GUI:** `tailprint-time-server-gui` (or the app menu). Closing the window stops it.
+Use *either* the GUI *or* the systemd service, not both at once (same port).
 
-### Printer support
-TailPrint Time talks to the Windows print spooler, so **any printer with a working Windows driver works**:
-Epson, HP, Canon, Brother, Samsung, Xerox, Ricoh, Kyocera, Lexmark, Zebra/Dymo label printers, network/Wi-Fi/WSD
-printers and shared printers. If it prints from Notepad, it prints from TailPrint Time. Duplex, black & white,
-paper size, page range and copies are passed to the driver where the printer supports them.
+**Client, command line**
+```bash
+tailprint-time pair "tailprint://pair?name=...&url=...&token=..."     # link from the server's Status tab / `info`
+tailprint-time printers
+tailprint-time print report.pdf photo.jpg -n 2 --duplex long --mono --paper a4 --pages 1-3
+```
+**Client, GUI:** `tailprint-time-gui`, or right-click a file → Open With → TailPrint Time Client.
 
-Files: PDF, images (JPG/PNG/BMP/GIF/TIFF/WebP), TXT work out of the box.
-Word/Excel/PowerPoint/OpenDocument need LibreOffice (free) or Microsoft Office installed on the PC.
+Linux server needs CUPS (`sudo apt install cups`) with your printer added (http://localhost:631).
+Word/Excel/PowerPoint need LibreOffice. With ufw: `sudo ufw allow in on tailscale0 to any port 8631`.
 
-## 2. Raspberry Pi (optional)
-`cd pi-server && bash install_pi.sh`, then add your printer in CUPS (https://localhost:631/admin).
-Enter the printed token and `pi-name:8631` in the Android app (Server 2).
-
-## 3. Android app
-**Option A: GitHub builds the APK for you (no Android Studio)**
-Actions → "Build Android APK" → Run workflow → download `TailPrintTime-APK` → unzip → copy the `.apk` to your phone and
-open it (allow "install unknown apps" when asked).
-
-**Option B: Android Studio**
-Open `android/` (it creates the Gradle wrapper), run on your phone.
-
-Then: TailPrint Time → **Scan QR from computer**. In any app: **Share → TailPrint Time**.
+## Android
+Install the APK, open TailPrint Time → **Scan QR from computer**. Then in any app: Share → TailPrint Time.
 
 ## Security
-The server only accepts connections from Tailscale addresses (100.64.0.0/10), and every request needs the token.
-The installer opens the Windows Firewall port for Tailscale addresses only. "Allow home Wi-Fi" is off by default.
+The server only accepts Tailscale addresses (100.64.0.0/10) and needs the token on every request.
+Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan on`).
 
-## Troubleshooting
-- Windows logs/config: `%APPDATA%\TailPrint\` (Settings → "Open data folder")
-- Phone can't connect: Tailscale on both devices? Status tab shows a warning if Tailscale isn't connected. Try Settings → "Fix firewall".
-- Wrong printer showing: Printers tab → switch printers on/off for the phone, choose the default.
+## Not included (yet)
+The client sends files; it isn't a system-wide virtual printer, so apps' normal Print dialogs can't target it.
+A Windows virtual printer / CUPS backend would be the next step.
+
+## Support ☕
+Free to use. If it saves you a trip to the printer, you can buy me a coffee:
+[Ko-fi](https://ko-fi.com/coffeetime_with_crescendo) · [PayPal](https://paypal.me/CrescendoCoffeeTime) · [Reddit u/Crescendo_BLYAT](https://www.reddit.com/user/Crescendo_BLYAT/)

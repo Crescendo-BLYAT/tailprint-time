@@ -35,6 +35,17 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.save).setOnClickListener { saveAndTest() }
         findViewById<Button>(R.id.scan).setOnClickListener { scanQr() }
         intent?.data?.let { applyPairing(it) }
+
+        // Support / about links
+        listOf(
+            R.id.kofi to "https://ko-fi.com/coffeetime_with_crescendo",
+            R.id.paypal to "https://paypal.me/CrescendoCoffeeTime",
+            R.id.reddit to "https://www.reddit.com/user/Crescendo_BLYAT/"
+        ).forEach { (id, url) ->
+            findViewById<Button>(id).setOnClickListener {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

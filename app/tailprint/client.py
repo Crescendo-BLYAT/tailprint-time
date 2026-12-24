@@ -41,7 +41,7 @@ def parse_pair_link(text: str) -> Server:
 class ClientConfig:
     def __init__(self):
         self.path = data_dir() / "client.json"
-        self.data = {"servers": [], "default": "", "last_server": "", "last_printer": {}, "agent_auto": False}
+        self.data = {"servers": [], "default": "", "last_server": "", "last_printer": {}, "agent_auto": True, "prefs": {}}
         try:
             self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
         except Exception:
@@ -49,6 +49,16 @@ class ClientConfig:
 
     def save(self):
         self.path.write_text(json.dumps(self.data, indent=2), encoding="utf-8")
+
+    PREF_DEFAULTS = {"server": "", "printer": "", "copies": 1, "duplex": "", "mono": False, "paper": "", "orientation": ""}
+
+    def prefs(self) -> dict:
+        """Default server/printer/options used for jobs that are sent without asking."""
+        return {**self.PREF_DEFAULTS, **(self.data.get("prefs") or {})}
+
+    def set_prefs(self, **kw):
+        self.data["prefs"] = {**self.prefs(), **kw}
+        self.save()
 
     def servers(self) -> list:
         return [Server(**s) for s in self.data["servers"]]

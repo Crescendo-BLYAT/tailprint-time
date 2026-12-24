@@ -13,10 +13,15 @@ def main(argv=None):
         sys.exit("The GUI needs Tk. Install it with: sudo apt install python3-tk\n"
                  "(or use the command line version: tailprint-time)")
     import customtkinter as ctk
-    from .client_gui import ClientApp
     ctk.set_appearance_mode("system")
     ctk.set_default_color_theme("blue")
-    ClientApp([a for a in argv if not a.startswith("-")], delete_after="--delete-after" in argv).mainloop()
+    files = [a for a in argv if not a.startswith("-")]
+    if files:                          # opened with / sent to TailPrint Time: small print dialog
+        from .client_gui import JobDialog
+        JobDialog(files, delete_after="--delete-after" in argv).mainloop()
+    else:
+        from .client_gui import ClientApp
+        ClientApp().mainloop()
 
 
 if __name__ == "__main__":

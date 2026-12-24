@@ -5,7 +5,7 @@ from anywhere, over [Tailscale](https://tailscale.com). Free to use.
 
 | | Server (shares printers) | Client (prints to a server) |
 |---|---|---|
-| **Windows** | GUI + tray app | GUI + "Send to" menu |
+| **Windows** | GUI + tray app | GUI + virtual printer + "Send to" menu |
 | **Linux (amd64) & Raspberry Pi** | GUI **and** command line, systemd service | GUI **and** command line |
 | **Android** | | Share menu → TailPrint Time |
 
@@ -23,8 +23,8 @@ Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **A
 
 | Workflow | Produces |
 |---|---|
-| Build Windows installer | `TailPrintTime-Setup-1.2.0.exe` (choose Server, Client or both) |
-| Build Linux packages | `tailprint-time_1.2.0_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
+| Build Windows installer | `TailPrintTime-Setup-1.3.0.exe` (choose Server, Client or both) |
+| Build Linux packages | `tailprint-time_1.3.0_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
 | Build Android APK | `app-debug.apk` |
 
 ## Print from any app (system print dialogs)
@@ -39,12 +39,12 @@ Page range, copies, two-sided, colour/black & white and paper size from those di
 
 ## Windows
 Run the installer. **Server**: open "TailPrint Time Server", scan the QR from the phone app.
-**Client**: right-click any file → **Send to → TailPrint Time**, or open "TailPrint Time Client".
+**Client**: open "TailPrint Time Client", add your server (paste its pairing link), choose the default printer and options, and print from any app to the **TailPrint Time** printer. Jobs go straight to your printer (switch on "Ask me before sending" if you want a window each time). Right-click a file → **Send to → TailPrint Time** also works.
 Any printer with a Windows driver works.
 
 ## Linux (Ubuntu, Debian, Mint, Raspberry Pi OS...)
 ```bash
-sudo apt install ./tailprint-time_1.2.0_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
+sudo apt install ./tailprint-time_1.3.0_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
 ```
 (Needs internet during install: it sets up its own Python environment in /opt/tailprint-time.
  Raspberry Pi OS Lite: `sudo apt install --no-install-recommends ./file.deb` skips the GUI libraries.)
@@ -61,11 +61,13 @@ Use *either* the GUI *or* the systemd service, not both at once (same port).
 
 **Client, command line**
 ```bash
-tailprint-time pair "tailprint://pair?name=...&url=...&token=..."     # link from the server's Status tab / `info`
+tailprint-time pair "tailprint://pair?name=...&url=...&token=..."     # link from the server's Status page / `info`
 tailprint-time printers
 tailprint-time print report.pdf photo.jpg -n 2 --duplex long --mono --paper a4 --pages 1-3
+tailprint-time cups add        # add the server's printers to every app's Print dialog
 ```
-**Client, GUI:** `tailprint-time-gui`, or right-click a file → Open With → TailPrint Time Client.
+**Client, GUI:** `tailprint-time-gui` is a set-and-forget bridge: add servers, choose where jobs go and how they
+print (Printing page), check Status and Activity. Opening a file with it (right-click → Open With) shows a small print dialog.
 
 Linux server needs CUPS (`sudo apt install cups`) with your printer added (http://localhost:631).
 Word/Excel/PowerPoint need LibreOffice. With ufw: `sudo ufw allow in on tailscale0 to any port 8631`.

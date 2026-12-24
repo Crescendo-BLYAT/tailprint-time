@@ -1,6 +1,7 @@
 package com.tailprint
 
 import android.os.Handler
+import android.util.Log
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.print.PrintAttributes
@@ -115,15 +116,24 @@ class TailPrintService : PrintService() {
         override fun onStartPrinterDiscovery(priorityList: MutableList<PrinterId>) {
             val servers = Prefs.servers(this@TailPrintService)
             Thread {
-                val found = mutableListOf<PrinterInfo>()
+                // network on a background thread...
+                val found = mutableListOf<Pair<Server, String>>()
                 for (s in servers) {
                     try {
-                        Api.printers(s).names.forEach { found += printerInfo(s, it) }
-                    } catch (_: Exception) {
+                        Api.printers(s).names.forEach { found += s to it }
+                    } catch (_: Throwable) {
                         // server offline / Tailscale off: its printers just don't appear
                     }
                 }
-                main.post { if (!destroyed) addPrinters(found) }
+                // ...but every PrintService call (generatePrinterId, addPrinters) must run on the main thread
+                main.post {
+                    if (destroyed) return@post
+                    try {
+                        addPrinters(found.map { (s, name) -> printerInfo(s, name) })
+                    } catch (e: Exception) {
+                        Log.w("TailPrintService", "addPrinters failed", e)
+                    }
+                }
             }.start()
         }
 

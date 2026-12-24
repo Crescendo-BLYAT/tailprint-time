@@ -67,7 +67,7 @@ class MainActivity : AppCompatActivity() {
                 val raw = code.rawValue
                 if (raw != null) applyPairing(Uri.parse(raw)) else status.text = "Empty QR code"
             }
-            .addOnFailureListener { status.text = "Couldn't scan: ${it.message}" }
+            .addOnFailureListener { status.text = "Scan cancelled" }
     }
 
     /** tailprint://pair?name=..&url=host:port&token=.. */

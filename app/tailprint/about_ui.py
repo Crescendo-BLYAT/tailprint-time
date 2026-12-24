@@ -32,11 +32,17 @@ def build_about(page, subtitle: str):
 
     row = ctk.CTkFrame(page, fg_color="transparent")
     row.grid(row=2, column=0, sticky="w", padx=24, pady=14)
-    for label, key, color, hover in (("☕  Ko-fi", "Ko-fi", "#29abe0", "#1d8fbd"),
-                                     ("PayPal", "PayPal", "#0070ba", "#005a96"),
-                                     ("Reddit", "Reddit", "#ff4500", "#d93a00")):
-        ctk.CTkButton(row, text=label, width=130, height=38, fg_color=color, hover_color=hover,
-                      command=lambda u=LINKS[key]: webbrowser.open(u)).pack(side="left", padx=(0, 10))
+    page._logo_buttons = []
+    for key, height in (("kofi", 36), ("paypal", 30), ("reddit", 32)):
+        img = Image.open(asset(f"logo_{key}.png"))
+        w = round(img.width * height / img.height)
+        ci = ctk.CTkImage(light_image=img, dark_image=img, size=(w, height))
+        btn = ctk.CTkButton(row, text="", image=ci, width=max(w + 44, 150), height=58, corner_radius=16,
+                            fg_color="#FFFFFF", hover_color="#E4ECF6", border_width=1, border_color="#D5DBE4",
+                            command=lambda u=LINKS[{"kofi": "Ko-fi", "paypal": "PayPal", "reddit": "Reddit"}[key]]:
+                            webbrowser.open(u))
+        btn.pack(side="left", padx=(0, 12))
+        page._logo_buttons.append((btn, ci))
     ctk.CTkLabel(page, anchor="w", justify="left", text_color=GREY,
                  text="Donations: ko-fi.com/coffeetime_with_crescendo  ·  paypal.me/CrescendoCoffeeTime\n"
                       "Reddit: u/Crescendo_BLYAT").grid(row=3, column=0, sticky="w", padx=26, pady=(4, 0))

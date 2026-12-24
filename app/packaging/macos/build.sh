@@ -14,12 +14,18 @@ py="$app/.venv/bin/python"
 "$py" -m pip install --quiet -r requirements-macos.txt pyinstaller
 rm -rf build/macos dist/macos
 
+# macOS has its own logo, app icon and menu bar cup (../../../apple-assets); the other platforms keep theirs
+assets="$app/build/macos/assets"
+mkdir -p "$assets"
+cp "$app"/tailprint/assets/* "$assets/"
+cp "$app"/../apple-assets/{logo,icon,tray}.png "$assets/"
+
 common=(--noconfirm --clean --paths "$app" --specpath "$app/build/macos"
-        --add-data "$app/tailprint/assets:tailprint/assets"
+        --add-data "$assets:tailprint/assets"
         --collect-submodules uvicorn --collect-submodules anyio --hidden-import python_multipart)
 
 gui() {  # gui <app name> <entry script> <bundle id>
-    "$py" -m PyInstaller "${common[@]}" --windowed --name "$1" --icon "$app/tailprint/assets/icon.png" \
+    "$py" -m PyInstaller "${common[@]}" --windowed --name "$1" --icon "$assets/icon.png" \
         --osx-bundle-identifier "$3" --collect-all customtkinter --hidden-import pystray._darwin \
         --distpath "$app/dist/macos/apps" --workpath "$app/build/macos/$3" "$here/$2"
 }

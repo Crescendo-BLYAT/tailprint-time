@@ -3,8 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 command -v xcodegen >/dev/null || brew install xcodegen
-python3 -m venv build/venv && build/venv/bin/pip install -q pillow
-build/venv/bin/python make-assets.py
+python3 make-assets.py
 xcodegen
 xcodebuild -project TailPrintTime.xcodeproj -target TailPrintTime -configuration Release -sdk iphoneos \
     SYMROOT="$PWD/build/device" CODE_SIGNING_ALLOWED=NO -quiet

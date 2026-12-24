@@ -1,5 +1,5 @@
 <div align="center">
-<img width="512" height="512" alt="Gemini_Generated_Image_272ae88e1420e2a9" src="https://github.com/user-attachments/assets/14746a43-3f9f-476e-8675-9b5d5f369096" />
+<img width="512" height="512" alt="logo" src="https://github.com/user-attachments/assets/bf3ef63f-897a-41c9-89d3-b91a0a88fe57" />
 </div>
 
 # TailPrint Time ☕🖨

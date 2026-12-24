@@ -1,7 +1,6 @@
 name: Build Android APK
 on:
   workflow_dispatch:
-  pull_request:   # temporary
   push:
     tags: ["v*"]
 
@@ -27,18 +26,11 @@ jobs:
           fi
           printf %s "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/tailprint.jks"
           echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/tailprint.jks" >> "$GITHUB_ENV"
-      - name: TEMP throwaway key to test signing
-        run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/t.jks" -storepass throwaway1 -keypass throwaway1 -alias tailprint -keyalg RSA -keysize 2048 -validity 2 -dname CN=ci-throwaway
-          keytool -list -v -keystore "$RUNNER_TEMP/t.jks" -storepass throwaway1 | grep SHA256:
-          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/t.jks" >> "$GITHUB_ENV"
       - name: Build debug APK
         working-directory: android
         env:
-          ANDROID_KEYSTORE_PASSWORD: throwaway1
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --no-daemon
-      - name: TEMP show the APK certificate
-        run: $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs android/app/build/outputs/apk/debug/*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: TailPrintTime-APK

@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 out="$PWD/dist/macos/shots"; mkdir -p "$out"
 sudo installer -pkg dist/macos/pkg/*.pkg -target /
+ls -d "/Applications/TailPrint Time Server.app" "/Applications/TailPrint Time Client.app"
 export PATH="/usr/local/bin:$PATH"
 tailprint-time --version
 tailprint-time-server --version
@@ -12,7 +13,7 @@ tailprint-time-server --version
 sudo lpadmin -p SmokePrinter -E -v socket://127.0.0.1:9 -P packaging/linux/cups/tailprint.ppd   # macOS refuses raw queues
 tailprint-time-server default SmokePrinter
 
-open -a "TailPrint Time Server"
+open "/Applications/TailPrint Time Server.app"
 for _ in $(seq 30); do nc -z 127.0.0.1 8631 && break; sleep 1; done
 sleep 8
 screencapture -x "$out/server.png" || true
@@ -31,11 +32,11 @@ tailprint-time print-menu install
 for _ in $(seq 40); do tailprint-time-server jobs | grep -q "From the print menu.pdf" && break; sleep 1; done
 tailprint-time-server jobs | tee /dev/stderr | grep -q "OK .*From the print menu.pdf"
 
-open -a "TailPrint Time Client"
+open "/Applications/TailPrint Time Client.app"
 sleep 12
 screencapture -x "$out/client.png" || true
 pgrep -f "TailPrint Time Client.app" >/dev/null || { echo "client app exited"; exit 1; }
-open -a "TailPrint Time Client" /tmp/smoke.pdf
+open -a "/Applications/TailPrint Time Client.app" /tmp/smoke.pdf
 sleep 10
 screencapture -x "$out/open-with.png" || true
 pgrep -f "TailPrint Time Client.app.*smoke.pdf" >/dev/null || { echo "Open With didn't show the print window"; exit 1; }

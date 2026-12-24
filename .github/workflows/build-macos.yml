@@ -1,0 +1,37 @@
+name: Build macOS installer
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:            # temporary: checks this PR on real Macs
+    paths: ["app/**", ".github/workflows/build-macos.yml"]
+
+jobs:
+  pkg:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, name: apple-silicon }
+          - { runner: macos-15-intel, name: intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build .pkg
+        run: bash app/packaging/macos/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TailPrintTime-macOS-${{ matrix.name }}
+          path: app/dist/macos/pkg/*.pkg
+      - name: Install and test it
+        run: bash app/packaging/macos/smoke-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.name }}
+          path: app/dist/macos/shots/
+          if-no-files-found: ignore

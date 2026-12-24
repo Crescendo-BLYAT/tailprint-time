@@ -9,7 +9,7 @@ def make_png(printer: str, path: Path, via: str = ""):
     W, H = 1240, 1754  # A4 @150dpi
 
     def font(size):
-        for name in ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf"):
+        for name in ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf", "Helvetica.ttc"):
             try:
                 return ImageFont.truetype(name, size)
             except Exception:

@@ -725,6 +725,16 @@ class JobDialog(ctk.CTk):
         self.server_menu.set(want if want in servers else (servers[0] if servers else "(no servers: open TailPrint Time Client)"))
         self.on_server(self.server_menu.get())
         self.after(200, self.poll)
+        if IS_MAC:
+            self.after(400, self._to_front)
+
+    def _to_front(self):
+        """A second copy of the app opens behind the one already on screen: bring this pop-up forward."""
+        from AppKit import NSApplication
+        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+        self.attributes("-topmost", True)
+        self.lift()
+        self.focus_force()
 
     def _server(self):
         try:

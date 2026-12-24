@@ -236,7 +236,7 @@ class App(ctk.CTk):
             self.qr_lbl.configure(image=self._qr_img)
 
         if not self.ts.installed:
-            self.ts_hint.configure(text="Tailscale isn't installed on this PC. Install it and sign in, "
+            self.ts_hint.configure(text="Tailscale isn't installed on this computer. Install it and sign in, "
                                         "then use the same account on your phone.")
             self.ts_hint.grid()
             self.ts_btn.grid()

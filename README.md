@@ -1,3 +1,7 @@
+<div align="center">
+<img width="512" height="512" alt="logo" src="https://github.com/user-attachments/assets/67c09195-79d9-43e6-9fbe-c29d955c1b37" />
+</div>
+
 # TailPrint Time ☕🖨
 
 Print from your phone or any computer to a printer connected to another computer or Raspberry Pi,

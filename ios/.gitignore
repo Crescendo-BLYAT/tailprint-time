@@ -1,0 +1,7 @@
+build/
+dist/
+*.xcodeproj/
+App/Assets.xcassets/
+App/Info.plist
+Share/Info.plist
+*.entitlements

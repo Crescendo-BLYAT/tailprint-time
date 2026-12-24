@@ -1,6 +1,7 @@
 name: Build macOS installer
 on:
   workflow_dispatch:
+  pull_request:   # temporary
   push:
     tags: ["v*"]
 
@@ -33,3 +34,10 @@ jobs:
           name: screenshots-${{ matrix.name }}
           path: app/dist/macos/shots/
           if-no-files-found: ignore
+      - name: Print screenshots to the log   # temporary
+        if: always()
+        run: |
+          for f in app/dist/macos/shots/*.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 50 "$f" --out /tmp/s.jpg >/dev/null
+            echo "SHOT-BEGIN $(basename "${f%.*}" | tr ' ' '-')"; base64 -b 4000 -i /tmp/s.jpg; echo "SHOT-END"
+          done

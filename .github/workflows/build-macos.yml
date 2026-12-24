@@ -3,8 +3,6 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-  pull_request:            # temporary: checks this PR on real Macs
-    paths: ["app/**", ".github/workflows/build-macos.yml"]
 
 jobs:
   pkg:
@@ -35,10 +33,3 @@ jobs:
           name: screenshots-${{ matrix.name }}
           path: app/dist/macos/shots/
           if-no-files-found: ignore
-      - name: Print screenshots to the log   # temporary, while reviewing the PR
-        if: always()
-        run: |
-          for f in app/dist/macos/shots/*.png; do
-            sips -Z 1100 -s format jpeg -s formatOptions 45 "$f" --out /tmp/s.jpg >/dev/null
-            echo "SHOT-BEGIN $(basename "$f" .png)"; base64 -b 4000 -i /tmp/s.jpg; echo "SHOT-END"
-          done

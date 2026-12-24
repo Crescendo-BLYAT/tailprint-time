@@ -14,6 +14,17 @@ android {
         versionCode = 4
         versionName = "1.2.1"
     }
+    // One permanent signing key, so a new APK installs over the old one. The workflow provides it from
+    // repository secrets; without them Gradle falls back to the machine's own debug key.
+    val keystore = System.getenv("ANDROID_KEYSTORE_FILE")
+    if (!keystore.isNullOrEmpty()) {
+        signingConfigs.getByName("debug") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = "tailprint"
+            keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

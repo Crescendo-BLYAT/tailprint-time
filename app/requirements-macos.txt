@@ -1,0 +1,2 @@
+-r requirements-linux.txt
+pystray>=0.19.5

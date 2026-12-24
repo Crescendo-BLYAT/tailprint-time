@@ -9,7 +9,7 @@ tailprint-time --version
 tailprint-time-server --version
 
 # a printer that goes nowhere, so jobs stay in the queue where we can see them
-sudo lpadmin -p SmokePrinter -E -v socket://127.0.0.1:9 -m raw
+sudo lpadmin -p SmokePrinter -E -v socket://127.0.0.1:9 -P packaging/linux/cups/tailprint.ppd   # macOS refuses raw queues
 tailprint-time-server default SmokePrinter
 
 open -a "TailPrint Time Server"

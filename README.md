@@ -13,6 +13,7 @@ from anywhere, over [Tailscale](https://tailscale.com). Free to use.
 | **Linux (amd64) & Raspberry Pi** | GUI **and** command line, systemd service | GUI **and** command line |
 | **macOS** | GUI + menu bar icon, or command line | GUI + command line + Print dialog PDF menu |
 | **Android** | | Share menu → TailPrint Time |
+| **iPhone / iPad** | | Share sheet → TailPrint Time |
 
 ```
 app/        the Windows + Linux apps (Python)
@@ -21,6 +22,7 @@ app/        the Windows + Linux apps (Python)
   packaging/linux   build-deb.sh               (.deb for amd64, arm64, armhf)
   packaging/macos   build.sh                   (.pkg for Apple silicon and Intel Macs)
 android/    the Android app
+ios/        the iPhone and iPad app (SwiftUI)
 .github/workflows/  GitHub builds all of it for you
 ```
 
@@ -33,6 +35,7 @@ Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **A
 | Build Linux packages | `tailprint-time_1.3.0_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
 | Build macOS installer | `TailPrintTime-1.3.0-apple-silicon.pkg`, `-intel.pkg` |
 | Build Android APK | `app-debug.apk` |
+| Build iOS app | `TailPrintTime.ipa` (unsigned) and a simulator build |
 
 ## Print from any app (system print dialogs)
 | | How | Setup |
@@ -89,6 +92,11 @@ The installer isn't signed by Apple, so macOS blocks it the first time: System S
 
 ## Android
 Install the APK, open TailPrint Time → **Scan QR from computer**. Then in any app: Share → TailPrint Time.
+
+## iPhone and iPad
+Needs iOS 16 or later and Tailscale on the device. The `.ipa` isn't signed and isn't on the App Store. To install it, sign it with your own Apple ID, for example with [Sideloadly](https://sideloadly.io) on a Windows PC or Mac with the device plugged in. With a free Apple ID it stops working after 7 days and has to be installed again. TestFlight needs a paid Apple Developer account.
+
+Open the app, add your server (scan the QR or paste the pairing link), then print from any app with Share → TailPrint Time. If the Share sheet screen asks for the server again, paste the pairing link there once.
 
 ## Security
 The server only accepts Tailscale addresses (100.64.0.0/10) and needs the token on every request.

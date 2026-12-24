@@ -3,8 +3,6 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-  pull_request:   # temporary
-    paths: ["ios/**", ".github/workflows/build-ios.yml"]
 
 jobs:
   ios:
@@ -28,10 +26,3 @@ jobs:
             ios/dist/simulator
             ios/dist/shots
           if-no-files-found: ignore
-      - name: Print screenshots to the log   # temporary
-        if: always()
-        run: |
-          for f in ios/dist/shots/*; do
-            sips -Z 800 -s format jpeg -s formatOptions 45 "$f" --out /tmp/s.jpg >/dev/null
-            echo "SHOT-BEGIN $(basename "${f%.*}" | tr ' ' '-')"; base64 -b 4000 -i /tmp/s.jpg; echo "SHOT-END"
-          done

@@ -1,0 +1,28 @@
+name: Build iOS app
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build .ipa
+        run: bash ios/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TailPrintTime-iOS-ipa
+          path: ios/dist/TailPrintTime.ipa
+      - name: Test on iPhone and iPad simulators
+        run: bash ios/ci-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TailPrintTime-iOS-simulator
+          path: |
+            ios/dist/simulator
+            ios/dist/shots
+          if-no-files-found: ignore

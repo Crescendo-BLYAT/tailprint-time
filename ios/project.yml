@@ -1,0 +1,95 @@
+# XcodeGen turns this into TailPrintTime.xcodeproj:  brew install xcodegen && cd ios && xcodegen
+name: TailPrintTime
+options:
+  bundleIdPrefix: com.crescendo
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.3.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  TailPrintTime:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: TailPrint Time
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # plain HTTP is fine: Tailscale already encrypts the traffic
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: TailPrint Time connects to your print server.
+        NSCameraUsageDescription: Used to scan the pairing QR code on your computer.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.crescendo.tailprint
+            CFBundleURLSchemes: [tailprint]
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Printable file
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf, public.image, public.plain-text, public.rtf, com.microsoft.word.doc, org.openxmlformats.wordprocessingml.document, com.microsoft.excel.xls, org.openxmlformats.spreadsheetml.sheet, com.microsoft.powerpoint.ppt, org.openxmlformats.presentationml.presentation]
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.crescendo.tailprint]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.crescendo.tailprint
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: TailPrintShare
+  TailPrintShare:
+    type: app-extension
+    platform: iOS
+    sources: [Share, Shared]
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: TailPrint Time
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: TailPrint Time connects to your print server.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsFileWithMaxCount: 10
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+    entitlements:
+      path: Share/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.crescendo.tailprint]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.crescendo.tailprint.share
+  TailPrintUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.crescendo.tailprint.uitests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: TailPrintTime
+schemes:
+  TailPrintTime:
+    build:
+      targets:
+        TailPrintTime: all
+        TailPrintUITests: [test]
+    test:
+      targets: [TailPrintUITests]

@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import client as cl
+from . import logs
 from .client_activity import ActivityLog
 from .util import notify
 
@@ -59,6 +60,7 @@ def handle(job: str):
     """Send the job with the saved settings, or open the small dialog ("Ask me before sending")."""
     path = Path(job)
     cfg = cl.ClientConfig()
+    logs.apply(cfg.data.get("debug_log"), "mac_print.log")
     if cfg.data.get("agent_auto", True):
         try:
             pr = cfg.prefs()

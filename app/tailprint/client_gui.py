@@ -426,6 +426,17 @@ class ClientApp(ctk.CTk):
                                    command=self.save_prefs)
         self.p_ask.grid(row=0, column=0, padx=16, pady=14, sticky="w")
 
+        if IS_WIN or IS_MAC:  # on Linux the print plug-in logs to CUPS, so there is no file to turn on
+            self.p_debug = ctk.CTkSwitch(ask, text="Save a debug log (for troubleshooting)", command=self.save_debug_log)
+            self.p_debug.grid(row=1, column=0, padx=16, pady=(0, 14), sticky="w")
+            if self.cfg.data.get("debug_log"):
+                self.p_debug.select()
+
+    def save_debug_log(self):
+        cfg = cl.ClientConfig()     # fresh copy: the tray helper may have changed other settings
+        cfg.data["debug_log"] = self.cfg.data["debug_log"] = bool(self.p_debug.get())
+        cfg.save()
+
     def load_prefs_ui(self):
         """(Re)fill the Printing page from the saved defaults."""
         self._loading_prefs = True
@@ -492,7 +503,8 @@ class ClientApp(ctk.CTk):
             ctk.CTkButton(row, text=text, command=cmd, **kw).pack(side="left", padx=4)
         ctk.CTkLabel(p, anchor="w", text_color=GREY, wraplength=620, justify="left",
                      text="Installing needs administrator approval (a Windows prompt appears). "
-                          "Print problems? See the Activity page and %APPDATA%\\TailPrint\\agent.log."
+                          "Print problems? See the Activity page. For more detail turn on the debug log on the "
+                          "Printing page; it writes %APPDATA%\\TailPrint\\agent.log."
                      ).grid(row=4, column=0, sticky="w", padx=26, pady=4)
         self._vp_refresh()
 

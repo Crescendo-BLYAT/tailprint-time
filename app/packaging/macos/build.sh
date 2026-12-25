@@ -14,11 +14,11 @@ py="$app/.venv/bin/python"
 "$py" -m pip install --quiet -r requirements-macos.txt pyinstaller
 rm -rf build/macos dist/macos
 
-# macOS has its own logo, app icon and menu bar cup (../../../apple-assets); the other platforms keep theirs
+# macOS has its own logo and app icon (../../../apple-assets); the menu bar cup is shared with Windows
 assets="$app/build/macos/assets"
 mkdir -p "$assets"
 cp "$app"/tailprint/assets/* "$assets/"
-cp "$app"/../apple-assets/{logo,icon,tray}.png "$assets/"
+cp "$app"/../apple-assets/{logo,icon}.png "$assets/"
 
 common=(--noconfirm --clean --paths "$app" --specpath "$app/build/macos"
         --add-data "$assets:tailprint/assets"

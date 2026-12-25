@@ -1,34 +1,12 @@
-"""Redraws the desktop icons: the cup (tray) and the printer from the logo (window, taskbar, .exe, menus). Needs Pillow and Node with playwright.
+"""Redraws the icons from the middle of the logo: the printer and its page with the red cup
+(desktop tray, window, taskbar, .exe, menus, and the white Android notification icon). Needs Pillow and Node with playwright.
 Run from anywhere:  python3 app/packaging/icons/make.py
 """
 import sys, pathlib, subprocess, tempfile
 from PIL import Image
 
 NAVY, CYAN, RED, AMBER = "#082331", "#19d3f0", "#ff2f45", "#ffa81f"
-
-def svg(small):
-    # everything sits on a 64x64 grid; the small version has two thicker steam curls
-    if small:
-        steam = ["M22 20C16 14 28 11 22 4", "M37 20C31 14 43 11 37 4"]; sw = 6.5; wall = 6.5
-    else:
-        steam = ["M18 19C13 14 23 11 18 6", "M29 19C23 13 35 9 29 3", "M40 19C35 14 45 11 40 6"]; sw = 4.6; wall = 5
-    body = "M8 26H48V36C48 47 40 53 28 53C16 53 8 47 8 36Z"
-    handle = "M47 30H50C62 30 61 46 45 45"
-    saucer = "M9 59H47"
-    halo = 5 if small else 4.4
-    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2 66 66" fill="none" stroke-linecap="round" stroke-linejoin="round">']
-    # dark keyline first, so the neon colours still read on a light taskbar
-    out += [f'<path d="{d}" stroke="{NAVY}" stroke-width="{sw+halo}"/>' for d in steam]
-    out += [f'<path d="{body}" stroke="{NAVY}" stroke-width="{wall+halo}" fill="{NAVY}"/>',
-            f'<path d="{handle}" stroke="{NAVY}" stroke-width="{wall+halo}"/>',
-            f'<path d="{saucer}" stroke="{NAVY}" stroke-width="{wall+halo-0.6}"/>']
-    out += [f'<path d="{d}" stroke="{AMBER}" stroke-width="{sw}"/>' for d in steam]
-    out += [f'<path d="{handle}" stroke="{CYAN}" stroke-width="{wall}"/>',
-            f'<path d="{body}" fill="{RED}" stroke="{CYAN}" stroke-width="{wall}"/>',
-            f'<path d="{saucer}" stroke="{CYAN}" stroke-width="{wall-0.6}"/>']
-    if not small:  # a highlight on the glass
-        out.append('<path d="M15 34C15 41 18 45 22 46.5" stroke="#ffd3d8" stroke-width="3"/>')
-    return "".join(out) + "</svg>"
+ANDROID = {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}
 
 def printer(small):
     # the logo's middle: steaming printer, and the page coming out with the red cup on it
@@ -64,6 +42,18 @@ def printer(small):
                 f'<path d="M23 60H39" stroke="{CYAN}" stroke-width="2"/>']
     return "".join(out) + "</svg>"
 
+def silhouette(_small):
+    # Android paints notification icons in one colour, so only the shape counts: the cup is cut out of the page
+    steam = "".join(f'<path d="{d}" stroke="#fff" stroke-width="5"/>' for d in
+                    ("M25 14C20 10 30 7 25 2.5", "M39 14C34 10 44 7 39 2.5"))
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-linecap="round" '
+            'stroke-linejoin="round"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">'
+            '<rect width="64" height="64" fill="#fff"/><rect x="11" y="31" width="42" height="33" rx="5" fill="#000"/>'
+            f'</mask>{steam}<rect x="2" y="19" width="60" height="26" rx="7" fill="#fff" mask="url(#m)"/>'
+            '<path fill="#fff" fill-rule="evenodd" d="M16 35H48V60Q48 63 45 63H19Q16 63 16 60Z'
+            'M22 43V48C22 54 26 57 30.5 57C34 57 36.5 55.5 38 53C43 54 46 51 45 47C44.3 44 41.5 43 39 43Z'
+            'M39 47C42.5 46.5 42.5 50.5 39 50Z"/></svg>')
+
 def render(draw, sizes):
     with tempfile.TemporaryDirectory() as d:  # rendered by Chromium, through Node's playwright
         pathlib.Path(d, "big.svg").write_text(draw(False))
@@ -74,14 +64,16 @@ def render(draw, sizes):
 def main(root):
     root = pathlib.Path(root)
     a = root / "app/tailprint/assets"
-    (a / "cup.svg").write_text(svg(False) + "\n")
     (a / "printer.svg").write_text(printer(False) + "\n")
     sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
-    cup, app = render(svg, sizes), render(printer, sizes)
-    for name, im in (("tray", cup), ("icon", app)):  # every size is drawn on its own, not scaled down
-        im[256].save(a / f"{name}.ico", sizes=[(n, n) for n in sizes], append_images=[im[n] for n in sizes[:-1]])
-        im[256].save(a / f"{name}.png")
+    app = render(printer, sizes)  # every size is drawn on its own, not scaled down
+    app[256].save(a / "icon.ico", sizes=[(n, n) for n in sizes], append_images=[app[n] for n in sizes[:-1]])
+    for name in ("icon.png", "tray.png"):  # macOS swaps in its own icon.png, so the tray keeps its own file
+        app[256].save(a / name)
     for n in (48, 64, 128, 256):
         app[n].save(root / f"app/packaging/linux/icons/tailprint-time-{n}.png")
+    white = render(silhouette, ANDROID.values())
+    for density, n in ANDROID.items():
+        white[n].save(root / f"android/app/src/main/res/drawable-{density}/ic_stat_tailprint.png")
 
 main(pathlib.Path(__file__).resolve().parents[3])

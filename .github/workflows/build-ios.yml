@@ -1,6 +1,7 @@
 name: Build iOS app
 on:
   workflow_dispatch:
+  pull_request:   # temporary
   push:
     tags: ["v*"]
 

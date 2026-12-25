@@ -1,8 +1,11 @@
 name: Build iOS app
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+  workflow_call: # used by release.yml
+    inputs:
+      version:
+        type: string
+        required: true
 
 jobs:
   ios:
@@ -10,6 +13,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Set the release version
+        if: inputs.version
+        run: python3 .github/scripts/release.py stamp "${{ inputs.version }}"
       - name: Build .ipa
         run: bash ios/build.sh
       - uses: actions/upload-artifact@v4

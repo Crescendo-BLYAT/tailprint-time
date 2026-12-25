@@ -38,6 +38,13 @@ Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **A
 | Build Android APK | `app-debug.apk` |
 | Build iOS app | `TailPrintTime.ipa` (unsigned) and a simulator build |
 
+## Publish a release
+1. Add the new version at the top of `CHANGELOG.md`, for example `## 1.4.0`, with a few lines on what changed.
+2. **Actions** → **Release** → **Run workflow**. (Pushing a tag such as `v1.4.0` does the same.)
+
+GitHub builds all the apps with that version number and publishes a release with the installers and those notes.
+If a build fails, nothing is published.
+
 ## Print from any app (system print dialogs)
 | | How | Setup |
 |---|---|---|

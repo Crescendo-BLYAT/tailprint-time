@@ -1,8 +1,11 @@
 name: Build macOS installer
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+  workflow_call: # used by release.yml
+    inputs:
+      version:
+        type: string
+        required: true
 
 jobs:
   pkg:
@@ -16,6 +19,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Set the release version
+        if: inputs.version
+        run: python3 .github/scripts/release.py stamp "${{ inputs.version }}"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

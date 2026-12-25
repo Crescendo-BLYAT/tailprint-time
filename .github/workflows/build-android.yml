@@ -1,14 +1,20 @@
 name: Build Android APK
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+  workflow_call: # used by release.yml
+    inputs:
+      version:
+        type: string
+        required: true
 
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Set the release version
+        if: inputs.version
+        run: python3 .github/scripts/release.py stamp "${{ inputs.version }}"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

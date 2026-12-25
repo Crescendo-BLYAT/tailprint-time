@@ -120,9 +120,17 @@ def test_guest_can_do_nothing_but_print(server):
     _, _, _, client = server
     c = client(token=guests.create().token)
     routes = {r.path for r in c.app.routes if hasattr(r, "methods")}
-    assert routes == {"/", "/web/{name}", "/session", "/printers", "/print"}
+    owners_only = {"/jobs/{job_id}", "/waiting", "/waiting/release", "/waiting/{job_id}",
+                   "/waiting/{job_id}/continue"}
+    assert routes == {"/", "/web/{name}", "/session", "/printers", "/print"} | owners_only
+    job = "a" * 16
+    for method, path, form in (("GET", f"/jobs/{job}", None), ("GET", "/waiting", None),
+                               ("POST", "/waiting/release", {"code": "AAAAAAAA"}),
+                               ("POST", f"/waiting/{job}/continue", None), ("DELETE", f"/waiting/{job}", None)):
+        assert c.request(method, path, data=form).status_code in (403, 413), path   # 413: no length sent
     assert set(c.get("/session").json()) == {"server", "guest", "types", "max_copies", "name", "jobs_left",
-                                             "time_left", "max_bytes"}
+                                             "time_left", "max_bytes", "features"}
+    assert c.get("/session").json()["features"] == []
 
 
 def test_tailscale_pass_stays_off_wifi_even_when_owner_allows_wifi(server):

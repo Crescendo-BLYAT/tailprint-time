@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import client as cl
-from . import logs, papers
+from . import logs, papers, sending
 from .client_activity import ActivityLog
 from .util import notify
 
@@ -65,15 +65,24 @@ def handle(job: str):
         try:
             pr = cfg.prefs()
             server = cfg.find(pr["server"] or None)
-            names, default = cl.list_printers(server)
-            printer = pr["printer"] if pr["printer"] in names else default
-            r = cl.print_file(server, path, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
-                          mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(path), orientation=pr["orientation"],
-                              nup=pr["nup"], skip_blank=pr["skip_blank"])
+            try:
+                names, default = cl.list_printers(server)
+                printer = pr["printer"] if pr["printer"] in names else default
+            except cl.Unreachable:
+                printer = pr["printer"]
+            r = sending.send(server, path, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
+                             mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(path),
+                             orientation=pr["orientation"], hold=pr["hold"],
+                             nup=pr["nup"], skip_blank=pr["skip_blank"])
             msg = f"Sent {path.name} to {printer or 'the default printer'} on {server.name}"
             if r.get("warning"):
                 ActivityLog().add("⚠ " + r["warning"], ok=False)
                 notify("Check the printer", r["warning"])
+            elif r["status"] == "held":
+                notify("Held on the server", "Scan the QR code on the printer to print it.")
+            elif r["status"] == "flip":
+                ActivityLog().add("✔ First side sent. " + r["instructions"])
+                notify("Turn the paper over", "Then press Continue on the client's Waiting page.")
             else:
                 ActivityLog().add("✔ " + msg)
                 notify("Printed ✔", msg)

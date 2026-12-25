@@ -3,7 +3,7 @@
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <!-- the options scroll; the status and Print stay in view in a short window (DeX, landscape) -->
+    <!-- the options scroll; Hold, the status and Print stay in view in a short window (DeX, landscape) -->
     <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_weight="1">
 
@@ -25,7 +25,7 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Copies" />
-            <EditText android:id="@+id/copies" android:layout_width="72dp" android:layout_height="wrap_content"
+            <EditText android:id="@+id/copies" android:layout_width="48dp" android:layout_height="wrap_content"
                 android:layout_marginStart="16dp" android:inputType="number" android:maxLength="2" android:text="1" />
         </LinearLayout>
 
@@ -61,6 +61,9 @@
     <LinearLayout
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingBottom="16dp">
+
+        <CheckBox android:id="@+id/hold" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Hold until I scan the printer's QR" />
 
         <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="4dp" />

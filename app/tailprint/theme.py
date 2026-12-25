@@ -112,6 +112,7 @@ _ICONS = {
                 ("c", (13.5, 4.5, 18.5, 9.5)), ("c", (7.5, 14.5, 12.5, 19.5))],
     "heart": [("l", (12, 20), (6, 15), (4, 11.5), (4, 8), (5.5, 5.5), (8, 4.5), (10.5, 5), (12, 6.5), (13.5, 5),
                (16, 4.5), (18.5, 5.5), (20, 8), (20, 11.5), (18, 15), (12, 20))],
+    "clock": [("c", (4, 4, 20, 20)), ("l", (12, 7.5), (12, 12), (15.5, 14))],
     "file": [("l", (6, 3), (14, 3), (18, 7), (18, 21), (6, 21), (6, 3)), ("l", (14, 3), (14, 7), (18, 7))],
     "server": [("r", (4, 4, 20, 11), 2), ("r", (4, 13, 20, 20), 2), ("l", (8, 7.5), (8.5, 7.5)),
                ("l", (8, 16.5), (8.5, 16.5))],
@@ -213,7 +214,8 @@ def section(page, text: str, **grid):
 
 # ---------------------------------------------------------------- sidebar
 _NAV_ICONS = {"status": "status", "printers": "printer", "devices": "phone", "guests": "guest", "activity": "list",
-              "settings": "sliders", "about": "heart", "servers": "server", "printing": "file", "system": "printer"}
+              "settings": "sliders", "about": "heart", "servers": "server", "printing": "file", "system": "printer",
+              "waiting": "clock"}
 
 
 class Sidebar(ctk.CTkFrame):

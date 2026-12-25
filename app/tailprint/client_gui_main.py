@@ -24,7 +24,10 @@ def main(argv=None):
         JobDialog(files, delete_after="--delete-after" in argv).mainloop()
     else:
         from .client_gui import ClientApp
-        ClientApp().mainloop()
+        app = ClientApp()
+        if "--waiting" in argv:
+            app.show("waiting")
+        app.mainloop()
 
 
 if __name__ == "__main__":

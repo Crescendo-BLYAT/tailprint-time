@@ -1,6 +1,7 @@
 import datetime
 import logging
 import platform
+import secrets
 import shutil
 import tempfile
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
-from . import devices, guests, netutil, papersaver, printers, printing, webprint
+from . import devices, guests, netutil, papersaver, printers, printing, waiting, webprint
 from .jobs import Job
 
 log = logging.getLogger("tailprint.api")
@@ -18,6 +19,8 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
     app = FastAPI(title="TailPrint", docs_url=None, redoc_url=None, openapi_url=None)
 
     throttle = guests.Throttle()
+    store = waiting.Store()
+    codes = guests.Throttle()      # wrong release codes
 
     def refuse(status, text):
         return JSONResponse({"detail": text}, status_code=status)
@@ -42,7 +45,7 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
                 devices.seen(token, host, request.headers.get("user-agent", ""))
             except OSError:
                 log.exception("couldn't update the device list")
-        if request.method == "POST" and not owner:
+        if request.method in ("POST", "DELETE") and not owner:
             if guest is None:
                 return refuse(401, "Wrong token, or the guest pass has ended")
             length = request.headers.get("content-length", "")
@@ -81,11 +84,30 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
 
     webprint.register(app)
 
+    @app.exception_handler(waiting.Refused)
+    def refused(request: Request, e: waiting.Refused):
+        return refuse(e.status, str(e))
+
+    def mine(token) -> str:
+        """Held jobs and two-sided by hand are for paired devices, not guests."""
+        if auth(token) is not None:
+            raise HTTPException(403, "Guests can't do that")
+        return waiting.owner_of(token)
+
+    def log_job(printer, label, copies, ok, msg, client, kind=""):
+        job = Job(datetime.datetime.now().strftime("%d %b %H:%M:%S"), label, printer, copies, ok, msg, client, kind)
+        jobs.add(job)
+        try:
+            on_job(job)
+        except Exception:
+            pass
+
     @app.get("/session")
     def session(x_token: str = Header(None)):
         guest = auth(x_token)
         info = {"server": platform.node(), "guest": bool(guest), "types": sorted(printing.SUPPORTED),
-                "max_copies": 99}
+                "max_copies": 99,
+                "features": [] if guest else ["once", "hold", "flip", "status"]}
         if guest:
             info.update(name=guest.name, jobs_left=guest.jobs_left, time_left=guest.time_left(),
                         types=list(guests.TYPES), max_copies=guests.MAX_COPIES, max_bytes=guests.MAX_BYTES)
@@ -104,6 +126,7 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
     def print_job(request: Request, file: UploadFile = File(...), printer: str = Form(""),
                   copies: int = Form(1), duplex: str = Form(""), mono: bool = Form(False),
                   paper: str = Form(""), pages: str = Form(""), orientation: str = Form(""),
+                  job_id: str = Form(""), hold: bool = Form(False), by_hand: bool = Form(False),
                   nup: int = Form(1), skip_blank: bool = Form(False),
                   x_token: str = Header(None)):
         guest = auth(x_token)
@@ -111,14 +134,11 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
         ext = Path(name).suffix.lower()
         client = request.client.host if request.client else ""
 
-        def record(ok, printer_name, msg=""):
+        def record(ok, printer_name, msg="", kind=""):
             label = f"{name} (guest: {guest.name})" if guest else name
-            job = Job(datetime.datetime.now().strftime("%d %b %H:%M:%S"), label, printer_name, copies, ok, msg, client)
-            jobs.add(job)
-            try:
-                on_job(job)
-            except Exception:
-                pass
+            if kind == "held":
+                label = "A held document"      # the point of holding it is that nobody else sees it
+            log_job(printer_name, label, copies, ok, msg, client, kind)
 
         if ext not in printing.SUPPORTED:
             record(False, printer, f"Unsupported file type {ext or '(none)'}")
@@ -143,37 +163,113 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
             record(False, target, "Printer not available")
             raise HTTPException(400, f"Printer '{target}' isn't available on this PC")
         opts = printing.Options(printer=target, copies=copies, duplex=duplex, mono=mono, paper=paper,
-                                pages=pages, orientation=orientation, scale=cfg.get("scale"), nup=nup, skip_blank=skip_blank)
-        if guest and not guests.change_jobs(guest.id, -1):  # taken first, so parallel uploads can't overspend
-            raise HTTPException(401, "The guest pass has ended")
-        sent = False
+                                pages=pages, orientation=orientation, scale=cfg.get("scale"), nup=nup,
+                                skip_blank=skip_blank, by_hand=by_hand and duplex in ("long", "short"))
+        if guest and (hold or by_hand):
+            record(False, target, "Not allowed for guests")
+            raise HTTPException(403, "Guests can't hold jobs or print two-sided by hand")
+        owner = waiting.owner_of(x_token)
+        job_id, earlier = store.begin(waiting.new_id(job_id), owner)
+        if earlier is not None:        # sent again after a lost connection: don't print it twice
+            return earlier
+        result = None
         try:
-            with tempfile.TemporaryDirectory(prefix="tailprint_in_") as t:
-                src = Path(t) / f"job{ext}"
-                with src.open("wb") as f:
-                    shutil.copyfileobj(file.file, f)
-                note = printing.print_file(src, opts) or ""
-            sent = True
-        except Exception as e:
-            if not isinstance(e, printing.PrintError):
-                log.exception("print failed")
-            record(False, target, str(e))
-            # a guest doesn't get to read the server's error details
-            raise HTTPException(500, "The server couldn't print this file" if guest else str(e))
+            if guest and not guests.change_jobs(guest.id, -1):  # taken first, so parallel uploads can't overspend
+                raise HTTPException(401, "The guest pass has ended")
+            try:
+                with tempfile.TemporaryDirectory(prefix="tailprint_in_") as t:
+                    src = Path(t) / f"tp-{job_id}{ext}"
+                    with src.open("wb") as f:
+                        shutil.copyfileobj(file.file, f)
+                    if hold:
+                        expires = store.keep(job_id, owner, src, opts, name, "held")
+                        store.update(job_id, owner=owner, state="held", file=name, printer=target)
+                        result = {"status": "held", "id": job_id, "file": name, "printer": target,
+                                  "expires": expires}
+                        if nup > 1 or skip_blank:      # counted when it prints
+                            result["sheets_saved"] = 0
+                    else:
+                        result = store.send(cfg, job_id, owner, src, opts, name)
+            except waiting.Refused:
+                raise
+            except Exception as e:
+                if not isinstance(e, printing.PrintError):
+                    log.exception("print failed")
+                record(False, target, str(e))
+                # a guest doesn't get to read the server's error details
+                raise HTTPException(500, "The server couldn't print this file" if guest else str(e))
+            finally:
+                if guest and result is None:  # nothing printed: the guest keeps that print
+                    guests.change_jobs(guest.id, 1)
         finally:
-            if guest and not sent:  # nothing printed: the guest keeps that print
-                guests.change_jobs(guest.id, 1)
-        result = {"status": "sent", "file": name, "printer": target}
-        if nup > 1 or skip_blank:  # an app that gets no answer here knows its server is too old for this
-            result["sheets_saved"] = opts.saved
-        problem = printers.problem(target)
-        if problem:  # the job is queued, so it's not an error: a retry would print it twice
-            result["status"] = "queued"
-            note = (f"Not printed yet: {target} {problem}. "
-                    f"The job is waiting on the server and should print once that's fixed. {note}").strip()
-        if note:
-            result["warning"] = note
-        record(True, target, result.get("warning", ""))
+            store.end(job_id, result)
+        if result["status"] == "held":
+            record(True, target, "Held until its sender scans the QR code on the printer", "held")
+        else:
+            record(True, target, result.get("warning", ""))
         return result
+
+    @app.get("/jobs/{job_id}")
+    def job_state(job_id: str, x_token: str = Header(None)):
+        return store.state(job_id, mine(x_token))
+
+    @app.get("/waiting")
+    def waiting_jobs(x_token: str = Header(None)):
+        owner = mine(x_token)
+        store.sweep()
+        return {"jobs": [waiting.public(m) for m in store.waiting(owner)]}
+
+    def print_waiting(job_id, owner, stage, client):
+        """Prints a held job, or the back side of a two-sided one."""
+        meta, doc = store.claim(job_id, owner, stage)
+        printed = False
+        try:
+            opts = waiting.options(meta)
+            names, _ = shared_printers(None)
+            if opts.printer not in names:
+                raise HTTPException(400, f"Printer '{opts.printer}' isn't available on this PC any more")
+            try:
+                result = store.send(cfg, job_id, owner, doc, opts, meta["file"])
+            except waiting.Refused:
+                raise
+            except Exception as e:
+                if not isinstance(e, printing.PrintError):
+                    log.exception("print failed")
+                log_job(opts.printer, meta["file"], opts.copies, False, str(e), client)
+                raise HTTPException(500, str(e))
+            printed = True
+        finally:
+            if printed:
+                store.done(job_id, doc)
+            else:
+                store.put_back(job_id)
+        log_job(opts.printer, meta["file"] + (" (back side)" if stage == "flip" else ""), opts.copies, True,
+                result.get("warning", ""), client)
+        return result
+
+    @app.post("/waiting/release")
+    def release(request: Request, code: str = Form(...), x_token: str = Header(None)):
+        owner = mine(x_token)
+        client = request.client.host if request.client else ""
+        if codes.blocked(client):
+            raise HTTPException(429, "Too many wrong codes. Wait a few minutes and try again")
+        names, _ = shared_printers(None)
+        code = waiting.clean_code(code)
+        printer = next((n for n in names if secrets.compare_digest(waiting.release_code(n), code)), None)
+        if printer is None:
+            codes.fail(client)
+            raise HTTPException(404, "That code isn't for a printer on this server")
+        held = [m for m in store.waiting(owner) if m["stage"] == "held" and m["printer"] == printer]
+        return {"printer": printer, "jobs": [print_waiting(m["id"], owner, "held", client) for m in held]}
+
+    @app.post("/waiting/{job_id}/continue")
+    def flip_continue(request: Request, job_id: str, x_token: str = Header(None)):
+        owner = mine(x_token)
+        return print_waiting(job_id, owner, "flip", request.client.host if request.client else "")
+
+    @app.delete("/waiting/{job_id}")
+    def cancel(job_id: str, x_token: str = Header(None)):
+        store.cancel(job_id, mine(x_token))
+        return {"status": "cancelled"}
 
     return app

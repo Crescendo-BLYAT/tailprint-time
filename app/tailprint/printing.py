@@ -9,7 +9,7 @@ import re
 import shutil
 import tempfile
 import threading
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import papers, papersaver
@@ -41,6 +41,8 @@ class Options:
     pages: str = ""
     orientation: str = ""   # "", "portrait", "landscape"
     scale: str = "fit"      # fit | shrink | none
+    by_hand: bool = False   # two-sided by turning the stack over (see flip.py)
+    spooled: list = field(default_factory=list)   # CUPS request ids of what was sent
     nup: int = 1            # paper saver: 1, 2 or 4 pages on a sheet
     skip_blank: bool = False
     saved: int = 0          # set by print_file: sheets of paper the paper saver spared
@@ -59,6 +61,8 @@ class Options:
             parts.append("duplexlong")
         elif self.duplex == "short":
             parts.append("duplexshort")
+        elif self.duplex == "one":      # one pass of two-sided by hand: whatever the driver's default is
+            parts.append("simplex")
         if self.mono:
             parts.append("monochrome")
         if paper:
@@ -80,6 +84,8 @@ class Options:
               "none": ["-o", "print-scaling=none"]}.get(self.scale, ["-o", "fit-to-page"])
         if self.duplex in ("long", "short"):
             a += ["-o", f"sides=two-sided-{self.duplex}-edge"]
+        elif self.duplex == "one":
+            a += ["-o", "sides=one-sided"]
         if self.mono:
             a += ["-o", "print-color-mode=monochrome"]
         if paper:
@@ -227,7 +233,7 @@ def _save_paper(work: Path, tmp: Path, opts: Options, asked: Options):
     pages = re.sub(r"\s+", "", opts.pages)
     if pages and not _PAGES_RE.fullmatch(pages):
         raise PrintError("Bad page range (use e.g. 1-3,5)")
-    out = tmp / "paper-saver.pdf"
+    out = tmp / f"{work.stem}-sheets.pdf"
     try:
         duplex, before, after = papersaver.prepare(work, out, per_sheet=opts.nup, skip_blank=opts.skip_blank,
                                                    pages=pages, paper=opts.paper, duplex=opts.duplex)
@@ -268,8 +274,9 @@ def print_file(src: Path, opts: Options) -> str:
         if not IS_WIN:
             if not shutil.which("lp"):
                 raise PrintError("CUPS isn't available on the server (Linux: sudo apt install cups)")
-            run(["lp", "-d", opts.printer, "-n", str(max(1, min(int(opts.copies), 99))), *opts.lp_args(paper),
-                 str(work)], timeout=120)
+            said = run(["lp", "-d", opts.printer, "-n", str(max(1, min(int(opts.copies), 99))), *opts.lp_args(paper),
+                        str(work)], timeout=120)
+            asked.spooled += re.findall(r"request id is (\S+)", said or "")
             return note
         exe = sumatra_path()
         if not exe:

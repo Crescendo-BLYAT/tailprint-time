@@ -15,6 +15,7 @@ DEFAULTS = {
     "notifications": True,
     "keep_awake": True,            # don't let the computer sleep while the server runs
     "scale": "fit",                # fit | shrink | none
+    "flip_reverse": [],            # printers that need the back sides last sheet first (two-sided by hand)
 }
 
 

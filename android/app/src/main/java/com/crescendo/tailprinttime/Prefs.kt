@@ -63,6 +63,16 @@ object Prefs {
     fun addSheetsSaved(c: Context, n: Int) = sp(c).edit().putInt("sheets_saved", sheetsSaved(c) + n).apply()
     fun savedText(n: Int) = "$n sheet${if (n == 1) "" else "s"} of paper saved"
 
+    fun notifyReady(c: Context) = sp(c).getBoolean("notify_ready", true)
+    fun setNotifyReady(c: Context, on: Boolean) = sp(c).edit().putBoolean("notify_ready", on).apply()
+
+    /** True once, so that sharing a file asks for notifications only the first time. */
+    fun firstNotifyAsk(c: Context): Boolean {
+        val first = !sp(c).getBoolean("asked_notify", false)
+        if (first) sp(c).edit().putBoolean("asked_notify", true).apply()
+        return first
+    }
+
     fun lastServer(c: Context) = sp(c).getInt("last", 0)
     fun setLastServer(c: Context, i: Int) = sp(c).edit().putInt("last", i).apply()
 }

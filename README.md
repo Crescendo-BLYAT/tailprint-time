@@ -84,6 +84,43 @@ Each phone, computer or browser gets its own token, so you can remove one withou
 
 **Updating from 1.4.x:** devices you already paired keep working, on the old token they all shared. The list marks them *old shared token*, and they can only be removed together. To get full control, pair each device again, then click **Turn off…** on the Devices page (`devices remove old`). That also cuts off old devices that never show up.
 
+## Held jobs: print when you're there
+Turn on **Hold until I scan the printer's QR** and the job waits on the server. It comes out only when you, at the
+printer, scan its QR code, so nobody else picks up your pages.
+
+- **The sheet for the printer:** Server → **Printers** → **QR** → **Print it** (or **Save picture…**). On the command line:
+  `tailprint-time-server qr NAME --print`.
+- **Phone:** turn on the switch in the share window. At the printer open **Waiting prints** → **Scan printer QR**.
+- **Computer:** turn on the switch on the *Printing* page or in the print window (`print --hold`). At the printer, type
+  the code under the QR on the **Waiting** page, or `tailprint-time release CODE`.
+
+Only the device that sent a job can release or cancel it. Devices still on the old shared token count as one device.
+The QR holds no token, so it can stay on show. A held file is stored on the server, unencrypted, until it is printed,
+cancelled, or 24 hours have passed. Guests and the web page can't hold jobs, and neither can Android's own Print
+dialog or the Linux system print dialogs.
+
+## Two-sided by hand
+For printers that print only one side, such as the Epson L310: choose **By hand (long edge)** or **(short edge)** under
+Sides (command line: `print --by-hand`). TailPrint prints one side and tells you how to turn the stack; tap
+**Continue** and it prints the other. It works with PDF, text and Office files. The back side waits 24 hours.
+If backs land on the wrong sheets, turn on **back sides in reverse order** in the printer's **QR** window
+(`tailprint-time-server set reverse-backs NAME`). **This has not been tried on a real printer yet**, so try two sheets
+first.
+
+## Server off? It goes later
+If the server can't be reached, the Windows, Android and Linux apps keep the job and send it when the server is back,
+once, even if the connection broke halfway. Waiting jobs are listed under **Waiting** (Android: **Waiting prints**),
+where you can cancel them. They are dropped after 3 days.
+On Windows the tray helper sends them; on Linux the client window has to be open, or run `tailprint-time waiting`.
+Android looks again at least about every 15 minutes while it is allowed to run in the background.
+
+## "Your print is ready"
+The phone and the computer you sent from tell you when the job has left the server's print queue, or when the printer
+reports a problem such as no paper. This is what the printer driver tells the computer. Some drivers report little, and
+the last page may still be coming out. Turn it off with **Tell me when my print is ready**.
+
+Held jobs, two-sided by hand and these messages need TailPrint Time 1.4.7 or newer on the server and in the app.
+
 ## Print from a browser (no app)
 The server has its own print page, so an iPhone, iPad, Chromebook or borrowed laptop can print without installing anything.
 

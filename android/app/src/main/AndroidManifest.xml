@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "Your print is ready" and printer problems; asked for, and works without it -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Only for scanning the pairing QR code; the app also installs on devices without a camera -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -44,6 +46,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tailprint" android:host="pair" />
+            </intent-filter>
+        </activity>
+
+        <!-- Held and unsent jobs; tailprint://release?.. is the QR code on a printer -->
+        <activity
+            android:name=".WaitingActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tailprint" android:host="release" />
             </intent-filter>
         </activity>
 

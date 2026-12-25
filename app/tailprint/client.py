@@ -17,6 +17,14 @@ class ClientError(Exception):
     pass
 
 
+class Unreachable(ClientError):
+    """No answer from the server. `maybe_sent`: it may have received the request all the same."""
+
+    def __init__(self, text: str, maybe_sent: bool = False):
+        super().__init__(text)
+        self.maybe_sent = maybe_sent
+
+
 @dataclass
 class Server:
     name: str
@@ -57,7 +65,7 @@ class ClientConfig:
         self.path.write_text(json.dumps(self.data, indent=2), encoding="utf-8")
 
     PREF_DEFAULTS = {"server": "", "printer": "", "copies": 1, "duplex": "", "mono": False, "paper": "", "orientation": "",
-                     "nup": 1, "skip_blank": False}
+                     "hold": False, "nup": 1, "skip_blank": False}
 
     def prefs(self) -> dict:
         """Default server/printer/options used for jobs that are sent without asking."""
@@ -118,13 +126,22 @@ def _error_text(r: requests.Response) -> str:
         return r.text.strip()[:200] or f"HTTP {r.status_code}"
 
 
+def _never_sent(e: requests.ConnectionError) -> bool:
+    """True if the connection was never made, so nothing can have reached the server."""
+    return any(w in str(e) for w in ("NewConnectionError", "NameResolutionError", "Connection refused",
+                                     "ConnectTimeoutError", "Failed to establish a new connection"))
+
+
 def _request(method, server: Server, path: str, **kw):
     try:
         r = requests.request(method, server.base + path, headers={"X-Token": server.token}, **kw)
     except requests.ConnectTimeout:
-        raise ClientError(f"Timed out reaching {server.name}. Is Tailscale on, and is the server running?")
-    except requests.ConnectionError:
-        raise ClientError(f"Can't reach {server.name} at {server.url}. Is Tailscale on, and is the server running?")
+        raise Unreachable(f"Timed out reaching {server.name}. Is Tailscale on, and is the server running?")
+    except requests.ConnectionError as e:
+        raise Unreachable(f"Can't reach {server.name} at {server.url}. Is Tailscale on, and is the server running?",
+                          maybe_sent=not _never_sent(e))
+    except requests.ReadTimeout:
+        raise Unreachable(f"{server.name} took too long to answer", maybe_sent=True)
     except requests.RequestException as e:
         raise ClientError(str(e))
     if not r.ok:
@@ -143,14 +160,22 @@ def saved_text(sheets: int) -> str:
 
 
 def print_file(server: Server, path, printer="", copies=1, duplex="", mono=False, paper="", pages="",
-               orientation="", nup=1, skip_blank=False) -> dict:
+               orientation="", hold=False, job_id="", nup=1, skip_blank=False) -> dict:
     p = Path(path)
     if not p.is_file():
         raise ClientError(f"File not found: {p}")
     mime = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+    by_hand = duplex.startswith("hand-")          # "hand-long" / "hand-short"
+    duplex = duplex.removeprefix("hand-")
     data = {"printer": printer, "copies": str(int(copies)), "duplex": duplex, "mono": "true" if mono else "false",
             "paper": paper, "pages": pages, "orientation": orientation,
             "nup": str(int(nup)), "skip_blank": "true" if skip_blank else "false"}
+    if job_id:
+        data["job_id"] = job_id
+    if hold:
+        data["hold"] = "true"
+    if by_hand:
+        data["by_hand"] = "true"
     with p.open("rb") as fh:
         result = _request("POST", server, "/print", data=data, files={"file": (p.name, fh, mime)},
                           timeout=(8, 300)).json()
@@ -160,3 +185,28 @@ def print_file(server: Server, path, printer="", copies=1, duplex="", mono=False
     elif result.get("sheets_saved"):
         ClientConfig().add_saved(result["sheets_saved"])
     return result
+
+
+def features(server: Server) -> set:
+    """What this server can do beyond printing; empty for servers from before 1.4.7."""
+    return set(_request("GET", server, "/session", timeout=(6, 20)).json().get("features", []))
+
+
+def job_state(server: Server, job_id: str) -> dict:
+    return _request("GET", server, f"/jobs/{urllib.parse.quote(job_id)}", timeout=(6, 30)).json()
+
+
+def waiting_jobs(server: Server) -> list:
+    return _request("GET", server, "/waiting", timeout=(6, 20)).json().get("jobs", [])
+
+
+def release(server: Server, code: str) -> dict:
+    return _request("POST", server, "/waiting/release", data={"code": code}, timeout=(8, 600)).json()
+
+
+def flip_continue(server: Server, job_id: str) -> dict:
+    return _request("POST", server, f"/waiting/{urllib.parse.quote(job_id)}/continue", timeout=(8, 300)).json()
+
+
+def cancel(server: Server, job_id: str):
+    _request("DELETE", server, f"/waiting/{urllib.parse.quote(job_id)}", timeout=(6, 30))

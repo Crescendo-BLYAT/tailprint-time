@@ -1,7 +1,7 @@
 import json
-import secrets
 import threading
 
+from . import devices
 from .paths import data_dir
 
 DEFAULTS = {
@@ -23,13 +23,15 @@ class Config:
         self._lock = threading.RLock()
         self.path = data_dir() / "config.json"
         self.data = dict(DEFAULTS)
-        if self.path.exists():
+        existed = self.path.exists()
+        if existed:
             try:
                 self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
             except Exception:
                 pass
-        if not self.data.get("token"):
-            self.data["token"] = secrets.token_urlsafe(16)
+        # Earlier versions had one token for every device, kept here. devices.json owns it now.
+        devices.start(self.data.get("token", ""))
+        if self.data.pop("token", None) is not None or not existed:
             self.save()
 
     def get(self, key):
@@ -44,11 +46,6 @@ class Config:
     def save(self):
         with self._lock:
             self.path.write_text(json.dumps(self.data, indent=2), encoding="utf-8")
-
-    def regenerate_token(self) -> str:
-        tok = secrets.token_urlsafe(16)
-        self.set(token=tok)
-        return tok
 
     def printer_enabled(self, name: str, virtual: bool) -> bool:
         return bool(self.get("printer_enabled").get(name, not virtual))

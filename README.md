@@ -71,10 +71,19 @@ It updates `main`, builds the installer and the signed APK, shows what will be p
 Publishing starts no GitHub build. (**Actions** → **Release** → **Run workflow** still builds and publishes on GitHub,
 if you're happy to pay for the minutes.)
 
+## Paired devices
+Each phone, computer or browser gets its own token, so you can remove one without touching the others.
+
+- **Server window → Devices** lists what has connected, with its Tailscale name, when it was added and when it was last used. **Remove** stops that device from printing until you pair it again; **Remove all…** starts over.
+- **Command line:** `tailprint-time-server devices`, then `tailprint-time-server devices remove <id>` (or `all`).
+- The pairing code (Status page, or `info`) is for one new device. Once it has connected, the server shows a new code. A device appears in the list the first time it connects.
+
+**Updating from 1.4.x:** devices you already paired keep working, on the old token they all shared. The list marks them *old shared token*, and they can only be removed together. To get full control, pair each device again, then click **Turn off…** on the Devices page (`devices remove old`). That also cuts off old devices that never show up.
+
 ## Print from a browser (no app)
 The server has its own print page, so an iPhone, iPad, Chromebook or borrowed laptop can print without installing anything.
 
-- **Your own devices:** Server → **Guests & web** → **Show code**, or `tailprint-time-server info`. The link contains your token, so don't share it.
+- **Your own devices:** Server → **Guests & web** → **Show code**, or `tailprint-time-server info`. The link contains a token for that device, so don't share it.
 - **Guest passes:** Server → **Guests & web** → **Create pass**, or `tailprint-time-server guest new Ana --hours 4 --prints 10 --wifi`. A visitor scans the code and prints.
 
 A guest pass ends after the time or number of files you chose, or when you end it (`guest revoke Ana`). It reaches one printer, up to 5 copies and 25 MB per file, and only PDFs, pictures and text (no Office files, which could carry macros). The file's content must match its name. After 20 wrong tokens, an address has to wait a few minutes. It limits files, not pages, so a long PDF counts as one.
@@ -112,7 +121,8 @@ sudo apt install ./tailprint-time_1.4.2_amd64.deb      # Raspberry Pi: _arm64.de
 ```bash
 tailprint-time-server printers            # what CUPS knows about; [x] = shared
 tailprint-time-server enable|disable|default NAME
-tailprint-time-server info                # address, token, pairing link + QR code in the terminal
+tailprint-time-server info                # address, token, pairing link + QR code for the next device
+tailprint-time-server devices             # paired devices; `devices remove <id>` takes access away
 sudo systemctl enable --now tailprint-time-server@$USER   # run in the background, starts at boot
 ```
 **Server, GUI:** `tailprint-time-server-gui` (or the app menu). Closing the window stops it.
@@ -153,7 +163,7 @@ Needs iOS 16 or later and Tailscale on the device. The `.ipa` isn't signed and i
 Open the app, add your server (scan the QR or paste the pairing link), then print from any app with Share → TailPrint Time. Server status updates when you come back to the app, and you can pull down to check again. If the Share sheet screen asks for the server again, paste the pairing link there once.
 
 ## Security
-The server only accepts Tailscale addresses (100.64.0.0/10) and needs the token on every request.
+The server only accepts Tailscale addresses (100.64.0.0/10) and needs a paired device's token (or a guest pass) on every request.
 Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan on`); a guest pass made for home Wi-Fi is the one exception.
 
 ## Good to know

@@ -19,7 +19,7 @@ sleep 8
 screencapture -x "$out/server.png" || true
 pgrep -f "TailPrint Time Server.app" >/dev/null || { echo "server app exited"; exit 1; }
 
-token="$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/Library/Application Support/TailPrint Time/config.json")))["token"])')"
+token="$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/Library/Application Support/TailPrint Time/devices.json")))["next"])')"
 tailprint-time add ci 127.0.0.1:8631 "$token"
 tailprint-time printers | grep SmokePrinter
 echo "smoke test" > /tmp/smoke.txt

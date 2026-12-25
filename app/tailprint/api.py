@@ -1,7 +1,6 @@
 import datetime
 import logging
 import platform
-import secrets
 import shutil
 import tempfile
 from pathlib import Path
@@ -9,7 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
-from . import guests, netutil, printers, printing, webprint
+from . import devices, guests, netutil, printers, printing, webprint
 from .jobs import Job
 
 log = logging.getLogger("tailprint.api")
@@ -28,7 +27,7 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
         """Everything here runs before the upload is read, so a stranger can't fill the disk."""
         host = request.client.host if request.client else ""
         token = request.headers.get("x-token")
-        owner = is_owner(token)
+        owner = devices.valid(token)
         guest = None if owner else guests.find(token)
         if token and not owner and guest is None:
             if throttle.blocked(host):
@@ -38,6 +37,11 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
             return refuse(403, "Only Tailscale devices are allowed")
         if guest and not guest.lan and not netutil.allowed(host, False):
             return refuse(403, "This guest pass only works over Tailscale")
+        if owner:  # only after the network checks: a refused request must not claim the pairing code
+            try:
+                devices.seen(token, host, request.headers.get("user-agent", ""))
+            except OSError:
+                log.exception("couldn't update the device list")
         if request.method == "POST" and not owner:
             if guest is None:
                 return refuse(401, "Wrong token, or the guest pass has ended")
@@ -54,12 +58,9 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
             return guests.lan_open()
         return bool(guest and guest.lan)
 
-    def is_owner(token):
-        return bool(token) and secrets.compare_digest(token.encode(), cfg.get("token").encode())
-
     def auth(token):
         """None for the owner's token, the pass for a guest's."""
-        if is_owner(token):
+        if devices.valid(token):
             return None
         guest = guests.find(token)
         if guest is None:

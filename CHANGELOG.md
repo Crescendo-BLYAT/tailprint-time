@@ -16,7 +16,7 @@ First release of TailPrint Time: print over Tailscale to a printer connected to 
 **Print without installing an app**
 
 - **Web print:** the server has its own print page for iPhone, iPad, Chromebook or any browser.
-- **Guest passes:** a visitor scans a code and prints without getting your token. A pass ends after a set time or number of files.
+- **Guest passes:** a visitor scans a code and prints without getting your token. A pass ends after a set time or number of files. It works over Tailscale, or over your home Wi-Fi if you make the pass for it.
 
 **Printing while you're away**
 
@@ -29,11 +29,13 @@ First release of TailPrint Time: print over Tailscale to a printer connected to 
 
 - New One UI style design with a collapsing logo header and a server list you can add to and edit.
 - Fixed the print service crashing and listing no printers.
+- Fixed the print service switch always showing Off.
+- The three-dot menu is gone; its two actions are buttons on the main screen.
 - The package name is now `com.crescendo.tailprinttime`, so uninstall any older build and pair again.
 
 **Also**
 
-- New logo, with the neon cup as the tray and notification icon.
+- New logo. On computers, a new coffee-cup tray icon and a taskbar icon drawn from the logo; on Android, the neon cup notification icon.
 - Debug logs are off by default. Turn on "Save a debug log" if you need one.
 
 Guest passes and web printing have not yet been tried on a real printer or iPhone, and the iPhone and Mac apps have only been tested on GitHub's machines.

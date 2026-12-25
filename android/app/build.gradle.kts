@@ -11,8 +11,8 @@ android {
         applicationId = "com.crescendo.tailprinttime"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10401
-        versionName = "1.4.1"
+        versionCode = 10402
+        versionName = "1.4.2"
     }
     // One permanent signing key, so a new APK installs over the old one. The workflow provides it from
     // repository secrets; without them Gradle falls back to the machine's own debug key.
@@ -42,6 +42,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }

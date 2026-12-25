@@ -3,6 +3,13 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## 1.4.6
+
+**All apps**
+
+- The developer name is now shown as **Crescendo_BLYAT**, in the Windows installed-apps list and inside the apps.
+- On Windows, the installed-apps list shows the name as just **TailPrint Time**, without the version number.
+
 ## 1.4.5
 
 **All apps**

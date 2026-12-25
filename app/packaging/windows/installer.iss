@@ -10,7 +10,9 @@
 AppId={{6F1B7C52-3D0A-4E8B-9C57-7A1E2B9D4F10}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppPublisher=Crescendo
+; without this Windows lists the app as "TailPrint Time version x.y.z"
+AppVerName={#MyAppName}
+AppPublisher=Crescendo_BLYAT
 AppPublisherURL=https://ko-fi.com/coffeetime_with_crescendo
 AppSupportURL=https://www.reddit.com/r/CrescendoTime/
 DefaultDirName={autopf}\{#MyAppName}

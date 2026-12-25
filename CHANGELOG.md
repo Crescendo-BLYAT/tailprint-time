@@ -10,6 +10,11 @@ release, so write it for the people who install the app. Start each section with
 - The developer name is now shown as **Crescendo_BLYAT**, in the Windows installed-apps list and inside the apps.
 - On Windows, the installed-apps list shows the name as just **TailPrint Time**, without the version number.
 
+**Linux and Raspberry Pi**
+
+- Linux packages are back: `amd64` for PCs, `arm64` and `armhf` for Raspberry Pi. **Nobody has tried them on a real
+  Linux computer or Raspberry Pi yet**, so please report what happens.
+
 ## 1.4.5
 
 **All apps**

@@ -2,6 +2,7 @@ package com.crescendo.tailprinttime
 
 import android.os.Handler
 import android.util.Log
+import android.widget.Toast
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.print.PrintAttributes
@@ -61,8 +62,11 @@ class TailPrintService : PrintService() {
                 ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
                     tmp.outputStream().use { out -> input.copyTo(out) }
                 }
-                Api.printFile(server, tmp, "$title.pdf", opts)
-                main.post { printJob.complete() }
+                val warning = Api.printFile(server, tmp, "$title.pdf", opts)
+                main.post {
+                    if (warning != null) Toast.makeText(this, warning, Toast.LENGTH_LONG).show()
+                    printJob.complete()
+                }
             } catch (e: Exception) {
                 main.post { printJob.fail(e.message ?: "Printing failed") }
             } finally {

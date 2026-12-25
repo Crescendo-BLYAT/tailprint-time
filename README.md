@@ -28,8 +28,11 @@ ios/        the iPhone and iPad app (SwiftUI)
 .github/workflows/  GitHub builds all of it for you
 ```
 
-## Get the installers (GitHub does the compiling)
-Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **Actions** → pick a workflow → **Run workflow**:
+## Download
+Installers for every platform are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases).
+
+## Build the installers yourself (GitHub does the compiling)
+**Actions** → pick a workflow → **Run workflow**:
 
 | Workflow | Produces |
 |---|---|
@@ -38,6 +41,13 @@ Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **A
 | Build macOS installer | `TailPrintTime-1.3.1-apple-silicon.pkg`, `-intel.pkg` |
 | Build Android APK | `app-debug.apk` |
 | Build iOS app | `TailPrintTime.ipa` (unsigned) and a simulator build |
+
+## Tests
+Every pull request runs the tests on Linux and Windows. To run them yourself:
+```bash
+pip install -r app/requirements-linux.txt pytest httpx
+python -m pytest app/tests
+```
 
 ## Publish a release
 1. Add the new version at the top of `CHANGELOG.md`, for example `## 1.4.0`, with a few lines on what changed.
@@ -75,7 +85,7 @@ Any printer with a Windows driver works.
 ### Printing while you're away
 - The server keeps the computer awake while it runs (Settings → *Keep this computer awake*, or `tailprint-time-server set awake off`). Closing a laptop lid or choosing Sleep still puts it to sleep, so set the lid action to "Do nothing" if you close it.
 - To print after a restart without signing in to Windows, turn on **Settings → Print even before anyone signs in**, and in Tailscale turn on [Run unattended](https://tailscale.com/docs/how-to/run-unattended). Word, Excel and PowerPoint files then need LibreOffice, because Microsoft Office doesn't work without a signed-in user.
-- If the printer is off or out of paper, the sender is warned that the job is waiting (desktop, Linux and iPhone apps).
+- If the printer is off or out of paper, the sender is warned that the job is waiting (all the apps).
 
 ## Linux (Ubuntu, Debian, Mint, Raspberry Pi OS...)
 ```bash

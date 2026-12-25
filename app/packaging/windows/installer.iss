@@ -48,6 +48,16 @@ Name: "client"; Description: "TailPrint Time Client: print files on another comp
 Name: "desktopicon"; Description: "Create desktop shortcuts"; Flags: unchecked
 Name: "virtualprinter"; Description: "Add a ""TailPrint Time"" printer to Windows, so any app can print to a TailPrint Time server"; Components: client
 
+[InstallDelete]
+; An update must not mix old and new program files. Settings live in %APPDATA%\TailPrint and are not touched.
+Type: filesandordirs; Name: "{app}\server"; Components: server
+Type: filesandordirs; Name: "{app}\client"; Components: client
+; the single-program layout of version 1.0
+Type: filesandordirs; Name: "{app}\_internal"
+Type: files; Name: "{app}\TailPrintTime.exe"
+Type: files; Name: "{group}\TailPrint Time.lnk"
+Type: files; Name: "{autodesktop}\TailPrint Time.lnk"
+
 [Files]
 Source: "..\..\tailprint\assets\icon.ico"; DestDir: "{app}"; DestName: "{#IconFile}"; Flags: ignoreversion
 Source: "..\..\dist\server\TailPrintTimeServer\*"; DestDir: "{app}\server"; Components: server; Flags: recursesubdirs ignoreversion createallsubdirs
@@ -94,6 +104,10 @@ var
 begin
   // the start-before-sign-in server has no window to close, so stop it before replacing its files
   Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "TailPrint Time Server"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  // a program that is still running (the tray helper has no window) would keep its old files locked
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#ServerExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#ClientExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im TailPrintTime.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
 end;
 

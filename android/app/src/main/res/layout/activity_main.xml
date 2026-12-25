@@ -54,7 +54,7 @@
             android:layout_width="match_parent"
             android:layout_height="360dp"
             app:contentScrim="@color/page_bg"
-            app:layout_scrollFlags="scroll|exitUntilCollapsed"
+            app:layout_scrollFlags="scroll|exitUntilCollapsed|snap"
             app:statusBarScrim="@color/page_bg"
             app:titleEnabled="false">
 
@@ -67,10 +67,12 @@
 
                 <ImageView
                     android:id="@+id/hero"
+                    android:foreground="@drawable/hero_edge"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:layout_gravity="center_horizontal|top"
                     android:contentDescription="@string/app_name"
-                    android:scaleType="centerCrop"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/hero_logo" />
 
                 <View

@@ -1,0 +1,1 @@
+Works properly in Samsung DeX, landscape and split screen. The whole logo shows on the home screen, and the share screen keeps Print in view. New developer name: Crescendo_BLYAT. Updating from 1.4.3 or older: pair each device again, then use Turn off... on the server's Devices page.

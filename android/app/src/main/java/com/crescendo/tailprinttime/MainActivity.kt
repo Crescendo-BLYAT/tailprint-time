@@ -12,6 +12,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -39,6 +40,11 @@ import com.journeyapps.barcodescanner.ScanOptions
 private data class Health(val ok: Boolean, val text: String)
 
 class MainActivity : AppCompatActivity() {
+    private companion object {
+        const val LOGO_TOP = 0.14f
+        const val LOGO_BOTTOM = 0.89f
+    }
+
 
     private lateinit var root: View
     private lateinit var toolbar: Toolbar
@@ -186,9 +192,19 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.heroBox).visibility = header
         toolbar.visibility = header
 
-        // a square as wide as the window, unless that would leave no room for the page
-        val square = if (width > 0) width else resources.displayMetrics.widthPixels
-        val height = minOf(square, (dp(config.screenHeightDp) * 0.6f).toInt())
+        // The whole neon sign stays clear: it starts below the status bar or camera cut-out, and the fade
+        // into the page only begins under "TIME". The picture's sign spans LOGO_TOP..LOGO_BOTTOM of its height.
+        val squareWidth = if (width > 0) width else resources.displayMetrics.widthPixels
+        val fade = dp(96)
+        val clear = barsTop + dp(8)
+        val maxHeight = (dp(config.screenHeightDp) * 0.6f).toInt()  // leave room for the page on short windows
+        val logo = minOf(
+            squareWidth,
+            ((maxHeight - fade) / LOGO_BOTTOM).toInt(),
+            ((maxHeight - fade - clear) / (LOGO_BOTTOM - LOGO_TOP)).toInt()
+        ).coerceAtLeast(dp(120))
+        val shift = (clear - (logo * LOGO_TOP).toInt()).coerceAtLeast(0)
+        val height = shift + (logo * LOGO_BOTTOM).toInt() + fade
         val collapsing = findViewById<CollapsingToolbarLayout>(R.id.collapsing)
         collapsing.updateLayoutParams { this.height = if (wide) barsTop else height }
         collapsing.minimumHeight = if (wide) barsTop else dp(56) + barsTop
@@ -196,11 +212,12 @@ class MainActivity : AppCompatActivity() {
             updateLayoutParams { this.height = if (wide) barsTop else dp(56) + barsTop }
             if (wide) alpha = 1f
         }
-        // the whole logo when the header is shorter than it is wide
-        findViewById<ImageView>(R.id.hero).scaleType =
-            if (height < square) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-        // the fade covers the logo's lower part
-        findViewById<View>(R.id.heroFade).updateLayoutParams { this.height = (height * 0.42f).toInt() }
+        findViewById<ImageView>(R.id.hero).updateLayoutParams<FrameLayout.LayoutParams> {
+            this.width = logo
+            this.height = logo
+            topMargin = shift
+        }
+        findViewById<View>(R.id.heroFade).updateLayoutParams { this.height = fade }
 
         findViewById<AppBarLayout>(R.id.appbar).setExpanded(true, false)
         lastCollapsed = null

@@ -43,19 +43,21 @@ Installers for every platform are on the [**Releases** page](https://github.com/
 | Build iOS app | `TailPrintTime.ipa` (unsigned) and a simulator build |
 
 ## Tests
-Every pull request runs the tests on Linux and Windows. To run them yourself:
+Nothing runs on GitHub by itself. Run them from **Actions** → **Tests** → **Run workflow**, or yourself:
 ```bash
 pip install -r app/requirements-linux.txt pytest httpx
 python -m pytest app/tests
 ```
 
 ## Publish a release
-1. Add the new version at the top of `CHANGELOG.md`, for example `## 1.4.0`, with a few lines on what changed.
-2. Get that change onto `main`. The **Release** workflow starts by itself.
-   (**Actions** → **Release** → **Run workflow**, or a tag such as `v1.4.0`, also works.)
+1. Add the new version at the top of `CHANGELOG.md` on `main`, for example `## 1.4.2`, with a few lines on what changed.
+2. **Releases** → **Draft a new release** → choose a new tag `v1.4.2` on `main` → **Publish release**.
 
-GitHub builds all the apps with that version number and publishes a release with the installers and those notes.
-If a build fails, or the Android signing secrets are missing, nothing is published.
+Publishing starts the **Release** workflow. It builds all the apps with that version number and attaches the installers
+and your changelog notes to that release. (**Actions** → **Release** → **Run workflow** also works: it releases the top
+version in `CHANGELOG.md`.) Pushing code, tags or changelog edits starts nothing.
+
+If a build fails, or the Android signing secrets are missing, no files are attached.
 
 ## Print from a browser (no app)
 The server has its own print page, so an iPhone, iPad, Chromebook or borrowed laptop can print without installing anything.

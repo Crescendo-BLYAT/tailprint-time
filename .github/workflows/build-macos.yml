@@ -1,7 +1,6 @@
 name: Build macOS installer
 on:
   workflow_dispatch:
-  pull_request:   # temporary
   push:
     tags: ["v*"]
 

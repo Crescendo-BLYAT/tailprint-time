@@ -1,7 +1,6 @@
 name: Build Android APK
 on:
   workflow_dispatch:
-  pull_request:   # temporary
   push:
     tags: ["v*"]
 
@@ -36,6 +35,3 @@ jobs:
         with:
           name: TailPrintTime-APK
           path: android/app/build/outputs/apk/debug/*.apk
-      - name: Temporary - show the signing certificate
-        run: |
-          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs android/app/build/outputs/apk/debug/*.apk | grep SHA-256

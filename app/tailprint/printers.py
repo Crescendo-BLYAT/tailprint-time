@@ -134,14 +134,15 @@ def cups_problem(listing: str) -> str:
 
 
 def windows_problem(info: dict) -> str:
-    """info: Win32_Printer's WorkOffline / PrinterStatus / DetectedErrorState plus the queued jobs' statuses."""
+    """info: Win32_Printer's WorkOffline / PrinterStatus / DetectedErrorState plus `jobs`: the queued jobs'
+    statuses and Get-Printer's own PrinterStatus."""
     jobs = " ".join(info.get("jobs") or []).lower()
     error = info.get("error")
     if info.get("offline") or info.get("status") == 7 or error == 9 or "offline" in jobs:
         return "is off or not connected"
     if error == 4 or "paperout" in jobs:
         return "is out of paper"
-    if error == 8:
+    if error == 8 or "paperjam" in jobs:
         return "has a paper jam"
     if error == 7:
         return "has a cover open"
@@ -168,6 +169,7 @@ def problem(name: str, wait: float = 3.0) -> str:
                   f"$n = '{quoted}'; $p = Get-CimInstance Win32_Printer | Where-Object {{ $_.Name -eq $n }}; "
                   "$j = @(Get-PrintJob -PrinterName $n -ErrorAction SilentlyContinue | "
                   "ForEach-Object { [string]$_.JobStatus }); "
+                  "$j += [string](Get-Printer -Name $n -ErrorAction SilentlyContinue).PrinterStatus; "
                   "@{offline=[bool]$p.WorkOffline; status=$p.PrinterStatus; error=$p.DetectedErrorState; jobs=$j} "
                   "| ConvertTo-Json -Compress")
         out = run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], timeout=20)

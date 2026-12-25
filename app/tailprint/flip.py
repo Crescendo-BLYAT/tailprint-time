@@ -85,9 +85,10 @@ def split(src: Path, tmp: Path, opts, job_id: str, reverse: bool = False):
 
 def instructions(edge: str, reverse: bool = False) -> str:
     """What to do with the stack between the two sides."""
-    end = "other" if edge == "short" else "same"
+    end = ("other end of the paper going in first this time" if edge == "short"
+           else "same end of the paper going in first as the first time")
     text = ("Turn the whole printed stack over, like the page of a book, and put it back in the paper tray "
-            f"with the blank side ready to print and the {end} end of the paper going in first as the first time. ")
+            f"with the blank side ready to print and the {end}. ")
     if not reverse:
         text += "Keep the sheets in the order they are in. "
     return text + "Then press Continue."

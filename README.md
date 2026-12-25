@@ -29,12 +29,15 @@ ios/        the iPhone and iPad app (SwiftUI)
 ```
 
 ## Download
-Windows and Android installers are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases).
+Downloads are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases): the Windows installer, the
+Android app and, from 1.4.6, Linux packages (`amd64` for PCs, `arm64` or `armhf` for a 64-bit or 32-bit Raspberry Pi OS).
+Install one with `sudo apt install ./tailprint-time_<version>_<arch>.deb`.
 
-**Mac, iPhone/iPad and Linux (including Raspberry Pi) packages are paused** to save build costs: new releases don't include
-them, and there's no download for them at the moment. Their source code is here (`app/`, `ios/`), so you can build them
-yourself: `bash app/packaging/linux/build-deb.sh` on Linux, `bash app/packaging/macos/build.sh` on a Mac, and
-`bash ios/build.sh` (on a Mac) for iPhone and iPad.
+**The Linux packages have not been tried on a real Linux computer or Raspberry Pi yet.** Please report what happens.
+
+**Mac and iPhone/iPad packages are paused** to save build costs: there's no download for them at the moment. Their source
+code is here (`app/`, `ios/`), so you can build them yourself on a Mac: `bash app/packaging/macos/build.sh` and
+`bash ios/build.sh`.
 
 ## Build on GitHub (costs Actions minutes)
 **Actions** → pick a workflow → **Run workflow**:
@@ -59,8 +62,8 @@ python -m pytest app/tests
 1. Add the new version at the top of `CHANGELOG.md` on `main`, for example `## 1.4.2`, with a few lines on what changed.
 2. On your Windows computer, double-click **`Release.cmd`** in the repository folder.
 
-It updates `main`, builds the installer and the signed APK, shows what will be published and waits for you to type
-`YES`. Then it creates the release with the tag, the notes and both files.
+It updates `main`, builds the Windows installer, the signed APK and the Linux packages (in WSL with Ubuntu), shows what will be published and waits for you to type
+`YES`. Then it creates the release with the tag, the notes and the files.
 
 - **Signing file:** keep it outside the repository, by default
   `X:\My Drive\GitHub signing keys\tailprint-time-signing-secrets.txt` (only that file is read). `Release.cmd -PickKey` chooses
@@ -188,6 +191,9 @@ Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan
 ## Support ☕
 Free to use. If it saves you a trip to the printer, you can buy me a coffee:
 [Ko-fi](https://ko-fi.com/coffeetime_with_crescendo) · [PayPal](https://paypal.me/CrescendoCoffeeTime)
+
+These are the only donation links of the official TailPrint Time, and only its developer can approve a change to them
+([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 Need help or found a problem? Ask on [r/CrescendoTime](https://www.reddit.com/r/CrescendoTime/).
 

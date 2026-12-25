@@ -5,6 +5,11 @@ release, so write it for the people who install the app. Start each section with
 
 ## 1.4.6
 
+**Windows setup**
+
+- Setup now asks **What is this PC for?** and explains Server, Client and Both, with the version at the bottom.
+- The setup window now looks like Attendance Time's: a white header with a line under it, a grey page and a smaller window.
+
 **All apps**
 
 - The developer name is now shown as **Crescendo_BLYAT**, in the Windows installed-apps list and inside the apps.
@@ -14,6 +19,11 @@ release, so write it for the people who install the app. Start each section with
 
 - When you scroll down, the top bar now has a solid background, so its title and the clock no longer sit on the logo.
 - On the share screen, **Pages** has its own row, so its example is no longer cut off.
+
+**Linux and Raspberry Pi**
+
+- Linux packages are back: `amd64` for PCs, `arm64` and `armhf` for Raspberry Pi. **Nobody has tried them on a real
+  Linux computer or Raspberry Pi yet**, so please report what happens.
 
 ## 1.4.5
 

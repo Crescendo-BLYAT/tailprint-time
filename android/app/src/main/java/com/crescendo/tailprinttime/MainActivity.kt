@@ -7,9 +7,12 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -25,6 +28,7 @@ import androidx.core.widget.NestedScrollView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -36,6 +40,11 @@ import com.journeyapps.barcodescanner.ScanOptions
 private data class Health(val ok: Boolean, val text: String)
 
 class MainActivity : AppCompatActivity() {
+    private companion object {
+        const val LOGO_TOP = 0.14f
+        const val LOGO_BOTTOM = 0.89f
+    }
+
 
     private lateinit var root: View
     private lateinit var toolbar: Toolbar
@@ -50,6 +59,10 @@ class MainActivity : AppCompatActivity() {
     private var healthRound = 0
     private val health = HashMap<String, Health>()
     private var lastCollapsed: Boolean? = null
+    private var wide = false  // logo beside the page instead of above it
+    private var barsTop = 0
+    private var openSheet: BottomSheetDialog? = null
+    private var sheetState: (() -> Bundle)? = null  // what is typed in the open server sheet
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,7 +79,8 @@ class MainActivity : AppCompatActivity() {
         val collapsing = findViewById<CollapsingToolbarLayout>(R.id.collapsing)
         val titleBox = findViewById<View>(R.id.titleBox)
         val content = findViewById<View>(R.id.content)
-        val heroFade = findViewById<View>(R.id.heroFade)
+        val frame = findViewById<View>(R.id.frame)
+        val barBg = findViewById<View>(R.id.barBg)
 
         // Pull down to check the servers again. Only a pull that starts with the header fully open and the
         // page at the top counts, so the swipe that opens the header can't also refresh.
@@ -77,28 +91,36 @@ class MainActivity : AppCompatActivity() {
         swipe.setOnChildScrollUpCallback { _, _ -> !pullFromTop || !atTop() }
         swipe.setOnRefreshListener { refreshHealth() }
 
-        // the logo header is a square, as wide as the screen; the fade covers its lower part
-        val width = resources.displayMetrics.widthPixels
-        collapsing.layoutParams.height = width
-        heroFade.layoutParams.height = (width * 0.42f).toInt()
-
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            barsTop = bars.top
+            frame.updatePadding(left = bars.left, right = bars.right)  // side nav bar or camera in landscape
             toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = bars.top }
-            collapsing.minimumHeight = dp(56) + bars.top
             swipe.setProgressViewOffset(false, bars.top - dp(40), bars.top + dp(24))  // below the status bar
             content.updatePadding(bottom = bars.bottom + dp(32))
+            findViewById<View>(R.id.logoPane).updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = bars.top + dp(20)
+                bottomMargin = bars.bottom + dp(20)
+            }
+            applyWindow()
             insets
         }
+        // keep the page a readable column, however wide the window is dragged
+        scroll.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val side = maxOf(dp(20), (right - left - dp(600)) / 2)
+            if (content.paddingLeft != side) content.post { content.updatePadding(left = side, right = side) }
+        }
+        applyWindow()
 
         appbar.addOnOffsetChangedListener { ab, offset ->
             headerOffset = offset
             val range = ab.totalScrollRange.coerceAtLeast(1)
             val frac = (-offset.toFloat() / range).coerceIn(0f, 1f)
             titleBox.alpha = ((frac - 0.55f) / 0.35f).coerceIn(0f, 1f)
-            updateBars(frac > 0.8f)
+            // solid before the title and the dark status-bar icons show, so neither sits on the logo
+            barBg.alpha = if (wide) 1f else ((frac - 0.45f) / 0.35f).coerceIn(0f, 1f)
+            updateBars(wide || frac > 0.8f)
         }
-        updateBars(false)
 
         findViewById<View>(R.id.btnScan).setOnClickListener { scanQr() }
         findViewById<View>(R.id.btnAdd).setOnClickListener { showServerSheet(null) }
@@ -112,7 +134,23 @@ class MainActivity : AppCompatActivity() {
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         findViewById<TextView>(R.id.footer).text = "Made by Crescendo_BLYAT · v$version"
 
-        intent?.data?.let { applyPairing(it) }
+        // Moving between the phone and DeX, or switching dark mode, rebuilds the screen: put the sheet back
+        val typed = savedInstanceState?.getBundle("sheet")
+        if (typed != null) {
+            showServerSheet(Prefs.servers(this).firstOrNull { it.url == typed.getString("editing") }, typed)
+        }
+        // a rebuild hands us the old intent again, which would undo later edits to that pairing
+        if (savedInstanceState == null) intent?.data?.let { applyPairing(it) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (openSheet?.isShowing == true) sheetState?.let { outState.putBundle("sheet", it()) }
+    }
+
+    override fun onDestroy() {
+        openSheet?.dismiss()
+        super.onDestroy()
     }
 
     private fun atTop() = headerOffset == 0 && !scroll.canScrollVertically(-1)
@@ -141,6 +179,70 @@ class MainActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------------ chrome
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    /**
+     * Fits the header to the window, which DeX, split screen and rotation resize while the app runs.
+     * Narrow windows keep the logo above the page; from 720dp (landscape, DeX) it sits beside it.
+     */
+    private fun applyWindow() {
+        val config = resources.configuration
+        val width = dp(config.screenWidthDp)
+        wide = config.screenWidthDp >= 720
+
+        val pane = findViewById<View>(R.id.logoPane)
+        pane.visibility = if (wide) View.VISIBLE else View.GONE
+        pane.updateLayoutParams { this.width = minOf((width * 0.42f).toInt(), dp(520)) }
+
+        val header = if (wide) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.heroBox).visibility = header
+        toolbar.visibility = header
+
+        // The whole neon sign stays clear: it starts below the status bar or camera cut-out, and the fade
+        // into the page only begins under "TIME". The picture's sign spans LOGO_TOP..LOGO_BOTTOM of its height.
+        val squareWidth = if (width > 0) width else resources.displayMetrics.widthPixels
+        val fade = dp(96)
+        val clear = barsTop + dp(8)
+        val maxHeight = (dp(config.screenHeightDp) * 0.6f).toInt()  // leave room for the page on short windows
+        val logo = minOf(
+            squareWidth,
+            ((maxHeight - fade) / LOGO_BOTTOM).toInt(),
+            ((maxHeight - fade - clear) / (LOGO_BOTTOM - LOGO_TOP)).toInt()
+        ).coerceAtLeast(dp(120))
+        val shift = (clear - (logo * LOGO_TOP).toInt()).coerceAtLeast(0)
+        val height = shift + (logo * LOGO_BOTTOM).toInt() + fade
+        val collapsing = findViewById<CollapsingToolbarLayout>(R.id.collapsing)
+        collapsing.updateLayoutParams { this.height = if (wide) barsTop else height }
+        collapsing.minimumHeight = if (wide) barsTop else dp(56) + barsTop
+        findViewById<View>(R.id.barBg).apply {
+            updateLayoutParams { this.height = if (wide) barsTop else dp(56) + barsTop }
+            if (wide) alpha = 1f
+        }
+        findViewById<ImageView>(R.id.hero).updateLayoutParams<FrameLayout.LayoutParams> {
+            this.width = logo
+            this.height = logo
+            topMargin = shift
+        }
+        findViewById<View>(R.id.heroFade).updateLayoutParams { this.height = fade }
+
+        findViewById<AppBarLayout>(R.id.appbar).setExpanded(true, false)
+        lastCollapsed = null
+        updateBars(wide)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyWindow()
+    }
+
+    /** F5 or Ctrl+R checks the servers again: pulling down is awkward with a mouse. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_F5 || (keyCode == KeyEvent.KEYCODE_R && event.isCtrlPressed)) {
+            swipe.isRefreshing = true
+            refreshHealth()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
 
     /** Light status-bar icons over the dark logo; dark icons once the header has collapsed (light theme). */
     private fun updateBars(collapsed: Boolean) {
@@ -263,7 +365,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showServerSheet(existing: Server?) {
+    private fun showServerSheet(existing: Server?, typed: Bundle? = null) {
         val sheet = BottomSheetDialog(this)
         val v = layoutInflater.inflate(R.layout.sheet_server, null)
         val fName = v.findViewById<TextInputEditText>(R.id.fName)
@@ -275,6 +377,20 @@ class MainActivity : AppCompatActivity() {
         if (existing != null) {
             fName.setText(existing.name); fUrl.setText(existing.url); fToken.setText(existing.token)
             remove.visibility = View.VISIBLE
+        }
+        if (typed != null) {
+            fName.setText(typed.getString("name"))
+            fUrl.setText(typed.getString("url"))
+            fToken.setText(typed.getString("token"))
+        }
+        openSheet = sheet
+        sheetState = {
+            Bundle().apply {
+                putString("editing", existing?.url)
+                putString("name", fName.text.toString())
+                putString("url", fUrl.text.toString())
+                putString("token", fToken.text.toString())
+            }
         }
         v.findViewById<View>(R.id.btnSave).setOnClickListener {
             val url = fUrl.text.toString().trim()
@@ -305,7 +421,17 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Cancel", null)
                 .show()
         }
+        // Enter in the last field saves, for keyboard users
+        fToken.setOnEditorActionListener { _, action, key ->
+            if (action == EditorInfo.IME_ACTION_DONE ||
+                (key?.keyCode == KeyEvent.KEYCODE_ENTER && key.action == KeyEvent.ACTION_DOWN)
+            ) v.findViewById<View>(R.id.btnSave).performClick()
+            true
+        }
         sheet.setContentView(v)
+        // fully open: half open would hide Save in landscape and DeX windows
+        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        sheet.behavior.skipCollapsed = true
         sheet.show()
     }
 

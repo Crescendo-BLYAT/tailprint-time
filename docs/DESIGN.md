@@ -1,0 +1,38 @@
+# TailPrint Time design language (reuse for future apps)
+
+A playful neon-night look on top of a One UI-style layout. Not "office-y".
+
+## Layout
+- **Hero header**: the neon logo fills a square at the top (as wide as the screen), fading into the page colour over
+  its lower ~40 % (gradient: transparent until ~30 % of the fade, then to the page colour).
+- **Collapses on scroll** like One UI apps: the hero scrolls away, an app bar pins with a **centred title**
+  `Name [cup logo] Name`, status-bar icons switch from light to dark (light theme).
+- Content is **rounded cards** on the page background, 28 dp radius, no elevation (light: white on #F6F4FB, dark: #18181E on #000).
+- Section headers: bold 20 sp, left aligned, optional tonal "chip" action on the right (e.g. `＋ Add`).
+- **Dynamic lists** with an `＋ Add another …` dashed card at the end. Never show empty placeholder rows.
+- Primary action = full-width gradient pill (cyan → blue), 64 dp high, white bold text with a glyph.
+- Icon tiles: 52 dp rounded squares with gradients (cyan→blue, orange→pink, green→teal) and white glyphs.
+- Support card: real brand logos (PayPal, Ko-fi, Reddit) on white rounded chips (work on light and dark).
+
+## Colour
+| token | light | dark |
+|---|---|---|
+| page | #F6F4FB | #000000 |
+| card | #FFFFFF | #18181E |
+| text | #181820 | #F5F5FA |
+| secondary text | #70707F | #9696A6 |
+| accent | #00A0E6 | #3CBEFA |
+| gradients | cyan #19CDF5 → blue #2E78FF, orange #FF8E38 → pink #FF5478, green #3DDC97 → teal #12A58C |
+| status | online #30D178, error #F25C6A |
+
+## Type & shape
+Inter / system sans. Titles 20-22 sp bold, body 15-17 sp, captions 12-13 sp. Corners: cards 28 dp, chips 20 dp, pills 40 dp.
+
+## Icons
+- App icon / sidebar logo: the full neon sign (logo.jpeg).
+- Tray + notification + collapsed-title icon: the neon coffee cup (transparent), with a thin dark outline so it reads on light bars.
+  Android status-bar icon = white silhouette of the same cup.
+
+## Desktop (CustomTkinter)
+Sidebar layout: logo, app name + role (Server / Client), nav buttons, version at the bottom; pages are simple
+rounded frames, no scrollbars unless content really needs them; toast line at the bottom; About page with logo buttons.

@@ -2,7 +2,7 @@ import os
 import sys
 from pathlib import Path
 
-from .util import IS_MAC, IS_WIN
+from .util import IS_WIN
 
 
 def _frozen() -> bool:
@@ -25,8 +25,6 @@ def asset(name: str) -> Path:
 def data_dir() -> Path:
     if IS_WIN:
         base = Path(os.environ.get("APPDATA") or Path.home()) / "TailPrint"
-    elif IS_MAC and not os.environ.get("XDG_CONFIG_HOME"):
-        base = Path.home() / "Library" / "Application Support" / "TailPrint Time"
     else:
         base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "tailprint-time"
     base.mkdir(parents=True, exist_ok=True)

@@ -4,26 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.tailprint"
+    namespace = "com.crescendo.tailprinttime"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.tailprint"
+        applicationId = "com.crescendo.tailprinttime"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.1"
-    }
-    // One permanent signing key, so a new APK installs over the old one. The workflow provides it from
-    // repository secrets; without them Gradle falls back to the machine's own debug key.
-    val keystore = System.getenv("ANDROID_KEYSTORE_FILE")
-    if (!keystore.isNullOrEmpty()) {
-        signingConfigs.getByName("debug") {
-            storeFile = file(keystore)
-            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias = "tailprint"
-            keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-        }
+        versionCode = 5
+        versionName = "1.3.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

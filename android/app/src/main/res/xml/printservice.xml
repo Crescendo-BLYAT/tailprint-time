@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <print-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:addPrintersActivity="com.tailprint.MainActivity"
-    android:settingsActivity="com.tailprint.MainActivity" />
+    android:addPrintersActivity="com.crescendo.tailprinttime.MainActivity"
+    android:settingsActivity="com.crescendo.tailprinttime.MainActivity" />

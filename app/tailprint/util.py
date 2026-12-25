@@ -4,16 +4,12 @@ import subprocess
 import sys
 
 IS_WIN = sys.platform == "win32"
-IS_MAC = sys.platform == "darwin"
 NO_WINDOW = 0x08000000 if IS_WIN else 0
 
 
 def run(cmd, timeout=60) -> str:
-    env = None
-    if IS_MAC and os.path.basename(cmd[0]) == "lpstat":  # lpstat is translated; we parse the English text
-        env = {**os.environ, "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8", "SOFTWARE": ""}
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       timeout=timeout, creationflags=NO_WINDOW, env=env)
+                       timeout=timeout, creationflags=NO_WINDOW)
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout).strip() or f"{os.path.basename(cmd[0])} failed ({r.returncode})")
     return r.stdout
@@ -25,18 +21,13 @@ def open_path(target: str):
         if IS_WIN:
             os.startfile(target)  # noqa
         else:
-            subprocess.Popen(["open" if IS_MAC else "xdg-open", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen(["xdg-open", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
 
 
 def notify(title: str, message: str):
-    """Desktop notification on Linux and macOS (Windows uses the tray icon)."""
-    if IS_MAC:  # text is passed as arguments, never pasted into the script
-        subprocess.Popen(["osascript", "-e", "on run a", "-e",
-                          "display notification (item 2 of a) with title (item 1 of a)", "-e", "end run",
-                          "--", title, message], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return
+    """Desktop notification on Linux (Windows uses the tray icon)."""
     if not IS_WIN and shutil.which("notify-send"):
         subprocess.Popen(["notify-send", "-a", "TailPrint Time", "-i", "tailprint-time", title, message],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

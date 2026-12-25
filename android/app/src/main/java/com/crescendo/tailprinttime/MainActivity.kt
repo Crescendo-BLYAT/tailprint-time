@@ -1,0 +1,293 @@
+package com.crescendo.tailprinttime
+
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
+import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.appbar.CollapsingToolbarLayout
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.textfield.TextInputEditText
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+
+private data class Health(val ok: Boolean, val text: String)
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var root: View
+    private lateinit var toolbar: Toolbar
+    private lateinit var serversBox: LinearLayout
+    private lateinit var addCard: TextView
+    private lateinit var printSwitch: MaterialSwitch
+    private lateinit var printState: TextView
+    private val health = HashMap<String, Health>()
+    private var lastCollapsed: Boolean? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        setContentView(R.layout.activity_main)
+
+        root = findViewById(R.id.root)
+        toolbar = findViewById(R.id.toolbar)
+        serversBox = findViewById(R.id.serversBox)
+        addCard = findViewById(R.id.addCard)
+        printSwitch = findViewById(R.id.printSwitch)
+        printState = findViewById(R.id.printState)
+        val appbar = findViewById<AppBarLayout>(R.id.appbar)
+        val collapsing = findViewById<CollapsingToolbarLayout>(R.id.collapsing)
+        val titleBox = findViewById<View>(R.id.titleBox)
+        val content = findViewById<View>(R.id.content)
+        val heroFade = findViewById<View>(R.id.heroFade)
+
+        // the logo header is a square, as wide as the screen; the fade covers its lower part
+        val width = resources.displayMetrics.widthPixels
+        collapsing.layoutParams.height = width
+        heroFade.layoutParams.height = (width * 0.42f).toInt()
+
+        toolbar.inflateMenu(R.menu.main)
+        toolbar.overflowIcon = ContextCompat.getDrawable(this, R.drawable.ic_more)?.mutate()
+        toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_scan -> { scanQr(); true }
+                R.id.action_print_settings -> { openPrintSettings(); true }
+                else -> false
+            }
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = bars.top }
+            collapsing.minimumHeight = dp(56) + bars.top
+            content.updatePadding(bottom = bars.bottom + dp(32))
+            insets
+        }
+
+        appbar.addOnOffsetChangedListener { ab, offset ->
+            val range = ab.totalScrollRange.coerceAtLeast(1)
+            val frac = (-offset.toFloat() / range).coerceIn(0f, 1f)
+            titleBox.alpha = ((frac - 0.55f) / 0.35f).coerceIn(0f, 1f)
+            updateBars(frac > 0.8f)
+        }
+        updateBars(false)
+
+        findViewById<View>(R.id.btnScan).setOnClickListener { scanQr() }
+        findViewById<View>(R.id.btnAdd).setOnClickListener { showServerSheet(null) }
+        addCard.setOnClickListener { showServerSheet(null) }
+        findViewById<View>(R.id.rowPrintSettings).setOnClickListener { openPrintSettings() }
+        findViewById<View>(R.id.cardPrintService).setOnClickListener { openPrintSettings() }
+        findViewById<View>(R.id.btnKofi).setOnClickListener { openUrl("https://ko-fi.com/coffeetime_with_crescendo") }
+        findViewById<View>(R.id.btnPaypal).setOnClickListener { openUrl("https://paypal.me/CrescendoCoffeeTime") }
+        findViewById<View>(R.id.btnReddit).setOnClickListener { openUrl("https://www.reddit.com/user/Crescendo_BLYAT/") }
+
+        val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
+        findViewById<TextView>(R.id.footer).text = "Made by Crescendo · v$version"
+
+        intent?.data?.let { applyPairing(it) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.data?.let { applyPairing(it) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        renderServers()
+        refreshHealth()
+        updatePrintSwitch()
+    }
+
+    // ------------------------------------------------------------------ chrome
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    /** Light status-bar icons over the dark logo; dark icons once the header has collapsed (light theme). */
+    private fun updateBars(collapsed: Boolean) {
+        if (lastCollapsed == collapsed) return
+        lastCollapsed = collapsed
+        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = collapsed && !night
+        toolbar.overflowIcon?.setTint(if (collapsed) ContextCompat.getColor(this, R.color.text_primary) else Color.WHITE)
+    }
+
+    private fun snack(text: String) = Snackbar.make(root, text, Snackbar.LENGTH_SHORT).show()
+
+    private fun openUrl(url: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { snack("No browser found") }
+    }
+
+    private fun openPrintSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_PRINT_SETTINGS))
+        } catch (e: Exception) {
+            snack("Open Settings and search for “Printing”, then turn on TailPrint Time")
+        }
+    }
+
+    private fun updatePrintSwitch() {
+        val on = try {
+            (Settings.Secure.getString(contentResolver, "enabled_print_services") ?: "").contains(packageName)
+        } catch (e: Exception) {
+            false
+        }
+        printSwitch.isChecked = on
+        printState.text = if (on) "On · printers show in Chrome, Gallery, Docs…" else "Off · tap to turn on"
+    }
+
+    // ------------------------------------------------------------------ servers
+    private fun renderServers() {
+        serversBox.removeAllViews()
+        val servers = Prefs.servers(this)
+        servers.forEachIndexed { i, s ->
+            val v = layoutInflater.inflate(R.layout.item_server, serversBox, false)
+            v.findViewById<TextView>(R.id.name).text = s.name.ifBlank { s.url }
+            v.findViewById<TextView>(R.id.address).text = s.url
+            val pi = s.name.contains("pi", ignoreCase = true) || s.name.contains("raspberry", ignoreCase = true)
+            v.findViewById<View>(R.id.tile).setBackgroundResource(
+                when {
+                    pi -> R.drawable.bg_tile_green
+                    i % 2 == 0 -> R.drawable.bg_tile_blue
+                    else -> R.drawable.bg_tile_orange
+                }
+            )
+            v.findViewById<ImageView>(R.id.tileIcon).setImageResource(if (pi) R.drawable.ic_chip else R.drawable.ic_laptop)
+            val h = health[s.url]
+            val dot = v.findViewById<View>(R.id.dot)
+            val status = v.findViewById<TextView>(R.id.status)
+            when {
+                h == null -> {
+                    dot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.text_secondary))
+                    status.text = "Checking…"
+                }
+                h.ok -> {
+                    dot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.green))
+                    status.text = h.text
+                }
+                else -> {
+                    dot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.red))
+                    status.text = h.text
+                }
+            }
+            v.setOnClickListener { showServerSheet(s) }
+            serversBox.addView(v)
+        }
+        addCard.text = if (servers.isEmpty()) "＋  Add your first server" else "＋  Add another server"
+    }
+
+    private fun refreshHealth() {
+        val list = Prefs.servers(this)
+        Thread {
+            for (s in list) {
+                val h = try {
+                    val names = Api.printers(s).names
+                    Health(
+                        true,
+                        when {
+                            names.isEmpty() -> "Online · no printers shared"
+                            names.size == 1 -> "Online · ${names[0]}"
+                            else -> "Online · ${names[0]} +${names.size - 1}"
+                        }
+                    )
+                } catch (e: Exception) {
+                    Health(false, (e.message ?: "Offline").take(60))
+                }
+                health[s.url] = h
+                runOnUiThread { if (!isFinishing) renderServers() }
+            }
+        }.start()
+    }
+
+    private fun showServerSheet(existing: Server?) {
+        val sheet = BottomSheetDialog(this)
+        val v = layoutInflater.inflate(R.layout.sheet_server, null)
+        val fName = v.findViewById<TextInputEditText>(R.id.fName)
+        val fUrl = v.findViewById<TextInputEditText>(R.id.fUrl)
+        val fToken = v.findViewById<TextInputEditText>(R.id.fToken)
+        val err = v.findViewById<TextView>(R.id.sheetError)
+        val remove = v.findViewById<View>(R.id.btnRemove)
+        v.findViewById<TextView>(R.id.sheetTitle).text = if (existing == null) "Add a server" else "Edit server"
+        if (existing != null) {
+            fName.setText(existing.name); fUrl.setText(existing.url); fToken.setText(existing.token)
+            remove.visibility = View.VISIBLE
+        }
+        v.findViewById<View>(R.id.btnSave).setOnClickListener {
+            val url = fUrl.text.toString().trim()
+            val token = fToken.text.toString().trim()
+            if (url.isEmpty() || token.isEmpty()) {
+                err.text = "Address and token are required"
+                err.visibility = View.VISIBLE
+                return@setOnClickListener
+            }
+            Prefs.upsert(this, existing?.url, Server(fName.text.toString().trim().ifBlank { "Server" }, url, token))
+            health.clear()
+            sheet.dismiss()
+            renderServers()
+            refreshHealth()
+        }
+        remove.setOnClickListener {
+            val target = existing ?: return@setOnClickListener
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Remove ${target.name}?")
+                .setMessage("Its printers will disappear from the app and the Android print menu.")
+                .setPositiveButton("Remove") { _, _ ->
+                    Prefs.remove(this, target.url)
+                    health.remove(target.url)
+                    sheet.dismiss()
+                    renderServers()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        sheet.setContentView(v)
+        sheet.show()
+    }
+
+    // ------------------------------------------------------------------ pairing
+    private fun scanQr() {
+        GmsBarcodeScanning.getClient(this).startScan()
+            .addOnSuccessListener { code ->
+                val raw = code.rawValue
+                if (raw != null) applyPairing(Uri.parse(raw)) else snack("Empty QR code")
+            }
+            .addOnFailureListener { snack("Scan cancelled") }
+    }
+
+    /** tailprint://pair?name=..&url=host:port&token=.. */
+    private fun applyPairing(uri: Uri) {
+        if (uri.scheme != "tailprint") {
+            snack("That's not a TailPrint Time QR code")
+            return
+        }
+        val url = uri.getQueryParameter("url")
+        val token = uri.getQueryParameter("token")
+        if (url.isNullOrBlank() || token.isNullOrBlank()) {
+            snack("Incomplete pairing code")
+            return
+        }
+        val name = uri.getQueryParameter("name") ?: "My PC"
+        Prefs.upsert(this, url, Server(name, url, token))
+        health.clear()
+        renderServers()
+        refreshHealth()
+        snack("Paired with $name ✔")
+    }
+}

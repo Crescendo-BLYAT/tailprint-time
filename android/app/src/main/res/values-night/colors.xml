@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page_bg">#000000</color>
+    <color name="page_bg_clear">#00000000</color>
+    <color name="card_bg">#18181E</color>
+    <color name="text_primary">#F5F5FA</color>
+    <color name="text_secondary">#9696A6</color>
+    <color name="line">#2C2C36</color>
+    <color name="chip_bg">#222634</color>
+    <color name="accent">#3CBEFA</color>
+    <color name="dash">#464C60</color>
+    <color name="logo_card_stroke">#FFFFFF</color>
+</resources>

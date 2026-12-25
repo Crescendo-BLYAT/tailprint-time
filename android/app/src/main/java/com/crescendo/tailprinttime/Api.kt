@@ -1,0 +1,117 @@
+package com.crescendo.tailprinttime
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.Response
+import okio.BufferedSink
+import okio.source
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+data class PrintOptions(
+    val printer: String = "",
+    val copies: Int = 1,
+    val duplex: String = "",      // "", "long", "short"
+    val mono: Boolean = false,
+    val paper: String = "",       // "", "a4", "letter", ...
+    val pages: String = ""        // e.g. "1-3,5"
+)
+
+data class PrinterList(val names: List<String>, val default: String)
+
+object Api {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(240, TimeUnit.SECONDS)
+        .writeTimeout(240, TimeUnit.SECONDS)
+        .build()
+
+    private fun base(s: Server) = if (s.url.startsWith("http")) s.url else "http://${s.url}"
+
+    private fun errorOf(r: Response): String {
+        if (r.code == 401) return "Wrong token"
+        if (r.code == 403) return "Server refused this device (use Tailscale)"
+        val body = r.body?.string().orEmpty()
+        val detail = try { JSONObject(body).optString("detail", body) } catch (e: Exception) { body }
+        return detail.ifBlank { "HTTP ${r.code}" }
+    }
+
+    /** Lists printers. Also doubles as a connection + token test. */
+    fun printers(s: Server): PrinterList {
+        val req = Request.Builder().url("${base(s)}/printers").header("X-Token", s.token).build()
+        client.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw Exception(errorOf(r))
+            val json = JSONObject(r.body!!.string())
+            val arr = json.getJSONArray("printers")
+            return PrinterList(List(arr.length()) { arr.getString(it) }, json.optString("default", ""))
+        }
+    }
+
+    fun print(ctx: Context, s: Server, uri: Uri, o: PrintOptions) {
+        var name = "document"
+        var size = -1L
+        ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val n = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (n >= 0 && !c.isNull(n)) name = c.getString(n)
+                val z = c.getColumnIndex(OpenableColumns.SIZE)
+                if (z >= 0 && !c.isNull(z)) size = c.getLong(z)
+            }
+        }
+        val mime = ctx.contentResolver.getType(uri) ?: "application/octet-stream"
+        if (!name.contains('.')) {
+            name += when {
+                mime == "application/pdf" -> ".pdf"
+                mime == "image/png" -> ".png"
+                mime.startsWith("image/") -> ".jpg"
+                else -> ""
+            }
+        }
+
+        val fileBody = object : RequestBody() {
+            override fun contentType() = mime.toMediaTypeOrNull()
+            override fun contentLength() = size
+            override fun writeTo(sink: BufferedSink) {
+                ctx.contentResolver.openInputStream(uri)!!.use { sink.writeAll(it.source()) }
+            }
+        }
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("printer", o.printer)
+            .addFormDataPart("copies", o.copies.toString())
+            .addFormDataPart("duplex", o.duplex)
+            .addFormDataPart("mono", o.mono.toString())
+            .addFormDataPart("paper", o.paper)
+            .addFormDataPart("pages", o.pages)
+            .addFormDataPart("file", name, fileBody)
+            .build()
+        val req = Request.Builder().url("${base(s)}/print").header("X-Token", s.token).post(form).build()
+        client.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw Exception(errorOf(r))
+        }
+    }
+
+    /** Sends a ready PDF file (used by the Android print service). */
+    fun printFile(s: Server, file: File, name: String, o: PrintOptions) {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("printer", o.printer)
+            .addFormDataPart("copies", o.copies.toString())
+            .addFormDataPart("duplex", o.duplex)
+            .addFormDataPart("mono", o.mono.toString())
+            .addFormDataPart("paper", o.paper)
+            .addFormDataPart("pages", "")
+            .addFormDataPart("file", name, file.asRequestBody("application/pdf".toMediaTypeOrNull()))
+            .build()
+        val req = Request.Builder().url("${base(s)}/print").header("X-Token", s.token).post(form).build()
+        client.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw Exception(errorOf(r))
+        }
+    }
+}

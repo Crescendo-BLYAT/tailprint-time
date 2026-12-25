@@ -2,8 +2,6 @@
 Main window = sidebar app like the Server. JobDialog = the small 'ask me first' pop-up."""
 import platform
 import queue
-import subprocess
-import sys
 import threading
 import webbrowser
 from pathlib import Path
@@ -17,7 +15,7 @@ from . import client as cl
 from .about_ui import build_about
 from .client_activity import ActivityLog
 from .paths import asset
-from .util import IS_MAC, IS_WIN, open_path
+from .util import IS_WIN, open_path
 
 GREY = ("gray35", "gray65")
 COLORS = {"ok": "#2fa84f", "warn": "#d9a400", "off": "#8a8a8a", "bad": "#d64545"}
@@ -38,7 +36,7 @@ def _set_window_icon(win):
     try:
         if IS_WIN:
             win.iconbitmap(str(asset("tray.ico")))
-        elif not IS_MAC:
+        else:
             win._icon_img = PhotoImage(file=str(asset("tray.png")))
             win.iconphoto(True, win._icon_img)
     except Exception:
@@ -88,7 +86,7 @@ class OptionsPanel(ctk.CTkFrame):
 # ====================================================================== main window
 class ClientApp(ctk.CTk):
     NAV = [("status", "Status"), ("servers", "Servers"), ("printing", "Printing"),
-           ("system", "Virtual printer" if IS_WIN else "Print menu" if IS_MAC else "System printers"),
+           ("system", "Virtual printer" if IS_WIN else "System printers"),
            ("activity", "Activity"), ("about", "About ☕")]
 
     def __init__(self):
@@ -137,8 +135,7 @@ class ClientApp(ctk.CTk):
         self._build_status(self.pages["status"])
         self._build_servers(self.pages["servers"])
         self._build_printing(self.pages["printing"])
-        (self._build_vprinter if IS_WIN else self._build_print_menu if IS_MAC else self._build_system)(
-            self.pages["system"])
+        (self._build_vprinter if IS_WIN else self._build_system)(self.pages["system"])
         self._build_activity(self.pages["activity"])
         build_about(self.pages["about"], "Client")
 
@@ -150,13 +147,6 @@ class ClientApp(ctk.CTk):
         self.check_servers()
         self.after(300, self.poll)
         self.after(30000, self._periodic)
-        if IS_MAC:  # files opened with the app, or dropped on its Dock icon, arrive as events
-            self.createcommand("::tk::mac::OpenDocument", self._open_documents)
-            self.createcommand("::tk::mac::ReopenApplication", self.deiconify)
-
-    def _open_documents(self, *files):
-        cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "tailprint.client_gui_main"]
-        subprocess.Popen(cmd + list(files), close_fds=True)
 
     # ---------------------------------------------------------------- helpers
     def show(self, key):
@@ -223,8 +213,7 @@ class ClientApp(ctk.CTk):
         card3 = ctk.CTkFrame(p)
         card3.grid(row=4, column=0, sticky="ew", padx=24, pady=6)
         card3.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(card3, text="Virtual printer" if IS_WIN else "Print menu" if IS_MAC else "System printers",
-                     text_color=GREY,
+        ctk.CTkLabel(card3, text="Virtual printer" if IS_WIN else "System printers", text_color=GREY,
                      anchor="w").grid(row=0, column=0, sticky="w", padx=16, pady=(12, 0))
         self.sys_lbl = ctk.CTkLabel(card3, text="Checking…", font=f(16, True), anchor="w")
         self.sys_lbl.grid(row=1, column=0, sticky="w", padx=16, pady=(0, 12))
@@ -524,38 +513,11 @@ class ClientApp(ctk.CTk):
         threading.Thread(target=work, daemon=True).start()
 
     def _vp_start_agent(self):
+        import subprocess
+        import sys
         subprocess.Popen([sys.executable, "--agent"] if getattr(sys, "frozen", False)
                          else [sys.executable, "-m", "tailprint.client_gui_main", "--agent"], close_fds=True)
         self.toast("Helper started (look for the cup in the system tray).")
-
-    # ---------------------------------------------------------------- macOS: Print dialog entry
-    def _build_print_menu(self, p):
-        self._title(p, "Print menu", "In any Mac app choose File → Print, open the PDF menu at the bottom and pick "
-                                     "“Send to TailPrint Time”. The job uses the settings on the Printing page.")
-        card = ctk.CTkFrame(p)
-        card.grid(row=2, column=0, sticky="ew", padx=24, pady=6)
-        self.pm_status = ctk.CTkLabel(card, text="", anchor="w", font=f(16, True))
-        self.pm_status.grid(row=0, column=0, sticky="w", padx=16, pady=16)
-        row = ctk.CTkFrame(p, fg_color="transparent")
-        row.grid(row=3, column=0, sticky="w", padx=20, pady=8)
-        ctk.CTkButton(row, text="Add to Print menu", command=lambda: self._print_menu(True)).pack(side="left", padx=4)
-        ctk.CTkButton(row, text="Remove", fg_color="gray40", hover_color="gray30",
-                      command=lambda: self._print_menu(False)).pack(side="left", padx=4)
-        self.after(100, self._print_menu_refresh)
-
-    def _print_menu(self, add):
-        from . import mac_print
-        try:
-            mac_print.install() if add else mac_print.remove()
-        except OSError as e:
-            self.toast(f"✘ {e}")
-        self._print_menu_refresh()
-
-    def _print_menu_refresh(self):
-        from . import mac_print
-        on = mac_print.installed()
-        self.pm_status.configure(text="✔ “Send to TailPrint Time” is in the Print menu" if on else "✘ Not added yet")
-        self.sys_lbl.configure(text="✔ Added" if on else "Not added yet")
 
     # ---------------------------------------------------------------- Linux: system printers page
     def _build_system(self, p):
@@ -596,7 +558,7 @@ class ClientApp(ctk.CTk):
     def _build_activity(self, p):
         self._title(p, "Activity")
         p.grid_rowconfigure(2, weight=1)
-        self.log_box = ctk.CTkTextbox(p, font=ctk.CTkFont(family="Consolas" if IS_WIN else "Menlo" if IS_MAC else "DejaVu Sans Mono", size=13),
+        self.log_box = ctk.CTkTextbox(p, font=ctk.CTkFont(family="Consolas" if IS_WIN else "DejaVu Sans Mono", size=13),
                                       wrap="none")
         self.log_box.grid(row=2, column=0, sticky="nsew", padx=24, pady=(0, 16))
         self.log_box.configure(state="disabled")
@@ -725,16 +687,6 @@ class JobDialog(ctk.CTk):
         self.server_menu.set(want if want in servers else (servers[0] if servers else "(no servers: open TailPrint Time Client)"))
         self.on_server(self.server_menu.get())
         self.after(200, self.poll)
-        if IS_MAC:
-            self.after(400, self._to_front)
-
-    def _to_front(self):
-        """A second copy of the app opens behind the one already on screen: bring this pop-up forward."""
-        from AppKit import NSApplication
-        NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
-        self.attributes("-topmost", True)
-        self.lift()
-        self.focus_force()
 
     def _server(self):
         try:

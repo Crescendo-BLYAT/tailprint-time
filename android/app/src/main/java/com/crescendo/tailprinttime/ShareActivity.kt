@@ -1,0 +1,140 @@
+package com.crescendo.tailprinttime
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.Spinner
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.IntentCompat
+
+class ShareActivity : AppCompatActivity() {
+
+    private var uris: List<Uri> = emptyList()
+    private var servers: List<Server> = emptyList()
+    private var printers: List<String> = emptyList()
+
+    private val duplexLabels = listOf("Single-sided", "Two-sided (long edge)", "Two-sided (short edge)")
+    private val duplexValues = listOf("", "long", "short")
+    private val paperLabels = listOf("Printer default", "A4", "Letter", "Legal", "A5", "A3")
+    private val paperValues = listOf("", "a4", "letter", "legal", "a5", "a3")
+
+    private lateinit var serverSpinner: Spinner
+    private lateinit var printerSpinner: Spinner
+    private lateinit var duplexSpinner: Spinner
+    private lateinit var paperSpinner: Spinner
+    private lateinit var copies: EditText
+    private lateinit var pages: EditText
+    private lateinit var mono: CheckBox
+    private lateinit var status: TextView
+    private lateinit var printBtn: Button
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_share)
+
+        uris = when (intent.action) {
+            Intent.ACTION_SEND ->
+                listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE ->
+                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        servers = Prefs.servers(this)
+
+        if (servers.isEmpty()) {
+            Toast.makeText(this, "Set up TailPrint first", Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, MainActivity::class.java))
+            finish(); return
+        }
+        if (uris.isEmpty()) {
+            Toast.makeText(this, "Nothing to print", Toast.LENGTH_SHORT).show()
+            finish(); return
+        }
+
+        findViewById<TextView>(R.id.fileInfo).text =
+            if (uris.size == 1) "1 file ready to print" else "${uris.size} files ready to print"
+        serverSpinner = findViewById(R.id.serverSpinner)
+        printerSpinner = findViewById(R.id.printerSpinner)
+        duplexSpinner = findViewById(R.id.duplexSpinner)
+        paperSpinner = findViewById(R.id.paperSpinner)
+        copies = findViewById(R.id.copies)
+        pages = findViewById(R.id.pages)
+        mono = findViewById(R.id.mono)
+        status = findViewById(R.id.status)
+        printBtn = findViewById(R.id.print)
+
+        duplexSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, duplexLabels)
+        paperSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, paperLabels)
+        serverSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            servers.map { it.name.ifBlank { it.url } })
+        serverSpinner.setSelection(Prefs.lastServer(this).coerceIn(0, servers.size - 1))
+        serverSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) = loadPrinters(pos)
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        printBtn.setOnClickListener { doPrint() }
+    }
+
+    private fun loadPrinters(pos: Int) {
+        val s = servers[pos]
+        printBtn.isEnabled = false
+        status.text = "Connecting to ${s.name}…"
+        Thread {
+            try {
+                val list = Api.printers(s)
+                runOnUiThread {
+                    printers = list.names
+                    printerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+                        list.names)
+                    val def = list.names.indexOf(list.default)
+                    if (def >= 0) printerSpinner.setSelection(def)
+                    status.text = if (list.names.isEmpty()) "No printers enabled on ${s.name}" else ""
+                    printBtn.isEnabled = list.names.isNotEmpty()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "❌ Can't reach ${s.name}: ${e.message}\nIs Tailscale on?" }
+            }
+        }.start()
+    }
+
+    private fun doPrint() {
+        val pos = serverSpinner.selectedItemPosition
+        val s = servers[pos]
+        Prefs.setLastServer(this, pos)
+        val opts = PrintOptions(
+            printer = printers.getOrElse(printerSpinner.selectedItemPosition) { "" },
+            copies = (copies.text.toString().toIntOrNull() ?: 1).coerceIn(1, 99),
+            duplex = duplexValues[duplexSpinner.selectedItemPosition],
+            mono = mono.isChecked,
+            paper = paperValues[paperSpinner.selectedItemPosition],
+            pages = pages.text.toString().trim()
+        )
+        printBtn.isEnabled = false
+
+        Thread {
+            try {
+                uris.forEachIndexed { i, uri ->
+                    runOnUiThread { status.text = "Sending ${i + 1}/${uris.size}…" }
+                    Api.print(this, s, uri, opts)
+                }
+                runOnUiThread {
+                    Toast.makeText(this, "Sent to printer ✅", Toast.LENGTH_SHORT).show()
+                    finish()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    status.text = "❌ ${e.message}"
+                    printBtn.isEnabled = true
+                }
+            }
+        }.start()
+    }
+}

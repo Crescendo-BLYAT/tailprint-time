@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page_bg">#F6F4FB</color>
+    <color name="page_bg_clear">#00F6F4FB</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="text_primary">#181820</color>
+    <color name="text_secondary">#70707F</color>
+    <color name="line">#E8E6F0</color>
+    <color name="chip_bg">#ECF0FC</color>
+    <color name="accent">#00A0E6</color>
+    <color name="dash">#BEC4D8</color>
+    <color name="green">#30D178</color>
+    <color name="red">#F25C6A</color>
+    <color name="logo_card_stroke">#D5DBE4</color>
+    <color name="grad_cyan">#19CDF5</color>
+    <color name="grad_blue">#2E78FF</color>
+    <color name="grad_orange">#FF8E38</color>
+    <color name="grad_pink">#FF5478</color>
+    <color name="grad_green">#3DDC97</color>
+    <color name="grad_teal">#12A58C</color>
+</resources>

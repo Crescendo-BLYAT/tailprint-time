@@ -7,10 +7,6 @@ def main(argv=None):
         from .agent import main as agent_main
         agent_main()
         return
-    if "--pdf-service" in argv:        # macOS: a job from the Print dialog's PDF menu
-        from .mac_print import handle
-        handle(argv[argv.index("--pdf-service") + 1])
-        return
     try:
         import tkinter  # noqa: F401
     except ImportError:

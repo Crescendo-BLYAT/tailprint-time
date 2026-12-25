@@ -27,6 +27,8 @@ ChangesAssociations=yes
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; the printer in the top corner of each page, at 100%, 150%, 200% and 300% scaling
+WizardSmallImageFile=wizard\small-55.bmp,wizard\small-83.bmp,wizard\small-110.bmp,wizard\small-165.bmp
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -35,6 +37,9 @@ RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Messages]
+BeveledLabel={#MyAppName} {#MyAppVersion}
 
 [Types]
 Name: "full"; Description: "Server and Client"
@@ -102,6 +107,79 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=TailPrint"; Flags: runhidden; RunOnceId: "DelFirewall"
 
 [Code]
+// "What is this PC for?" stands in for Inno's component list. It ticks the same components, so
+// /COMPONENTS= and /TYPE= on the command line and the choice made last time keep working.
+var
+  RolePage: TWizardPage;
+  ServerButton, ClientButton, BothButton: TNewRadioButton;
+
+function AddRole(Top: Integer; Title, Explanation: String): TNewRadioButton;
+var
+  Text: TNewStaticText;
+begin
+  Result := TNewRadioButton.Create(RolePage);
+  Result.Parent := RolePage.Surface;
+  Result.Top := ScaleY(Top);
+  Result.Width := RolePage.SurfaceWidth;
+  Result.Height := ScaleY(20);
+  Result.Caption := Title;
+
+  Text := TNewStaticText.Create(RolePage);
+  Text.Parent := RolePage.Surface;
+  Text.AutoSize := False;
+  Text.WordWrap := True;
+  Text.Left := ScaleX(18);
+  Text.Top := ScaleY(Top + 23);
+  Text.Width := RolePage.SurfaceWidth - ScaleX(18);
+  Text.Height := ScaleY(36);
+  Text.Caption := Explanation;
+end;
+
+procedure InitializeWizard;
+begin
+  RolePage := CreateCustomPage(wpSelectDir, 'What is this PC for?',
+    'Choose one. You can run this setup again to add the other.');
+  ServerButton := AddRole(4, 'Server: this PC shares its printers',
+    'Choose this for the PC your printer is connected to. Phones and other computers print through it.');
+  ClientButton := AddRole(80, 'Client: this PC prints on another computer',
+    'Choose this if the printer is on another PC or a Raspberry Pi. Adds TailPrint Time to the "Send to" menu.');
+  BothButton := AddRole(156, 'Both: share printers and print elsewhere',
+    'Choose this if this PC has a printer to share and also prints on another computer''s printer.');
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = RolePage.ID then
+  begin
+    if not WizardIsComponentSelected('client') then
+      ServerButton.Checked := True
+    else if not WizardIsComponentSelected('server') then
+      ClientButton.Checked := True
+    else
+      BothButton.Checked := True;
+  end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := PageID = wpSelectComponents;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  // a silent setup keeps what the command line or the last install chose
+  if (CurPageID = RolePage.ID) and not WizardSilent then
+  begin
+    if ServerButton.Checked then
+      WizardSelectComponents('server,!client')
+    else if ClientButton.Checked then
+      WizardSelectComponents('!server,client')
+    else
+      WizardSelectComponents('server,client');
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;

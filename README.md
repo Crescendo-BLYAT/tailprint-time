@@ -17,7 +17,7 @@ from anywhere, over [Tailscale](https://tailscale.com). Free to use.
 | **Anything with a browser** | | Web print page, no install |
 
 ```
-app/        the Windows + Linux apps (Python)
+app/        the Windows, Linux and macOS apps (Python)
   tailprint/        shared code: server, client, GUIs, command-line tools
   packaging/windows build.ps1 + installer.iss  (Server and Client in one setup.exe)
   packaging/linux   build-deb.sh               (.deb for amd64, arm64, armhf)
@@ -36,9 +36,9 @@ Installers for every platform are on the [**Releases** page](https://github.com/
 
 | Workflow | Produces |
 |---|---|
-| Build Windows installer | `TailPrintTime-Setup-1.3.1.exe` (choose Server, Client or both) |
-| Build Linux packages | `tailprint-time_1.3.1_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
-| Build macOS installer | `TailPrintTime-1.3.1-apple-silicon.pkg`, `-intel.pkg` |
+| Build Windows installer | `TailPrintTime-Setup-1.4.0.exe` (choose Server, Client or both) |
+| Build Linux packages | `tailprint-time_1.4.0_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
+| Build macOS installer | `TailPrintTime-1.4.0-apple-silicon.pkg`, `-intel.pkg` |
 | Build Android APK | `app-debug.apk` |
 | Build iOS app | `TailPrintTime.ipa` (unsigned) and a simulator build |
 
@@ -89,7 +89,7 @@ Any printer with a Windows driver works.
 
 ## Linux (Ubuntu, Debian, Mint, Raspberry Pi OS...)
 ```bash
-sudo apt install ./tailprint-time_1.3.1_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
+sudo apt install ./tailprint-time_1.4.0_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
 ```
 (Needs internet during install: it sets up its own Python environment in /opt/tailprint-time.
  Raspberry Pi OS Lite: `sudo apt install --no-install-recommends ./file.deb` skips the GUI libraries.)
@@ -139,6 +139,8 @@ The server only accepts Tailscale addresses (100.64.0.0/10) and needs the token 
 Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan on`); a guest pass made for home Wi-Fi is the one exception.
 
 ## Good to know
+- No debug log is written unless you turn on **Save a debug log** (server: Settings; Windows and Mac client: Printing page;
+  command line: `tailprint-time-server set debug on`).
 - The Windows virtual printer uses Windows' built-in "Microsoft Print To PDF" driver with a file port. It needs that
   Windows feature (on by default; the installer enables it if missing).
 - Jobs from the virtual printer are kept in `C:\ProgramData\TailPrintTime\jobs` for 3 days if you close the window.

@@ -3,14 +3,39 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
-## 1.3.1
+## 1.4.0
 
-First GitHub release.
+First release of TailPrint Time: print over Tailscale to a printer connected to a Windows, Linux, Raspberry Pi or macOS computer.
 
-- **Android redesign:** One UI style, with a logo header that collapses as you scroll, a server list with Add and edit, and real PayPal, Ko-fi and Reddit logos. An old two-server setup carries over.
-- **Android fix:** the print service no longer crashes, so printers are listed.
-- **New Android package name** (`com.crescendo.tailprinttime`): uninstall the old app and pair again.
-- **New logo** everywhere, and the neon cup as the tray icon on Windows and Linux and the Android notification icon.
-- Print over Tailscale from Android, iPhone, iPad, Windows, Linux, Raspberry Pi and macOS to a shared printer.
-- Server and client apps for Windows, Linux and macOS, with graphical and command-line versions.
-- Print from any app: Android Print menu, a Windows virtual printer, Linux CUPS queues and the Mac PDF menu.
+**Apps**
+
+- Server and client apps for Windows, Linux (including Raspberry Pi) and macOS, with graphical and command-line versions.
+- Android and iPhone/iPad clients.
+- Print from any app: the Android Print menu, a Windows virtual printer, Linux CUPS queues and the Mac PDF menu.
+
+**Print without installing an app**
+
+- **Web print:** the server has its own print page for iPhone, iPad, Chromebook or any browser.
+- **Guest passes:** a visitor scans a code and prints without getting your token. A pass ends after a set time or number of files. It works over Tailscale, or over your home Wi-Fi if you make the pass for it.
+
+**Printing while you're away**
+
+- The server keeps the computer awake while it runs.
+- Windows can print before anyone signs in (optional, also needs "Run unattended" in Tailscale).
+- You're warned when the printer is off, out of paper or paused.
+- On a Windows server, .txt files now respect copies, pages, two-sided and paper size.
+
+**Android**
+
+- New One UI style design with a collapsing logo header and a server list you can add to and edit.
+- Fixed the print service crashing and listing no printers.
+- Fixed the print service switch always showing Off.
+- The three-dot menu is gone; its two actions are buttons on the main screen.
+- The package name is now `com.crescendo.tailprinttime`, so uninstall any older build and pair again.
+
+**Also**
+
+- New logo. On computers, a new coffee-cup tray icon and a taskbar icon drawn from the logo; on Android, the neon cup notification icon.
+- Debug logs are off by default. Turn on "Save a debug log" if you need one.
+
+Guest passes and web printing have not yet been tried on a real printer or iPhone, and the iPhone and Mac apps have only been tested on GitHub's machines.

@@ -134,14 +134,22 @@ if ($tagThere -or (Test-Quietly { & $gh release view $tag --repo $GitHubRepo }))
 }
 
 Step "Signing key"
-$default = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "TailPrint-signing\android-signing-secrets.txt"
-if (-not (Test-Path -LiteralPath $default)) { $default = "$env:USERPROFILE\Documents\TailPrint-signing\android-signing-secrets.txt" }
+# only this one file is ever looked at: the folder may hold keys for other projects
+$default = "X:\My Drive\GitHub signing keys\android-signing-secrets.txt"
 $signing = $null
-if (-not $PickKey) {
-    if (Test-Path $settings) { $signing = (Get-Content -LiteralPath $settings -Encoding UTF8 | Select-Object -First 1) }
-    if (-not $signing -or -not (Test-Path -LiteralPath $signing)) { $signing = $default }
+if ($PickKey) {
+    $signing = Select-SigningFile
+} else {
+    if (Test-Path -LiteralPath $settings) { $signing = (Get-Content -LiteralPath $settings -Encoding UTF8 | Select-Object -First 1) }
+    if (-not $signing) { $signing = $default }
 }
-if (-not $signing -or -not (Test-Path -LiteralPath $signing)) { $signing = Select-SigningFile }
+if (-not (Test-Path -LiteralPath $signing)) {
+    Stop-Release "The signing file is not there: $signing`nIf it is on Google Drive, check that Drive is running and X: is showing. Or run Release.cmd -PickKey."
+}
+try { [void][IO.File]::ReadAllBytes($signing) }
+catch {
+    Stop-Release "Could not open $signing`nCheck that Google Drive is running and online, so the file can be downloaded."
+}
 if (-not (Test-SigningKey $signing)) {
     Stop-Release "That file does not hold the permanent signing key: $signing`nRun Release.cmd -PickKey to choose another."
 }

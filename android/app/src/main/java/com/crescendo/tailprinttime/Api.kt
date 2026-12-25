@@ -35,6 +35,9 @@ object Api {
         .writeTimeout(240, TimeUnit.SECONDS)
         .build()
 
+    // Listing printers is also the online check, so an unreachable server has to give up soon.
+    private val quick = client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+
     private fun base(s: Server) = if (s.url.startsWith("http")) s.url else "http://${s.url}"
 
     private fun errorOf(r: Response): String {
@@ -52,7 +55,7 @@ object Api {
     /** Lists printers. Also doubles as a connection + token test. */
     fun printers(s: Server): PrinterList {
         val req = Request.Builder().url("${base(s)}/printers").header("X-Token", s.token).build()
-        client.newCall(req).execute().use { r ->
+        quick.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw Exception(errorOf(r))
             val json = JSONObject(r.body!!.string())
             val arr = json.getJSONArray("printers")

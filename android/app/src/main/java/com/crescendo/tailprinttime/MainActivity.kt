@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -20,6 +21,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -39,6 +42,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var addCard: TextView
     private lateinit var printSwitch: MaterialSwitch
     private lateinit var printState: TextView
+    private lateinit var swipe: SwipeRefreshLayout
+    private lateinit var scroll: NestedScrollView
+    private var headerOffset = 0
+    private var pullFromTop = false  // was the page fully at the top when this touch began?
+    private var healthRound = 0
     private val health = HashMap<String, Health>()
     private var lastCollapsed: Boolean? = null
 
@@ -59,6 +67,15 @@ class MainActivity : AppCompatActivity() {
         val content = findViewById<View>(R.id.content)
         val heroFade = findViewById<View>(R.id.heroFade)
 
+        // Pull down to check the servers again. Only a pull that starts with the header fully open and the
+        // page at the top counts, so the swipe that opens the header can't also refresh.
+        scroll = findViewById(R.id.scroll)
+        swipe = findViewById(R.id.swipe)
+        swipe.setColorSchemeResources(R.color.accent)
+        swipe.setProgressBackgroundColorSchemeResource(R.color.card_bg)
+        swipe.setOnChildScrollUpCallback { _, _ -> !pullFromTop || !atTop() }
+        swipe.setOnRefreshListener { refreshHealth() }
+
         // the logo header is a square, as wide as the screen; the fade covers its lower part
         val width = resources.displayMetrics.widthPixels
         collapsing.layoutParams.height = width
@@ -68,11 +85,13 @@ class MainActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = bars.top }
             collapsing.minimumHeight = dp(56) + bars.top
+            swipe.setProgressViewOffset(false, bars.top - dp(40), bars.top + dp(24))  // below the status bar
             content.updatePadding(bottom = bars.bottom + dp(32))
             insets
         }
 
         appbar.addOnOffsetChangedListener { ab, offset ->
+            headerOffset = offset
             val range = ab.totalScrollRange.coerceAtLeast(1)
             val frac = (-offset.toFloat() / range).coerceIn(0f, 1f)
             titleBox.alpha = ((frac - 0.55f) / 0.35f).coerceIn(0f, 1f)
@@ -93,6 +112,13 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.footer).text = "Made by Crescendo · v$version"
 
         intent?.data?.let { applyPairing(it) }
+    }
+
+    private fun atTop() = headerOffset == 0 && !scroll.canScrollVertically(-1)
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) pullFromTop = atTop()
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -198,10 +224,14 @@ class MainActivity : AppCompatActivity() {
         addCard.text = if (servers.isEmpty()) "＋  Add your first server" else "＋  Add another server"
     }
 
+    /** Asks every server at once, so one that is off doesn't hold up the others. */
     private fun refreshHealth() {
         val list = Prefs.servers(this)
-        Thread {
-            for (s in list) {
+        val round = ++healthRound  // answers from an earlier check are dropped
+        var pending = list.size    // only touched on the UI thread
+        if (pending == 0) swipe.isRefreshing = false
+        for (s in list) {
+            Thread {
                 val h = try {
                     val names = Api.printers(s).names
                     Health(
@@ -212,13 +242,19 @@ class MainActivity : AppCompatActivity() {
                             else -> "Online · ${names[0]} +${names.size - 1}"
                         }
                     )
+                } catch (e: java.io.IOException) {
+                    Health(false, "Offline")  // switched off, asleep or not reachable
                 } catch (e: Exception) {
                     Health(false, (e.message ?: "Offline").take(60))
                 }
-                health[s.url] = h
-                runOnUiThread { if (!isFinishing) renderServers() }
-            }
-        }.start()
+                runOnUiThread {
+                    if (round != healthRound || isFinishing) return@runOnUiThread
+                    health[s.url] = h
+                    renderServers()
+                    if (--pending == 0) swipe.isRefreshing = false
+                }
+            }.start()
+        }
     }
 
     private fun showServerSheet(existing: Server?) {
@@ -258,6 +294,7 @@ class MainActivity : AppCompatActivity() {
                     health.remove(target.url)
                     sheet.dismiss()
                     renderServers()
+                    refreshHealth()
                 }
                 .setNegativeButton("Cancel", null)
                 .show()

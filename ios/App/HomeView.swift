@@ -6,6 +6,7 @@ struct HomeView: View {
     @ObservedObject var store: Store
     @Binding var job: Job?
 
+    @Environment(\.scenePhase) private var phase
     @State private var status: [String: String] = [:]
     @State private var adding = false
     @State private var importing = false
@@ -70,6 +71,7 @@ struct HomeView: View {
             }
             .refreshable { await check() }
             .task(id: store.servers) { await check() }
+            .onChange(of: phase) { if $0 == .active { Task { await check() } } }
             .sheet(isPresented: $adding) { AddServerView(store: store) }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .image, .plainText, .rtf, .data],
                           allowsMultipleSelection: true) { result in
@@ -93,12 +95,23 @@ struct HomeView: View {
 
     private func check() async {
         for s in store.servers {
-            do {
-                let p = try await API.printers(s)
-                status[s.id] = "Online · " + (p.printers.isEmpty ? "no printers shared" : p.printers.joined(separator: ", "))
-            } catch {
-                status[s.id] = "Offline · \(error.localizedDescription)"
+            var result = await describe(s)
+            // the first request can fail while the network is still waking up, so try once more
+            if result.hasPrefix("Offline"), !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                result = await describe(s)
             }
+            if Task.isCancelled { return }   // a newer check has replaced this one
+            status[s.id] = result
+        }
+    }
+
+    private func describe(_ s: Server) async -> String {
+        do {
+            let p = try await API.printers(s)
+            return "Online · " + (p.printers.isEmpty ? "no printers shared" : p.printers.joined(separator: ", "))
+        } catch {
+            return "Offline · \(error.localizedDescription)"
         }
     }
 }

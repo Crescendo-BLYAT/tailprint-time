@@ -289,7 +289,7 @@ class ClientApp(ctk.CTk):
         self._title(p, "Servers", "The computers that have your printers: a Windows PC, a Linux PC or a Raspberry Pi.")
         p.grid_rowconfigure(2, weight=1)     # many servers move inside this space; "Add a server" stays put
         self.server_box = Scroll(p)
-        self.server_box.grid(row=2, column=0, sticky="nsew", padx=(18, 24))
+        self.server_box.grid(row=2, column=0, sticky="nsew", padx=24)
         self.server_box.grid_columnconfigure(0, weight=1)
 
         add = ctk.CTkFrame(p)
@@ -405,7 +405,7 @@ class ClientApp(ctk.CTk):
         opts.grid(row=3, column=0, sticky="ew", padx=24, pady=6)
         opts.grid_columnconfigure(0, weight=1)
         self.p_opts = OptionsPanel(opts, on_change=self.save_prefs)
-        self.p_opts.grid(row=0, column=0, sticky="ew")
+        self.p_opts.grid(row=0, column=0, sticky="ew", padx=8, pady=8)
 
         ask = ctk.CTkFrame(p)
         ask.grid(row=4, column=0, sticky="ew", padx=24, pady=6)
@@ -675,9 +675,10 @@ class JobDialog(ctk.CTk):
         self.q = queue.Queue()
         self.busy = False
         self.title("TailPrint Time · Print")
-        fixed_window(self, 540, 600)
+        fixed_window(self, 540, 540)
         self.after(250, lambda: _set_window_icon(self))
         self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(3, weight=1)     # keeps the buttons at the bottom
 
         logo = Image.open(asset("tray.png"))
         self._logo = ctk.CTkImage(light_image=logo, dark_image=logo, size=(56, 56))
@@ -706,7 +707,7 @@ class JobDialog(ctk.CTk):
         opts.grid(row=2, column=0, sticky="ew", padx=20, pady=8)
         opts.grid_columnconfigure(0, weight=1)
         self.opts = OptionsPanel(opts)
-        self.opts.grid(row=0, column=0, sticky="ew")
+        self.opts.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 0))
         self.pages = ctk.CTkEntry(opts, placeholder_text="Pages: all (e.g. 1-3,5)")
         self.pages.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 14))
 
@@ -717,10 +718,8 @@ class JobDialog(ctk.CTk):
         btns.grid_columnconfigure(1, weight=1)
         ctk.CTkButton(btns, text="Cancel", width=100, **QUIET,
                       command=self.destroy).grid(row=0, column=0)
-        self.print_btn = ctk.CTkButton(btns, text="Print", height=42, corner_radius=21, font=f(15, True),
-                                       fg_color="#2866FF", hover_color="#3F7BFF", text_color="white",
-                                       command=self.do_print)
-        self.print_btn.grid(row=0, column=1, sticky="ew", padx=(12, 0))
+        self.print_btn = GoButton(btns, "Print", self.do_print, width=380)
+        self.print_btn.grid(row=0, column=1, sticky="e", padx=(12, 0))
 
         pr = self.cfg.prefs()
         self.opts.load(pr)
@@ -776,7 +775,7 @@ class JobDialog(ctk.CTk):
         opts.update(printer=self.printer_menu.get() if self.printer_menu.get() != "-" else "",
                     pages=self.pages.get().strip())
         self.busy = True
-        self.print_btn.configure(state="disabled")
+        self.print_btn.enable(False)
         files = list(self.files)
 
         def work():
@@ -815,7 +814,7 @@ class JobDialog(ctk.CTk):
                         self.status.configure(text="" if names else f"{sname} has no printers enabled")
                 elif msg[0] == "done":
                     self.busy = False
-                    self.print_btn.configure(state="normal")
+                    self.print_btn.enable(True)
                     self.status.configure(text=msg[2])
                     if msg[1]:
                         if self.delete_after:
@@ -825,7 +824,7 @@ class JobDialog(ctk.CTk):
                                 except OSError:
                                     pass
                         if msg[2].startswith("⚠"):  # leave the warning on screen; don't send it again
-                            self.print_btn.configure(state="disabled")
+                            self.print_btn.enable(False)
                         else:
                             self.after(700, self.destroy)
                             return

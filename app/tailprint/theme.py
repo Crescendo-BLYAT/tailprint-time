@@ -57,6 +57,27 @@ def _apply():
 _apply()
 
 
+def _draw_switch(self, no_color_updates=False):
+    """CustomTkinter's knob is as tall as the track and forms its end, so a white one vanishes on a white card.
+    Here the whole pill takes the track's colour and a smaller white knob sits inside it."""
+    _switch_draw(self, no_color_updates)
+    on = bool(self._check_state)
+    track = self._apply_appearance_mode(self._progress_color if on else self._fg_color)
+    self._canvas.itemconfig("slider_parts", fill=track, outline=track)
+    radius = self._apply_widget_scaling(self._switch_height) // 2
+    x = self._apply_widget_scaling(self._switch_width) - radius if on else radius
+    knob = max(2, int(radius - self._apply_widget_scaling(3)))
+    self._canvas.delete("knob")
+    for angle in (0, 180):
+        self._canvas.create_aa_circle(int(x), int(radius), knob, angle=angle, fill="#FFFFFF", tags="knob",
+                                      anchor="center")
+
+
+_switch_draw = ctk.CTkSwitch._draw
+ctk.CTkSwitch._draw = _draw_switch
+ctk.CTkSwitch._on_enter = ctk.CTkSwitch._on_leave = lambda self, event=None: None   # they would repaint the pill
+
+
 def font(size=14, bold=False):
     return ctk.CTkFont(size=size, weight="bold" if bold else "normal")
 
@@ -148,9 +169,17 @@ class GoButton(ctk.CTkLabel):
         self._lit = ctk.CTkImage(light_image=lit, dark_image=lit, size=(width, height))
         super().__init__(master, text=text, image=self._pill, compound="center", text_color="white",
                          font=font(14, True), width=width, height=height, cursor="hand2")
-        self.bind("<Enter>", lambda e: self.configure(image=self._lit))
-        self.bind("<Leave>", lambda e: self.configure(image=self._pill))
-        self.bind("<ButtonRelease-1>", lambda e: command())
+        faded = pill.copy()
+        faded.putalpha(pill.getchannel("A").point(lambda a: a * 2 // 5))
+        self._faded = ctk.CTkImage(light_image=faded, dark_image=faded, size=(width, height))
+        self.enabled = True
+        self.bind("<Enter>", lambda e: self.enabled and self.configure(image=self._lit))
+        self.bind("<Leave>", lambda e: self.enabled and self.configure(image=self._pill))
+        self.bind("<ButtonRelease-1>", lambda e: self.enabled and command())
+
+    def enable(self, on: bool):
+        self.enabled = on
+        self.configure(image=self._pill if on else self._faded, cursor="hand2" if on else "arrow")
 
 
 # ---------------------------------------------------------------- page pieces

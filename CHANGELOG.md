@@ -3,6 +3,29 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## 1.4.4
+
+**After updating:** pair each device again, then on the server's **Devices** page click **Turn off…** to retire
+the old shared token. Devices you paired before keep printing until you do.
+
+**Server**
+
+- New **Devices** page: see every phone, computer and browser that has connected, and remove any one of them.
+  Each device now gets its own token.
+
+**Windows**
+
+- The Server and Client windows have one fixed size and no scrollbars.
+
+**Printing**
+
+- Prints come out on the paper size the app asks for, A3 included. Every app now offers the common office paper
+  sizes. If your printer doesn't have that size, it uses its default paper, scaled to fit, and you're told.
+
+**Android**
+
+- New free and open-source QR scanner. The app asks for camera access the first time you scan.
+
 ## 1.4.3
 
 **Windows**

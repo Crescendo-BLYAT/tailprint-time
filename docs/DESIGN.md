@@ -6,7 +6,7 @@ A playful neon-night look on top of a One UI-style layout. Not "office-y".
 - **Hero header**: the neon logo fills a square at the top (as wide as the screen), fading into the page colour over
   its lower ~40 % (gradient: transparent until ~30 % of the fade, then to the page colour).
 - **Collapses on scroll** like One UI apps: the hero scrolls away, an app bar pins with a **centred title**
-  `Name [cup logo] Name`, status-bar icons switch from light to dark (light theme).
+  `Name [printer icon] Name`, status-bar icons switch from light to dark (light theme).
 - Content is **rounded cards** on the page background, 28 dp radius, no elevation (light: white on #F6F4FB, dark: #18181E on #000).
 - Section headers: bold 20 sp, left aligned, optional tonal "chip" action on the right (e.g. `＋ Add`).
 - **Dynamic lists** with an `＋ Add another …` dashed card at the end. Never show empty placeholder rows.
@@ -30,8 +30,10 @@ Inter / system sans. Titles 20-22 sp bold, body 15-17 sp, captions 12-13 sp. Cor
 
 ## Icons
 - App icon / sidebar logo: the full neon sign (logo.jpeg).
-- Tray + notification + collapsed-title icon: the neon coffee cup (transparent), with a thin dark outline so it reads on light bars.
-  Android status-bar icon = white silhouette of the same cup.
+- Tray, taskbar, notification and collapsed-title icon: the printer from the middle of the logo, with the red cup on
+  its page (transparent), with a thin dark outline so it reads on light bars. Android status-bar icon = its white
+  silhouette. All drawn by `app/packaging/icons/make.py`.
+- Support card: the neon coffee cup.
 
 ## Desktop (CustomTkinter)
 Sidebar layout: logo, app name + role (Server / Client), nav buttons, version at the bottom; pages are simple

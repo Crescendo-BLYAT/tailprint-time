@@ -542,7 +542,7 @@ class ClientApp(ctk.CTk):
     def _vp_start_agent(self):
         subprocess.Popen([sys.executable, "--agent"] if getattr(sys, "frozen", False)
                          else [sys.executable, "-m", "tailprint.client_gui_main", "--agent"], close_fds=True)
-        self.toast("Helper started (look for the cup in the system tray).")
+        self.toast("Helper started (look for the printer icon in the system tray).")
 
     # ---------------------------------------------------------------- macOS: Print dialog entry
     def _build_print_menu(self, p):

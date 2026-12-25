@@ -37,4 +37,6 @@ Inter / system sans. Titles 20-22 sp bold, body 15-17 sp, captions 12-13 sp. Cor
 
 ## Desktop (CustomTkinter)
 Sidebar layout: logo, app name + role (Server / Client), nav buttons, version at the bottom; pages are simple
-rounded frames, no scrollbars unless content really needs them; toast line at the bottom; About page with logo buttons.
+rounded frames; toast line at the bottom; About page with logo buttons. Windows have one fixed size (920×640, drawn
+smaller on a screen it doesn't fit) and never show a scrollbar: a list that outgrows its space uses `ui.Scroll` (mouse
+wheel, touchpad, arrow and Page keys).

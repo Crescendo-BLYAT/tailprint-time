@@ -12,7 +12,7 @@ release, so write it for the people who install the app. Start each section with
 - A server that can't be reached now just says **Offline**.
 - The title shows the printer icon instead of the cup.
 
-**iPhone and iPad**
+**iPhone and iPad** (source code only, not built for this release)
 
 - Server status updates when you come back to the app, and a failed check is tried a second time.
 - The title shows the printer icon instead of the cup.

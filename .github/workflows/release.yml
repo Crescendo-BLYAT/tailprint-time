@@ -1,10 +1,10 @@
 name: Release
-# Builds every app and publishes a GitHub release with the installers.
-# Nothing runs by itself. It starts only when you publish a release on GitHub's Releases page
-# (tag such as v1.4.2), or press "Run workflow" (releases the top version in CHANGELOG.md).
+# Builds the apps on GitHub and publishes a release with the installers.
+# Manual only ("Run workflow"): publishing a release on the Releases page starts nothing, because builds cost money.
+# Without them, build on your own Windows computer with tools/release-windows.ps1.
+# Apple and Linux packages are paused. To switch them back on, add the repository variable
+# BUILD_APPLE_LINUX = true (Settings, Secrets and variables, Actions, Variables).
 on:
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -73,11 +73,14 @@ jobs:
 
   publish:
     needs: [prepare, windows, linux, macos, android, ios]
+    # Apple and Linux are skipped while paused; a failed or cancelled build still stops the release
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD_APPLE_LINUX: ${{ vars.BUILD_APPLE_LINUX }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -88,12 +91,15 @@ jobs:
           mkdir release
           find built -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.pkg' \) -exec cp {} release/ \;
           cp "$(find built -name '*.apk')" "release/TailPrintTime-$VERSION.apk"
-          cp "$(find built -name '*.ipa')" "release/TailPrintTime-$VERSION-unsigned.ipa"
+          ipa=$(find built -name '*.ipa')
+          if [ -n "$ipa" ]; then cp "$ipa" "release/TailPrintTime-$VERSION-unsigned.ipa"; fi
           ls -l release
-          # Windows 1, Linux 3, macOS 2, Android 1, iOS 1
+          # Windows 1 + Android 1, and with Apple and Linux switched on: Linux 3, macOS 2, iOS 1
+          expected=2
+          if [ "$BUILD_APPLE_LINUX" = true ]; then expected=8; fi
           count=$(ls release | wc -l)
-          if [ "$count" -ne 8 ]; then
-            echo "::error::Expected 8 installers, found $count"
+          if [ "$count" -ne "$expected" ]; then
+            echo "::error::Expected $expected installers, found $count"
             exit 1
           fi
       - name: Publish the release
@@ -102,7 +108,7 @@ jobs:
         run: |
           python3 .github/scripts/release.py notes "$VERSION" > notes.md
           if gh release view "v$VERSION" >/dev/null 2>&1; then
-            # you published it on the Releases page: add the installers and the changelog notes to it
+            # it already exists on the Releases page: add the installers and the changelog notes to it
             gh release upload "v$VERSION" release/* --clobber
             gh release edit "v$VERSION" --notes-file notes.md
           else

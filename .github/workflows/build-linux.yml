@@ -9,6 +9,8 @@ on:
 
 jobs:
   deb:
+    # paused to save money: set the repository variable BUILD_APPLE_LINUX to true to switch it on
+    if: vars.BUILD_APPLE_LINUX == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

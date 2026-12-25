@@ -9,6 +9,8 @@ on:
 
 jobs:
   ios:
+    # paused to save money: set the repository variable BUILD_APPLE_LINUX to true to switch it on
+    if: vars.BUILD_APPLE_LINUX == 'true'
     runs-on: macos-15
     timeout-minutes: 45
     steps:

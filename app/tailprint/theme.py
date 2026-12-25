@@ -223,11 +223,10 @@ class Sidebar(ctk.CTkFrame):
         super().__init__(app, width=206, corner_radius=0, fg_color="transparent")
         self.grid_propagate(False)
         self.pack_propagate(False)
+        # the whole sign, never cropped: it has its own rounded corners, and the glow under "TIME" needs them
         sign = Image.open(asset("logo.png")).convert("RGBA")
-        sign = sign.crop((0, round(sign.height * .05), sign.width, round(sign.height * .93)))
-        sign = _rounded(sign, round(sign.width * .12))
-        self._sign = ctk.CTkImage(light_image=sign, dark_image=sign, size=(182, 160))
-        ctk.CTkLabel(self, text="", image=self._sign, height=160).pack(padx=(16, 8), pady=(18, 10))
+        self._sign = ctk.CTkImage(light_image=sign, dark_image=sign, size=(172, 172))
+        ctk.CTkLabel(self, text="", image=self._sign, height=172).pack(padx=(16, 8), pady=(18, 10))
         self.buttons, self._images = {}, {}
         for key, label in nav:
             icon = _NAV_ICONS.get(key, "file")

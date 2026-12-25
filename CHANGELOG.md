@@ -3,6 +3,12 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## 1.4.3
+
+**Windows**
+
+- Updating now removes the old program files first and keeps your settings.
+
 ## 1.4.2
 
 **Android**
@@ -20,7 +26,6 @@ release, so write it for the people who install the app. Start each section with
 **Windows**
 
 - The installer now refreshes old desktop and Start menu shortcut icons.
-- Updating now removes the old program files first and keeps your settings.
 
 ## 1.4.1
 

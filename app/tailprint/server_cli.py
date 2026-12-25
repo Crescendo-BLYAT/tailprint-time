@@ -155,7 +155,8 @@ def cmd_devices(cfg, args):
             print("No devices have connected yet. Pair one with: tailprint-time-server info")
         for d in rows:
             name, details = devices.describe(d, names)
-            print(f"{d.id}  {name:<20} {details}")
+            note = "  ·  old shared token" if d.shared else ""
+            print(f"{d.id}  {name:<20} {'  ·  '.join(details)}{note}")
         if devices.shared_on():
             print("\nThe old shared token from an earlier version still works. Pair your devices again, then turn it "
                   "off with: tailprint-time-server devices remove old")

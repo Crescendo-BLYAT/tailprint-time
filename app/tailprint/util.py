@@ -10,8 +10,9 @@ NO_WINDOW = 0x08000000 if IS_WIN else 0
 
 def run(cmd, timeout=60) -> str:
     env = None
-    if IS_MAC and os.path.basename(cmd[0]) == "lpstat":  # lpstat is translated; we parse the English text
-        env = {**os.environ, "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8", "SOFTWARE": ""}
+    if not IS_WIN and os.path.basename(cmd[0]) == "lpstat":  # lpstat is translated; we parse the English text
+        lang = "en_US.UTF-8" if IS_MAC else "C.UTF-8"
+        env = {**os.environ, "LANG": lang, "LC_ALL": lang, "LANGUAGE": "en", "SOFTWARE": ""}
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                        timeout=timeout, creationflags=NO_WINDOW, env=env)
     if r.returncode != 0:

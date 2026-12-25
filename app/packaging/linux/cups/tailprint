@@ -98,7 +98,7 @@ def main(argv):
                                  headers={"X-Token": server["token"], "Content-Type": ctype})
     log("INFO", f"Sending to {server.get('name', key)} / {printer}")
     try:
-        urllib.request.urlopen(req, timeout=300).read()
+        reply = urllib.request.urlopen(req, timeout=300).read()
     except urllib.error.HTTPError as e:
         try:
             detail = json.loads(e.read().decode()).get("detail", "")
@@ -110,7 +110,11 @@ def main(argv):
     except (urllib.error.URLError, OSError) as e:
         log("ERROR", f"Can't reach {server.get('name', key)} ({e}). Is Tailscale on?")
         return 6  # CUPS_BACKEND_RETRY
-    log("INFO", "Sent")
+    try:
+        warning = json.loads(reply.decode()).get("warning", "")
+    except (ValueError, AttributeError):
+        warning = ""
+    log("WARNING" if warning else "INFO", warning or "Sent")
     return 0
 
 

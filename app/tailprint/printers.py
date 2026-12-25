@@ -108,6 +108,74 @@ def list_printers(force: bool = False) -> list:
         return result
 
 
+# ---------- is something wrong with the printer? ----------
+_ALERTS = (("offline", "is off or not connected"), ("media-empty", "is out of paper"),
+           ("media-needed", "is out of paper"), ("media-jam", "has a paper jam"), ("door-open", "has a cover open"),
+           ("cover-open", "has a cover open"), ("marker-supply-empty", "is out of ink or toner"),
+           ("toner-empty", "is out of ink or toner"))
+_CUPS_MESSAGES = ("waiting for printer to become available", "unable to locate printer", "printer is not connected",
+                  "the printer is not responding", "the printer may not exist")
+
+
+def cups_problem(listing: str) -> str:
+    """Reads `lpstat -l -p NAME`. Only the status line, its message and the alerts count: the
+    description and location are free text."""
+    lines = [l.strip().lower() for l in listing.splitlines() if l.strip()]
+    for l in lines:
+        if l.startswith("alerts:"):
+            for key, text in _ALERTS:
+                if key in l:
+                    return text
+        if l.startswith(_CUPS_MESSAGES):
+            return "is off or not connected"
+    if lines and lines[0].startswith("printer ") and " disabled " in lines[0]:
+        return "is paused on the server"
+    return ""
+
+
+def windows_problem(info: dict) -> str:
+    """info: Win32_Printer's WorkOffline / PrinterStatus / DetectedErrorState plus the queued jobs' statuses."""
+    jobs = " ".join(info.get("jobs") or []).lower()
+    error = info.get("error")
+    if info.get("offline") or info.get("status") == 7 or error == 9 or "offline" in jobs:
+        return "is off or not connected"
+    if error == 4 or "paperout" in jobs:
+        return "is out of paper"
+    if error == 8:
+        return "has a paper jam"
+    if error == 7:
+        return "has a cover open"
+    if error == 6:
+        return "is out of ink or toner"
+    if info.get("status") == 6:
+        return "has stopped"
+    if "paused" in jobs:
+        return "is paused on the server"
+    if any(w in jobs for w in ("error", "userintervention", "blocked")):
+        return "is reporting an error (is it switched on?)"
+    return ""
+
+
+def problem(name: str, wait: float = 3.0) -> str:
+    """What's wrong with the printer, e.g. "is out of paper", or "" if nothing is known to be.
+    Waits a moment first: a switched-off printer is often only noticed once a job reaches it."""
+    try:
+        time.sleep(wait)
+        if not IS_WIN:
+            return cups_problem(run(["lpstat", "-l", "-p", name], timeout=10))
+        quoted = name.replace("'", "''")
+        script = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
+                  f"$n = '{quoted}'; $p = Get-CimInstance Win32_Printer | Where-Object {{ $_.Name -eq $n }}; "
+                  "$j = @(Get-PrintJob -PrinterName $n -ErrorAction SilentlyContinue | "
+                  "ForEach-Object { [string]$_.JobStatus }); "
+                  "@{offline=[bool]$p.WorkOffline; status=$p.PrinterStatus; error=$p.DetectedErrorState; jobs=$j} "
+                  "| ConvertTo-Json -Compress")
+        out = run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], timeout=20)
+        return windows_problem(json.loads(out))
+    except Exception:
+        return ""  # never turn a job that was accepted into a failure
+
+
 def enabled_printers(cfg) -> list:
     return [p for p in list_printers() if cfg.printer_enabled(p.name, p.virtual)]
 

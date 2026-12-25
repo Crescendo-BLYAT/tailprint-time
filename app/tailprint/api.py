@@ -83,7 +83,13 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
             log.exception("print failed")
             record(False, target, str(e))
             raise HTTPException(500, str(e))
-        record(True, target)
-        return {"status": "sent", "file": name, "printer": target}
+        result = {"status": "sent", "file": name, "printer": target}
+        problem = printers.problem(target)
+        if problem:  # the job is queued, so it's not an error: a retry would print it twice
+            result["status"] = "queued"
+            result["warning"] = (f"Not printed yet: {target} {problem}. "
+                                 "The job is waiting on the server and should print once that's fixed.")
+        record(True, target, result.get("warning", ""))
+        return result
 
     return app

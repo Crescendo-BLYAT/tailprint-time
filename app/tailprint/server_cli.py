@@ -103,6 +103,8 @@ def cmd_set(cfg, args):
             print("scale must be fit, shrink or none", file=sys.stderr)
             return 1
         cfg.set(scale=val)
+    elif key == "awake":
+        cfg.set(keep_awake=val.lower() in ("on", "yes", "true", "1"))
     print(f"{key} = {val}  (restart the server to apply)")
     return 0
 
@@ -163,8 +165,8 @@ def main(argv=None):
                       ("default", "set the default printer")):
         sp = sub.add_parser(name, help=hlp)
         sp.add_argument("name", help="printer name (see `printers`)")
-    sp = sub.add_parser("set", help="change a setting: port N | lan on/off | scale fit/shrink/none")
-    sp.add_argument("key", choices=["port", "lan", "scale"])
+    sp = sub.add_parser("set", help="change a setting: port N | lan on/off | scale fit/shrink/none | awake on/off")
+    sp.add_argument("key", choices=["port", "lan", "scale", "awake"])
     sp.add_argument("value")
     sub.add_parser("new-token", help="create a new token")
     sub.add_parser("jobs", help="show recent print jobs")

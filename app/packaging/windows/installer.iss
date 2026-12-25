@@ -64,6 +64,8 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=TailPrint dir=in action=allow protocol=TCP localport=8631 remoteip=100.64.0.0/10 profile=any"; Flags: runhidden; Components: server; StatusMsg: "Opening the firewall for Tailscale..."
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\client\scripts\install-printer.ps1"""; Flags: runhidden waituntilterminated; Components: client; Tasks: virtualprinter; StatusMsg: "Adding the TailPrint Time virtual printer..."
 Filename: "{app}\client\{#ClientExe}"; Parameters: "--agent"; Description: "Start the virtual printer helper now"; Components: client; Tasks: virtualprinter; Flags: nowait postinstall skipifsilent
+; restart the start-before-sign-in task after an update (does nothing if that's switched off)
+Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn ""TailPrint Time Server"""; Flags: runhidden; Components: server
 Filename: "{app}\server\{#ServerExe}"; Description: "Launch TailPrint Time Server"; Components: server; Flags: nowait postinstall skipifsilent
 Filename: "{app}\client\{#ClientExe}"; Description: "Launch TailPrint Time Client"; Components: client; Flags: nowait postinstall skipifsilent unchecked
 
@@ -72,14 +74,28 @@ Filename: "{app}\client\{#ClientExe}"; Description: "Launch TailPrint Time Clien
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "TailPrintTimeAgent"; ValueData: """{app}\client\{#ClientExe}"" --agent"; Flags: uninsdeletevalue; Components: client; Tasks: virtualprinter
 
 [UninstallRun]
+Filename: "{sys}\schtasks.exe"; Parameters: "/delete /f /tn ""TailPrint Time Server"""; Flags: runhidden; RunOnceId: "DelTask"
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im {#ServerExe}"; Flags: runhidden; RunOnceId: "KillServer"
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im {#ClientExe}"; Flags: runhidden; RunOnceId: "KillClient"
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\client\scripts\remove-printer.ps1"""; Flags: runhidden waituntilterminated; RunOnceId: "DelVirtualPrinter"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=TailPrint"; Flags: runhidden; RunOnceId: "DelFirewall"
 
 [Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  // the start-before-sign-in server has no window to close, so stop it before replacing its files
+  Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "TailPrint Time Server"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
+  begin
     // remove the "start with Windows" entry the server app created for the current user
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'TailPrint');
+    DeleteFile(ExpandConstant('{userappdata}\TailPrint\background-task'));
+  end;
 end;

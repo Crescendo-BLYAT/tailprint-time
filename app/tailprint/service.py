@@ -1,9 +1,25 @@
+import socket
 import threading
 import time
 
 import uvicorn
 
+from . import keepawake
 from .api import create_app
+
+
+def wait_for_port(port: int, timeout: float):
+    """Gives a server that is just shutting down (the background one) a moment to let go of the port."""
+    end = time.time() + timeout
+    while time.time() < end:
+        with socket.socket() as s:
+            if hasattr(socket, "SO_REUSEADDR") and not hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # not on Windows: it would share the port
+            try:
+                s.bind(("0.0.0.0", port))
+                return
+            except OSError:
+                time.sleep(0.3)
 
 
 class PrintService:
@@ -33,6 +49,8 @@ class PrintService:
         self._thread.start()
 
     def _run(self):
+        wait_for_port(int(self.cfg.get("port")), 8)
+        awake = keepawake.acquire() if self.cfg.get("keep_awake") else None
         try:
             self._server.run()
         except BaseException as e:  # uvicorn exits via SystemExit when the port is taken
@@ -41,12 +59,14 @@ class PrintService:
         else:
             if not self._server.started:
                 self.error = f"Couldn't start (is port {self.cfg.get('port')} already in use?)"
+        finally:
+            keepawake.release(awake)
 
     def stop(self):
         if self._server:
             self._server.should_exit = True
         if self._thread:
-            self._thread.join(timeout=6)
+            self._thread.join(timeout=12)
         self.error = ""
 
     def restart(self):

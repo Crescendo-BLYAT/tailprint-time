@@ -202,6 +202,16 @@ def _office_to_pdf(src: Path, tmp: Path) -> Path:
     raise PrintError("To print Word/Excel/PowerPoint files, install LibreOffice (free) or Microsoft Office on this PC")
 
 
+def _text_to_pdf(src: Path, tmp: Path, opts: Options) -> Path:
+    from . import textpdf
+    out = tmp / (src.stem + ".pdf")
+    try:
+        textpdf.make_pdf(src, out, opts.paper, opts.orientation)
+    except ValueError as e:
+        raise PrintError(str(e))
+    return out
+
+
 def _to_png(src: Path, tmp: Path) -> Path:
     from PIL import Image
     out = tmp / (src.stem + ".png")
@@ -232,11 +242,10 @@ def print_file(src: Path, opts: Options):
             run(["lp", "-d", opts.printer, "-n", str(max(1, min(int(opts.copies), 99))), *lp_args, str(work)],
                 timeout=120)
             return
-        if ext in TEXT_EXT:
-            run(["notepad.exe", "/pt", str(src), opts.printer], timeout=120)  # built into Windows
-            return
         work = src
-        if ext in OFFICE_EXT:
+        if ext in TEXT_EXT:
+            work = _text_to_pdf(src, tmp, opts)
+        elif ext in OFFICE_EXT:
             work = _office_to_pdf(src, tmp)
         elif ext in IMAGE_CONVERT_EXT:
             work = _to_png(src, tmp)

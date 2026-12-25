@@ -65,11 +65,15 @@ def handle(job: str):
             server = cfg.find(pr["server"] or None)
             names, default = cl.list_printers(server)
             printer = pr["printer"] if pr["printer"] in names else default
-            cl.print_file(server, path, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
+            r = cl.print_file(server, path, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
                           mono=pr["mono"], paper=pr["paper"], orientation=pr["orientation"])
             msg = f"Sent {path.name} to {printer or 'the default printer'} on {server.name}"
-            ActivityLog().add("✔ " + msg)
-            notify("Printed ✔", msg)
+            if r.get("warning"):
+                ActivityLog().add("⚠ " + r["warning"], ok=False)
+                notify("Check the printer", r["warning"])
+            else:
+                ActivityLog().add("✔ " + msg)
+                notify("Printed ✔", msg)
             path.unlink(missing_ok=True)
             path.parent.rmdir()
             return

@@ -59,6 +59,8 @@ Type: files; Name: "{group}\TailPrint Time.lnk"
 Type: files; Name: "{autodesktop}\TailPrint Time.lnk"
 
 [Files]
+Source: "..\..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\..\..\THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\tailprint\assets\icon.ico"; DestDir: "{app}"; DestName: "{#IconFile}"; Flags: ignoreversion
 Source: "..\..\dist\server\TailPrintTimeServer\*"; DestDir: "{app}\server"; Components: server; Flags: recursesubdirs ignoreversion createallsubdirs
 Source: "..\..\dist\client\TailPrintTimeClient\*"; DestDir: "{app}\client"; Components: client; Flags: recursesubdirs ignoreversion createallsubdirs

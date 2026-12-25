@@ -55,7 +55,7 @@ def test_a_shortened_link_is_caught(copy):
 
 
 def test_an_added_donation_service_is_caught(copy):
-    (copy / "extra.md").write_text("https://www." + "buymeacoffee.com/someone_else\n", encoding="utf-8")
+    (copy / "extra.md").write_text("https://www." + "buymeacoffee.com/" + "someone_else\n", encoding="utf-8")
     assert any("extra.md:1:" in p for p in check.problems(copy))
 
 

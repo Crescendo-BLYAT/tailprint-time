@@ -29,18 +29,23 @@ ios/        the iPhone and iPad app (SwiftUI)
 ```
 
 ## Download
-Installers for every platform are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases).
+Windows and Android installers are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases).
 
-## Build the installers yourself (GitHub does the compiling)
+**Mac, iPhone/iPad and Linux (including Raspberry Pi) packages are paused** to save build costs: new releases don't include
+them. Their source code is here (`app/`, `ios/`), and releases published before the pause still have their files.
+On Linux you can build the package yourself: `bash app/packaging/linux/build-deb.sh`.
+
+## Build on GitHub (costs Actions minutes)
 **Actions** → pick a workflow → **Run workflow**:
 
 | Workflow | Produces |
 |---|---|
-| Build Windows installer | `TailPrintTime-Setup-1.4.1.exe` (choose Server, Client or both) |
-| Build Linux packages | `tailprint-time_1.4.1_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
-| Build macOS installer | `TailPrintTime-1.4.1-apple-silicon.pkg`, `-intel.pkg` |
+| Build Windows installer | `TailPrintTime-Setup-<version>.exe` (choose Server, Client or both) |
 | Build Android APK | `app-release.apk` |
-| Build iOS app | `TailPrintTime.ipa` (unsigned) and a simulator build |
+| Build Linux packages, Build macOS installer, Build iOS app | paused |
+
+To switch the paused ones back on, add the repository variable `BUILD_APPLE_LINUX` = `true`
+(Settings → Secrets and variables → Actions → Variables).
 
 ## Tests
 Nothing runs on GitHub by itself. Run them from **Actions** → **Tests** → **Run workflow**, or yourself:
@@ -51,13 +56,12 @@ python -m pytest app/tests
 
 ## Publish a release
 1. Add the new version at the top of `CHANGELOG.md` on `main`, for example `## 1.4.2`, with a few lines on what changed.
-2. **Releases** → **Draft a new release** → choose a new tag `v1.4.2` on `main` → **Publish release**.
+2. Build the Windows installer and the APK.
+3. **Releases** → **Draft a new release** → new tag `v1.4.2` on `main` → attach the two files, paste the changelog
+   section as the notes → **Publish release**.
 
-Publishing starts the **Release** workflow. It builds all the apps with that version number and attaches the installers
-and your changelog notes to that release. (**Actions** → **Release** → **Run workflow** also works: it releases the top
-version in `CHANGELOG.md`.) Pushing code, tags or changelog edits starts nothing.
-
-If a build fails, or the Android signing secrets are missing, no files are attached.
+Publishing starts no GitHub build. (**Actions** → **Release** → **Run workflow** still builds and publishes on GitHub,
+if you're happy to pay for the minutes.)
 
 ## Print from a browser (no app)
 The server has its own print page, so an iPhone, iPad, Chromebook or borrowed laptop can print without installing anything.

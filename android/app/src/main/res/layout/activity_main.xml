@@ -458,7 +458,7 @@
                             <ImageView
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
-                                android:contentDescription="Reddit"
+                                android:contentDescription="Reddit r/CrescendoTime"
                                 android:padding="16dp"
                                 android:scaleType="fitCenter"
                                 android:src="@drawable/logo_reddit" />

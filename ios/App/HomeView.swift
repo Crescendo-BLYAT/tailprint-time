@@ -14,7 +14,7 @@ struct HomeView: View {
 
     private let links = [("kofi", "Ko-fi", "https://ko-fi.com/coffeetime_with_crescendo"),
                          ("paypal", "PayPal", "https://paypal.me/CrescendoCoffeeTime"),
-                         ("reddit", "Reddit", "https://www.reddit.com/user/Crescendo_BLYAT/")]
+                         ("reddit", "Reddit", "https://www.reddit.com/r/CrescendoTime/")]
 
     var body: some View {
         NavigationStack {

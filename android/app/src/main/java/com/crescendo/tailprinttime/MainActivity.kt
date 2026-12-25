@@ -107,7 +107,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.cardPrintService).setOnClickListener { openPrintSettings() }
         findViewById<View>(R.id.btnKofi).setOnClickListener { openUrl("https://ko-fi.com/coffeetime_with_crescendo") }
         findViewById<View>(R.id.btnPaypal).setOnClickListener { openUrl("https://paypal.me/CrescendoCoffeeTime") }
-        findViewById<View>(R.id.btnReddit).setOnClickListener { openUrl("https://www.reddit.com/user/Crescendo_BLYAT/") }
+        findViewById<View>(R.id.btnReddit).setOnClickListener { openUrl("https://www.reddit.com/r/CrescendoTime/") }
 
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         findViewById<TextView>(R.id.footer).text = "Made by Crescendo · v$version"

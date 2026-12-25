@@ -37,9 +37,9 @@ def _key(mapping, value):
 def _set_window_icon(win):
     try:
         if IS_WIN:
-            win.iconbitmap(str(asset("tray.ico")))
+            win.iconbitmap(str(asset("icon.ico")))
         elif not IS_MAC:
-            win._icon_img = PhotoImage(file=str(asset("tray.png")))
+            win._icon_img = PhotoImage(file=str(asset("icon.png")))
             win.iconphoto(True, win._icon_img)
     except Exception:
         pass

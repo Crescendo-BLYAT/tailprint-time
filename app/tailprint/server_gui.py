@@ -101,9 +101,9 @@ class App(ctk.CTk):
     def _set_icon(self):
         try:
             if IS_WIN:
-                self.iconbitmap(str(asset("tray.ico")))
+                self.iconbitmap(str(asset("icon.ico")))
             elif not IS_MAC:  # macOS takes the Dock icon from the app bundle
-                self._icon_img = PhotoImage(file=str(asset("tray.png")))
+                self._icon_img = PhotoImage(file=str(asset("icon.png")))
                 self.iconphoto(True, self._icon_img)
         except Exception:
             pass

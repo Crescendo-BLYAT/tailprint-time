@@ -32,7 +32,7 @@ def cmd_add(cfg, a):
 
 
 def cmd_about(cfg, a):
-    print(f"{APP_NAME} client {__version__}, made by Crescendo\nFree to use. Like it? Buy me a coffee:")
+    print(f"{APP_NAME} client {__version__}, made by Crescendo_BLYAT\nFree to use. Like it? Buy me a coffee:")
     for k, v in LINKS.items():
         print(f"  {k:<7} {v}")
 

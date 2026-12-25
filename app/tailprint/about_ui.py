@@ -23,7 +23,7 @@ def build_about(page, subtitle: str):
     ctk.CTkLabel(card, text="", image=page._logo).grid(row=0, column=0, rowspan=3, padx=20, pady=20)
     ctk.CTkLabel(card, text=f"{APP_NAME} {subtitle}", font=ctk.CTkFont(size=20, weight="bold"),
                  anchor="w").grid(row=0, column=1, sticky="sw", pady=(20, 0))
-    ctk.CTkLabel(card, text=f"Version {__version__}  ·  made by Crescendo", text_color=GREY,
+    ctk.CTkLabel(card, text=f"Version {__version__}  ·  made by Crescendo_BLYAT", text_color=GREY,
                  anchor="w").grid(row=1, column=1, sticky="w")
     ctk.CTkLabel(card, anchor="w", justify="left", wraplength=470, text_color=GREY,
                  text="Print from your phone or any computer to a printer anywhere, over Tailscale. "

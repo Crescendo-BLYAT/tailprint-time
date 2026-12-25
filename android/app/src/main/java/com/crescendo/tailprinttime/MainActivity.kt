@@ -110,7 +110,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnReddit).setOnClickListener { openUrl("https://www.reddit.com/r/CrescendoTime/") }
 
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
-        findViewById<TextView>(R.id.footer).text = "Made by Crescendo · v$version"
+        findViewById<TextView>(R.id.footer).text = "Made by Crescendo_BLYAT · v$version"
 
         intent?.data?.let { applyPairing(it) }
     }

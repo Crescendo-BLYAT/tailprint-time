@@ -7,8 +7,10 @@ release, so write it for the people who install the app. Start each section with
 
 First GitHub release.
 
+- **Android redesign:** One UI style, with a logo header that collapses as you scroll, a server list with Add and edit, and real PayPal, Ko-fi and Reddit logos. An old two-server setup carries over.
+- **Android fix:** the print service no longer crashes, so printers are listed.
+- **New Android package name** (`com.crescendo.tailprinttime`): uninstall the old app and pair again.
+- **New logo** everywhere, and the neon cup as the tray icon on Windows and Linux and the Android notification icon.
 - Print over Tailscale from Android, iPhone, iPad, Windows, Linux, Raspberry Pi and macOS to a shared printer.
 - Server and client apps for Windows, Linux and macOS, with graphical and command-line versions.
 - Print from any app: Android Print menu, a Windows virtual printer, Linux CUPS queues and the Mac PDF menu.
-- New TailPrint Time logo and coffee cup icons.
-- Fixed the Android print service crashing and listing no printers.

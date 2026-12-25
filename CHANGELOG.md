@@ -8,6 +8,7 @@ release, so write it for the people who install the app. Start each section with
 **All apps**
 
 - The developer name is now shown as **Crescendo_BLYAT**, in the Windows installed-apps list and inside the apps.
+- On Windows, the installed-apps list shows the name as just **TailPrint Time**, without the version number.
 
 ## 1.4.5
 

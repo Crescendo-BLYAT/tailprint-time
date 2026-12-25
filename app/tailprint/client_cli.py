@@ -73,6 +73,8 @@ def cmd_print(cfg, a):
 
 def cmd_cups(cfg, a):
     from . import cups_setup
+    if sys.platform == "darwin":
+        raise cl.ClientError("macOS doesn't allow CUPS plug-ins. Use: tailprint-time print-menu install")
     if a.action == "list":
         qs = cups_setup.queues_for()
         if not qs:
@@ -90,6 +92,20 @@ def cmd_cups(cfg, a):
     else:
         removed = cups_setup.remove(s.name)
         print(f"Removed {len(removed)} printer(s) of '{s.name}'")
+
+
+def cmd_print_menu(cfg, a):
+    from . import mac_print
+    if sys.platform != "darwin":
+        raise cl.ClientError("print-menu is for macOS (Linux: tailprint-time cups add)")
+    if a.action == "install":
+        mac_print.install()
+        print("Added. In any app: File > Print > PDF menu > Send to TailPrint Time")
+    elif a.action == "remove":
+        mac_print.remove()
+        print("Removed")
+    else:
+        print("installed" if mac_print.installed() else "not installed")
 
 
 def cmd_ping(cfg, a):
@@ -120,6 +136,9 @@ def main(argv=None):
     sp.add_argument("-s", "--server")
     sp.add_argument("-p", "--printer", action="append", help="only this printer (repeatable)")
 
+    sp = sub.add_parser("print-menu", help="macOS: add/remove 'Send to TailPrint Time' in the Print dialog")
+    sp.add_argument("action", choices=["install", "remove", "status"])
+
     sp = sub.add_parser("print", help="print one or more files")
     sp.add_argument("files", nargs="+")
     sp.add_argument("-s", "--server", help="server name (default: your default server)")
@@ -134,7 +153,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     cfg = cl.ClientConfig()
     handlers = {"pair": cmd_pair, "add": cmd_add, "servers": cmd_servers, "remove": cmd_remove,
-                "default": cmd_default, "about": cmd_about, "cups": cmd_cups, "printers": cmd_printers, "print": cmd_print, "ping": cmd_ping}
+                "default": cmd_default, "about": cmd_about, "cups": cmd_cups, "printers": cmd_printers, "print": cmd_print, "ping": cmd_ping,
+                "print-menu": cmd_print_menu}
     try:
         return handlers[a.cmd](cfg, a) or 0
     except cl.ClientError as e:

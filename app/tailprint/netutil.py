@@ -42,7 +42,8 @@ def tailscale_exe():
             c = Path(base) / "Tailscale" / "tailscale.exe"
             if c.exists():
                 return str(c)
-    return None
+    mac = Path("/Applications/Tailscale.app/Contents/MacOS/Tailscale")
+    return str(mac) if mac.exists() else None
 
 
 def _ip_from_interfaces() -> str:

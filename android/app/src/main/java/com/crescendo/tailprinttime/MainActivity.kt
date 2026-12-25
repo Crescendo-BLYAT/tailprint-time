@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -65,16 +64,6 @@ class MainActivity : AppCompatActivity() {
         collapsing.layoutParams.height = width
         heroFade.layoutParams.height = (width * 0.42f).toInt()
 
-        toolbar.inflateMenu(R.menu.main)
-        toolbar.overflowIcon = ContextCompat.getDrawable(this, R.drawable.ic_more)?.mutate()
-        toolbar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.action_scan -> { scanQr(); true }
-                R.id.action_print_settings -> { openPrintSettings(); true }
-                else -> false
-            }
-        }
-
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = bars.top }
@@ -127,7 +116,6 @@ class MainActivity : AppCompatActivity() {
         lastCollapsed = collapsed
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = collapsed && !night
-        toolbar.overflowIcon?.setTint(if (collapsed) ContextCompat.getColor(this, R.color.text_primary) else Color.WHITE)
     }
 
     private fun snack(text: String) = Snackbar.make(root, text, Snackbar.LENGTH_SHORT).show()

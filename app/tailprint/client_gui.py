@@ -838,9 +838,8 @@ class JobDialog(ctk.CTk):
                                     Path(fp).unlink()
                                 except OSError:
                                     pass
-                        if msg[2].startswith("⚠"):  # leave the warning on screen; don't send it again
-                            self.print_btn.enable(False)
-                        else:
+                        self.print_btn.enable(False)    # it went out: a second click would print it again
+                        if not msg[2].startswith("⚠"):  # a warning stays on screen
                             self.after(2000 if "saved" in msg[2] else 700, self.destroy)
                             return
         except queue.Empty:

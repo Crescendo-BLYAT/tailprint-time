@@ -18,6 +18,16 @@ import uuid
 CONF = os.environ.get("TAILPRINT_CUPS_CONF", "/etc/tailprint-time/cups-servers.json")
 
 
+# PPD keyword -> paper name (the server matches by measurements)
+PAPERS = {"a4": "a4", "letter": "letter", "legal": "legal", "f4": "f4", "a3": "a3", "a5": "a5", "folio": "folio",
+          "a6": "a6", "isob4": "b4", "isob5": "b5", "isob6": "b6", "b4": "jis-b4", "b5": "jis-b5",
+          "b6": "jis-b6", "executive": "executive", "statement": "statement", "tabloid": "tabloid",
+          "quarto": "quarto", "16k": "16k", "32k": "32k", "big32k": "big-32k", "w288h432": "4x6",
+          "w360h504": "5x7", "postcard": "postcard", "envdl": "env-dl", "envc4": "env-c4", "envc5": "env-c5",
+          "envc6": "env-c6", "envc65": "env-c65", "envpersonal": "env-6", "envmonarch": "env-monarch",
+          "env9": "env-9", "env10": "env-10", "env11": "env-11", "env12": "env-12"}
+
+
 def log(prefix, msg):
     sys.stderr.write(f"{prefix}: {msg}\n")
     sys.stderr.flush()
@@ -51,9 +61,17 @@ def want_mono(o):
 
 
 def want_paper(o):
-    v = (o.get("PageSize") or o.get("media") or "").lower()
-    m = re.search(r"(?<![a-z0-9])(a3|a4|a5|a6|letter|legal|tabloid)(?![a-z0-9])", v)
-    return m.group(1) if m else ""
+    v = (o.get("PageSize") or o.get("media") or "").split(",")[0].lower()
+    v = re.sub(r"\.(borderless|fullbleed)$", "", v)
+    if v in PAPERS:
+        return PAPERS[v]
+    # sizes that carry their measurements: Custom.210x330mm, w612h936, iso_a4_210x297mm
+    m = (re.fullmatch(r"custom\.([\d.]+)x([\d.]+)(mm|cm|in|pt)?", v) or re.search(r"_([\d.]+)x([\d.]+)(mm|in)$", v)
+         or re.fullmatch(r"w(\d+)h(\d+)()", v))
+    if not m:
+        return ""
+    k = {"mm": 1, "cm": 10, "in": 25.4}.get(m[3], 25.4 / 72)
+    return f"{float(m[1]) * k:.1f}x{float(m[2]) * k:.1f}mm"
 
 
 def multipart(fields, filename, data):

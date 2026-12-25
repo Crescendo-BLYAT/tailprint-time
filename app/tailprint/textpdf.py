@@ -4,10 +4,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from . import papers
+
 DPI = 150
 MAX_PAGES = 200
-SIZES_MM = {"a3": (297, 420), "a4": (210, 297), "a5": (148, 210), "a6": (105, 148), "letter": (216, 279),
-            "legal": (216, 356), "tabloid": (279, 432), "statement": (140, 216)}
 FONTS = ("consola.ttf", "cour.ttf", "DejaVuSansMono.ttf")
 WIDE_FONTS = ("msyh.ttc", "msgothic.ttc", "malgun.ttf", "NotoSansCJK-Regular.ttc")  # Chinese, Japanese, Korean
 
@@ -52,7 +52,7 @@ def _wrap(line: str, font, width: int) -> list:
 def make_pdf(src: Path, out: Path, paper: str = "", orientation: str = ""):
     """Raises ValueError if the text would be more than MAX_PAGES pages."""
     text = decode(src.read_bytes()).replace("\r\n", "\n").replace("\r", "\n")
-    w, h = (round(mm / 25.4 * DPI) for mm in SIZES_MM.get(paper.lower(), SIZES_MM["a4"]))
+    w, h = (round(mm / 25.4 * DPI) for mm in (papers.size_of(paper) or papers.SIZES_MM["a4"]))
     if orientation == "landscape":
         w, h = h, w
     margin, size = round(0.6 * DPI), round(10 / 72 * DPI)  # 15 mm, 10 pt

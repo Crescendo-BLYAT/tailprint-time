@@ -21,7 +21,7 @@ def test_pairing_link():
 
 def test_print_options():
     opts = Options(copies=3, duplex="short", mono=True, paper="A4", pages="1-3, 5")
-    assert opts.sumatra_settings() == "1-3,5,fit,3x,duplexshort,monochrome,paper=a4"
+    assert opts.sumatra_settings("paperkind=9") == "1-3,5,fit,3x,duplexshort,monochrome,paperkind=9"
     assert "page-ranges=1-3,5" in opts.lp_args()
     with pytest.raises(PrintError):
         Options(pages="1; rm").lp_args()

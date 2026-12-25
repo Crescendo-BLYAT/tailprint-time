@@ -14,6 +14,7 @@ from PIL import Image
 
 from . import APP_NAME, CLIENT_NAME, __version__
 from . import client as cl
+from . import papers
 from .about_ui import build_about
 from .client_activity import ActivityLog
 from .paths import asset
@@ -22,7 +23,7 @@ from .util import IS_MAC, IS_WIN, open_path
 GREY = ("gray35", "gray65")
 COLORS = {"ok": "#2fa84f", "warn": "#d9a400", "off": "#8a8a8a", "bad": "#d64545"}
 DUPLEX = {"Single-sided": "", "Two-sided (long edge)": "long", "Two-sided (short edge)": "short"}
-PAPER = {"Printer default": "", "A4": "a4", "Letter": "letter", "Legal": "legal", "A5": "a5", "A3": "a3"}
+PAPER = {"Printer default": "", **{text: name for name, text, *_ in papers.PAPERS}}
 ORIENT = {"Automatic": "", "Portrait": "portrait", "Landscape": "landscape"}
 
 
@@ -795,7 +796,10 @@ class JobDialog(ctk.CTk):
             for i, fp in enumerate(files, 1):
                 self.q.put(("status", f"Sending {i}/{len(files)}: {Path(fp).name}…"))
                 try:
-                    warning = cl.print_file(s, fp, **opts).get("warning") or warning
+                    job = opts
+                    if self.delete_after and not opts["paper"]:  # from the virtual printer: its page size
+                        job = {**opts, "paper": papers.from_pdf(fp)}
+                    warning = cl.print_file(s, fp, **job).get("warning") or warning
                 except cl.ClientError as e:
                     self.activity.add(f"✘ {Path(fp).name}: {e}", ok=False)
                     self.q.put(("done", False, f"✘ {Path(fp).name}: {e}"))

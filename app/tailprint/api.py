@@ -148,7 +148,7 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
                 src = Path(t) / f"job{ext}"
                 with src.open("wb") as f:
                     shutil.copyfileobj(file.file, f)
-                printing.print_file(src, opts)
+                note = printing.print_file(src, opts) or ""
             sent = True
         except Exception as e:
             if not isinstance(e, printing.PrintError):
@@ -163,8 +163,10 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
         problem = printers.problem(target)
         if problem:  # the job is queued, so it's not an error: a retry would print it twice
             result["status"] = "queued"
-            result["warning"] = (f"Not printed yet: {target} {problem}. "
-                                 "The job is waiting on the server and should print once that's fixed.")
+            note = (f"Not printed yet: {target} {problem}. "
+                    f"The job is waiting on the server and should print once that's fixed. {note}").strip()
+        if note:
+            result["warning"] = note
         record(True, target, result.get("warning", ""))
         return result
 

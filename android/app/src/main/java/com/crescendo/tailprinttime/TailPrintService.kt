@@ -50,7 +50,7 @@ class TailPrintService : PrintService() {
                 else -> ""
             },
             mono = attrs.colorMode == PrintAttributes.COLOR_MODE_MONOCHROME,
-            paper = paperCode(attrs.mediaSize)
+            paper = Papers.code(attrs.mediaSize)
         )
         val title = (printJob.document?.info?.name ?: info.label ?: "document")
             .replace(Regex("[^\\w .()-]"), "_").take(80).ifBlank { "document" }
@@ -75,24 +75,9 @@ class TailPrintService : PrintService() {
         }.start()
     }
 
-    private fun paperCode(m: PrintAttributes.MediaSize?): String = when (m?.id) {
-        "ISO_A3" -> "a3"
-        "ISO_A4" -> "a4"
-        "ISO_A5" -> "a5"
-        "ISO_A6" -> "a6"
-        "NA_LETTER" -> "letter"
-        "NA_LEGAL" -> "legal"
-        "NA_TABLOID" -> "tabloid"
-        else -> ""
-    }
-
     private fun capabilities(id: PrinterId): PrinterCapabilitiesInfo =
         PrinterCapabilitiesInfo.Builder(id)
-            .addMediaSize(PrintAttributes.MediaSize.ISO_A4, true)
-            .addMediaSize(PrintAttributes.MediaSize.NA_LETTER, false)
-            .addMediaSize(PrintAttributes.MediaSize.NA_LEGAL, false)
-            .addMediaSize(PrintAttributes.MediaSize.ISO_A5, false)
-            .addMediaSize(PrintAttributes.MediaSize.ISO_A3, false)
+            .apply { Papers.all.forEach { addMediaSize(it.mediaSize(), it.name == "a4") } }
             .addResolution(PrintAttributes.Resolution("r300", "300 dpi", 300, 300), true)
             .setColorModes(
                 PrintAttributes.COLOR_MODE_COLOR or PrintAttributes.COLOR_MODE_MONOCHROME,

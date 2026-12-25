@@ -9,9 +9,10 @@ import re
 import shutil
 import tempfile
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from . import papers
 from .paths import bundle_dir
 from .util import IS_MAC, IS_WIN, run
 
@@ -22,7 +23,6 @@ TEXT_EXT = {".txt"}
 if not IS_WIN:
     DIRECT_EXT = DIRECT_EXT - {".xps"}
 SUPPORTED = DIRECT_EXT | IMAGE_CONVERT_EXT | OFFICE_EXT | TEXT_EXT
-PAPERS = {"a3", "a4", "a5", "a6", "letter", "legal", "tabloid", "statement"}
 _PAGES_RE = re.compile(r"\d+(-\d+)?(,\d+(-\d+)?)*")
 _lock = threading.Lock()  # one job at a time keeps drivers and Office happy
 
@@ -42,7 +42,8 @@ class Options:
     orientation: str = ""   # "", "portrait", "landscape"
     scale: str = "fit"      # fit | shrink | none
 
-    def sumatra_settings(self) -> str:
+    def sumatra_settings(self, paper: str = "") -> str:
+        """`paper`: the option papers.resolve() gave for this printer."""
         parts = []
         pages = re.sub(r"\s+", "", self.pages)
         if pages:
@@ -57,14 +58,14 @@ class Options:
             parts.append("duplexshort")
         if self.mono:
             parts.append("monochrome")
-        if self.paper.lower() in PAPERS:
-            parts.append(f"paper={self.paper.lower()}")
+        if paper:
+            parts.append(paper)
         if self.orientation in ("portrait", "landscape"):
             parts.append(self.orientation)
         return ",".join(parts)
 
 
-    def lp_args(self) -> list:
+    def lp_args(self, paper: str = "") -> list:
         """CUPS `lp -o ...` equivalents of the options."""
         a = []
         pages = re.sub(r"\s+", "", self.pages)
@@ -78,10 +79,8 @@ class Options:
             a += ["-o", f"sides=two-sided-{self.duplex}-edge"]
         if self.mono:
             a += ["-o", "print-color-mode=monochrome"]
-        media = {"a3": "A3", "a4": "A4", "a5": "A5", "a6": "A6", "letter": "Letter", "legal": "Legal",
-                 "tabloid": "Tabloid", "statement": "Statement"}.get(self.paper.lower())
-        if media:
-            a += ["-o", f"media={media}"]
+        if paper:
+            a += ["-o", paper]
         if self.orientation == "portrait":
             a += ["-o", "orientation-requested=3"]
         elif self.orientation == "landscape":
@@ -220,14 +219,18 @@ def _to_png(src: Path, tmp: Path) -> Path:
 
 
 # ---------- main entry ----------
-def print_file(src: Path, opts: Options):
+def print_file(src: Path, opts: Options) -> str:
+    """Returns a note for the sender, or "" if the job went out as asked."""
     if not opts.printer:
         raise PrintError("No printer selected")
     ext = src.suffix.lower()
     if ext not in SUPPORTED:
         raise PrintError(f"Can't print '{ext}' files")
-    settings = opts.sumatra_settings() if IS_WIN else ""
-    lp_args = [] if IS_WIN else opts.lp_args()
+    paper, note = papers.resolve(opts.printer, opts.paper)
+    if note and opts.scale == "none":
+        opts = replace(opts, scale="shrink")  # full size would cut the page off
+    settings = opts.sumatra_settings(paper) if IS_WIN else ""
+    lp_args = [] if IS_WIN else opts.lp_args(paper)
     with _lock, tempfile.TemporaryDirectory(prefix="tailprint_") as t:
         tmp = Path(t)
         if not IS_WIN:
@@ -241,7 +244,7 @@ def print_file(src: Path, opts: Options):
                 raise PrintError("CUPS isn't available on the server (Linux: sudo apt install cups)")
             run(["lp", "-d", opts.printer, "-n", str(max(1, min(int(opts.copies), 99))), *lp_args, str(work)],
                 timeout=120)
-            return
+            return note
         work = src
         if ext in TEXT_EXT:
             work = _text_to_pdf(src, tmp, opts)
@@ -254,6 +257,7 @@ def print_file(src: Path, opts: Options):
             raise PrintError("Print engine (SumatraPDF) is missing: reinstall TailPrint")
         run([exe, "-print-to", opts.printer, "-print-settings", settings, "-silent", "-exit-when-done",
              str(work)], timeout=300)
+        return note
 
 
 def print_test_page(printer: str):

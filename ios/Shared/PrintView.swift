@@ -1,6 +1,45 @@
 import SwiftUI
 
 /// The print screen, used by the app and by the Share sheet.
+/// The same list as the server's (app/tailprint/papers.py).
+private let paperSizes: [(String, String)] = [
+    ("a4", "A4"),
+    ("letter", "Letter"),
+    ("legal", "Legal"),
+    ("f4", "F4"),
+    ("a3", "A3"),
+    ("a5", "A5"),
+    ("folio", "Folio (8.5×13 in)"),
+    ("a6", "A6"),
+    ("b4", "B4"),
+    ("b5", "B5"),
+    ("b6", "B6"),
+    ("jis-b4", "B4 (JIS)"),
+    ("jis-b5", "B5 (JIS)"),
+    ("jis-b6", "B6 (JIS)"),
+    ("executive", "Executive"),
+    ("statement", "Statement"),
+    ("tabloid", "Tabloid"),
+    ("quarto", "Quarto"),
+    ("16k", "16K"),
+    ("32k", "32K"),
+    ("big-32k", "Big 32K"),
+    ("4x6", "4×6 in"),
+    ("5x7", "5×7 in"),
+    ("postcard", "Japanese postcard"),
+    ("env-dl", "Envelope DL"),
+    ("env-c4", "Envelope C4"),
+    ("env-c5", "Envelope C5"),
+    ("env-c6", "Envelope C6"),
+    ("env-c65", "Envelope C6/5"),
+    ("env-6", "Envelope #6¾"),
+    ("env-monarch", "Envelope Monarch"),
+    ("env-9", "Envelope #9"),
+    ("env-10", "Envelope #10"),
+    ("env-11", "Envelope #11"),
+    ("env-12", "Envelope #12"),
+]
+
 struct PrintView: View {
     @ObservedObject var store: Store
     let files: [PrintFile]
@@ -49,7 +88,7 @@ struct PrintView: View {
                         }
                         Picker("Paper", selection: $options.paper) {
                             Text("Printer default").tag("")
-                            ForEach(["a4", "letter", "legal", "a5", "a3"], id: \.self) { Text($0.capitalized).tag($0) }
+                            ForEach(paperSizes, id: \.0) { Text($0.1).tag($0.0) }
                         }
                         Picker("Orientation", selection: $options.orientation) {
                             Text("Automatic").tag("")

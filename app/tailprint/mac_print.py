@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import client as cl
-from . import logs
+from . import logs, papers
 from .client_activity import ActivityLog
 from .util import notify
 
@@ -68,7 +68,7 @@ def handle(job: str):
             names, default = cl.list_printers(server)
             printer = pr["printer"] if pr["printer"] in names else default
             r = cl.print_file(server, path, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
-                          mono=pr["mono"], paper=pr["paper"], orientation=pr["orientation"])
+                          mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(path), orientation=pr["orientation"])
             msg = f"Sent {path.name} to {printer or 'the default printer'} on {server.name}"
             if r.get("warning"):
                 ActivityLog().add("⚠ " + r["warning"], ok=False)

@@ -98,6 +98,14 @@ A guest pass ends after the time or number of files you chose, or when you end i
 | **Linux** | One printer per server printer in LibreOffice, Firefox, GNOME/KDE apps... | `tailprint-time pair "<link>"` then `tailprint-time cups add` (asks for sudo once). Remove with `tailprint-time cups remove`. |
 
 Page range, copies, two-sided, colour/black & white and paper size from those dialogs are passed through.
+
+### Paper sizes
+The server prints on the size the app asks for. Every TailPrint Time menu offers the sizes found in Word, Google Docs,
+LibreOffice and OpenOffice: A4, Letter, Legal, F4, A3 and A5 first, then A6, B4–B6 (ISO and JIS), Folio, Executive,
+Statement, Tabloid, Quarto, 16K, 32K, 4×6 in, 5×7 in, a Japanese postcard and envelopes. A size from another app's
+Print dialog, custom ones included, is matched by its measurements. If the printer's driver doesn't offer that size,
+the job prints on the printer's default paper, scaled to fit, and the sender is told. With **Printer default**, the
+server PC's own printer settings decide (on Windows: the printer's **Printing preferences**).
 (`tailprint-time cups add` uses a printer description file; CUPS prints a "printer drivers are deprecated" notice, which is harmless today.)
 
 ## Windows

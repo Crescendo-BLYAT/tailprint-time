@@ -6,7 +6,7 @@ import sys
 import time
 import urllib.parse
 
-from . import APP_NAME, LINKS, __version__, netutil, printers
+from . import APP_NAME, LINKS, __version__, logs, netutil, printers
 from .config import Config
 from .jobs import JobLog
 from .service import PrintService
@@ -105,6 +105,8 @@ def cmd_set(cfg, args):
         cfg.set(scale=val)
     elif key == "awake":
         cfg.set(keep_awake=val.lower() in ("on", "yes", "true", "1"))
+    elif key == "debug":
+        cfg.set(debug_log=val.lower() in ("on", "yes", "true", "1"))
     print(f"{key} = {val}  (restart the server to apply)")
     return 0
 
@@ -129,6 +131,7 @@ def cmd_jobs(cfg, args):
 
 
 def cmd_run(cfg, args):
+    logs.apply(cfg.get("debug_log"), "tailprint.log")
     jobs = JobLog()
     svc = PrintService(cfg, jobs)
     svc.on_job = lambda j: print(f"{'OK  ' if j.ok else 'FAIL'} {j.time}  {j.file} -> {j.printer} "
@@ -165,8 +168,8 @@ def main(argv=None):
                       ("default", "set the default printer")):
         sp = sub.add_parser(name, help=hlp)
         sp.add_argument("name", help="printer name (see `printers`)")
-    sp = sub.add_parser("set", help="change a setting: port N | lan on/off | scale fit/shrink/none | awake on/off")
-    sp.add_argument("key", choices=["port", "lan", "scale", "awake"])
+    sp = sub.add_parser("set", help="change a setting: port N | lan on/off | scale fit/shrink/none | awake on/off | debug on/off")
+    sp.add_argument("key", choices=["port", "lan", "scale", "awake", "debug"])
     sp.add_argument("value")
     sub.add_parser("new-token", help="create a new token")
     sub.add_parser("jobs", help="show recent print jobs")

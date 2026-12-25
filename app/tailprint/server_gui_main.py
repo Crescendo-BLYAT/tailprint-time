@@ -36,12 +36,7 @@ def main():
         os.environ["APPDATA"] = sys.argv[sys.argv.index("--appdata") + 1]
     headless = "--background" in sys.argv
 
-    from .paths import data_dir
-    logging.basicConfig(filename=str(data_dir() / ("background.log" if headless else "tailprint.log")),
-                        level=logging.INFO,
-                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-
-    from . import background
+    from . import background, logs
     if headless:
         background.run()
         return
@@ -70,6 +65,7 @@ def main():
         time.sleep(0.1)
 
     cfg, jobs = Config(), JobLog()
+    logs.apply(cfg.get("debug_log"), "tailprint.log")
     try:
         autostart.apply(cfg.get("start_with_windows"))
     except Exception:

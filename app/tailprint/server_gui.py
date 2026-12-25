@@ -10,8 +10,8 @@ import customtkinter as ctk
 import qrcode
 from PIL import Image
 
-from . import (APP_NAME, SERVER_NAME, __version__, autostart, background, firewall, netutil, printers,
-               printing)
+from . import (APP_NAME, SERVER_NAME, __version__, autostart, background, firewall, logs, netutil,
+               printers, printing)
 from .paths import asset, data_dir
 from .about_ui import build_about
 from .tray import Tray
@@ -380,7 +380,8 @@ class App(ctk.CTk):
                   if IS_WIN or IS_MAC else []),
                 ("notifications", "Show a notification when something prints"),
                 ("allow_lan", "Also allow phones on my home Wi-Fi (not just Tailscale)"),
-                ("keep_awake", "Keep this computer awake while the server is running")]):
+                ("keep_awake", "Keep this computer awake while the server is running"),
+                ("debug_log", "Save a debug log (for troubleshooting)")]):
             var = ctk.BooleanVar(value=bool(self.cfg.get(key)))
             self.sw[key] = var
             ctk.CTkSwitch(box, text=label, variable=var).grid(row=2 + i, column=0, columnspan=2, sticky="w",
@@ -419,6 +420,7 @@ class App(ctk.CTk):
         old_awake = self.cfg.get("keep_awake")
         self.cfg.set(port=port, scale=self.scale_names[self.scale_var.get()],
                      **{k: bool(v.get()) for k, v in self.sw.items()})
+        logs.apply(self.cfg.get("debug_log"), "tailprint.log")
         try:
             autostart.apply(self.cfg.get("start_with_windows"))
         except Exception as e:

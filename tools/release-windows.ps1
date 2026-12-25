@@ -49,6 +49,10 @@ if ($LASTEXITCODE -ne 0 -or -not $version) { throw "Could not read the version f
 $out = "$repo\dist\release\$version"
 Write-Host "==> TailPrint Time $version" -ForegroundColor Cyan
 
+# a changed donation link stops the build (CONTRIBUTING.md)
+& py -3 "$repo\.github\scripts\check_links.py"
+if ($LASTEXITCODE -ne 0) { throw "The donation links are not the approved ones (see above)." }
+
 # check everything the APK needs before spending time on the Windows build
 if (-not $SkipApk) {
     if (-not $SigningFile -or -not (Test-Path -LiteralPath $SigningFile)) {

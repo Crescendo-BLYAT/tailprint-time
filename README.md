@@ -192,6 +192,9 @@ Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan
 Free to use. If it saves you a trip to the printer, you can buy me a coffee:
 [Ko-fi](https://ko-fi.com/coffeetime_with_crescendo) · [PayPal](https://paypal.me/CrescendoCoffeeTime)
 
+These are the only donation links of the official TailPrint Time, and only its developer can approve a change to them
+([CONTRIBUTING.md](CONTRIBUTING.md)).
+
 Need help or found a problem? Ask on [r/CrescendoTime](https://www.reddit.com/r/CrescendoTime/).
 
 ## License

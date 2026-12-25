@@ -40,10 +40,11 @@ Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **A
 
 ## Publish a release
 1. Add the new version at the top of `CHANGELOG.md`, for example `## 1.4.0`, with a few lines on what changed.
-2. **Actions** → **Release** → **Run workflow**. (Pushing a tag such as `v1.4.0` does the same.)
+2. Get that change onto `main`. The **Release** workflow starts by itself.
+   (**Actions** → **Release** → **Run workflow**, or a tag such as `v1.4.0`, also works.)
 
 GitHub builds all the apps with that version number and publishes a release with the installers and those notes.
-If a build fails, nothing is published.
+If a build fails, or the Android signing secrets are missing, nothing is published.
 
 ## Print from any app (system print dialogs)
 | | How | Setup |

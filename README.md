@@ -56,13 +56,15 @@ python -m pytest app/tests
 
 ## Publish a release
 1. Add the new version at the top of `CHANGELOG.md` on `main`, for example `## 1.4.2`, with a few lines on what changed.
-2. On your Windows computer, from the up-to-date repository folder, build the installer and the signed APK:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File tools\release-windows.ps1 -SigningFile "D:\keys\android-signing-secrets.txt"
-   ```
-   Keep the signing file outside the repository. Both files and `release-notes.md` land in `dist\release\<version>\`.
-3. **Releases** → **Draft a new release** → new tag `v1.4.2` on `main` → attach the `.exe` and `.apk`, paste
-   `release-notes.md` as the notes → **Publish release**.
+2. On your Windows computer, double-click **`Release.cmd`** in the repository folder.
+
+It updates `main`, builds the installer and the signed APK, shows what will be published and waits for you to type
+`YES`. Then it creates the release with the tag, the notes and both files.
+
+- **Signing file:** keep it outside the repository, by default
+  `Documents\TailPrint-signing\android-signing-secrets.txt`. `Release.cmd -PickKey` chooses another one.
+- **First time:** it offers to install the GitHub CLI and opens your browser to sign in.
+- **Try without publishing:** `Release.cmd -DryRun`.
 
 Publishing starts no GitHub build. (**Actions** → **Release** → **Run workflow** still builds and publishes on GitHub,
 if you're happy to pay for the minutes.)

@@ -20,6 +20,7 @@ release, so write it for the people who install the app. Start each section with
 **Windows**
 
 - The installer now refreshes old desktop and Start menu shortcut icons.
+- Updating now removes the old program files first and keeps your settings.
 
 ## 1.4.1
 

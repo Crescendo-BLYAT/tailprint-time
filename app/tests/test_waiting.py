@@ -216,3 +216,13 @@ def test_a_held_job_keeps_its_paper_saver_settings(server, tmp_path):
     assert reply["status"] == "held" and reply["sheets_saved"] == 0
     me.post("/waiting/release", data={"code": waiting.release_code("L310")})
     assert printed[0][1].nup == 4
+
+
+def test_a_printer_problem_after_the_first_side_is_told_with_the_turn_over_steps(server, tmp_path, monkeypatch):
+    _, client, _ = server
+    me = paired(client)
+    monkeypatch.setattr(printers, "problem", lambda name: "is out of paper")
+    reply = send(me, pdf(tmp_path / "a.pdf", 4), duplex="long", by_hand="true").json()
+    assert reply["status"] == "flip"
+    assert reply["instructions"].startswith("⚠ Not printed yet: L310 is out of paper.")
+    assert me.get("/waiting").json()["jobs"][0]["instructions"] == reply["instructions"]

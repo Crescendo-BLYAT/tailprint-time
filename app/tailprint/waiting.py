@@ -141,6 +141,13 @@ class Store:
     def _meta(self, folder: Path) -> dict:
         return json.loads((folder / "job.json").read_text(encoding="utf-8"))
 
+    def reword(self, job_id: str, instructions: str):
+        """Changes what a waiting job tells its sender to do."""
+        with self._lock:
+            path = self.root / job_id / "job.json"
+            meta = json.loads(path.read_text(encoding="utf-8"))
+            path.write_text(json.dumps({**meta, "instructions": instructions}), encoding="utf-8")
+
     def keep(self, job_id: str, owner: str, src: Path, opts, name: str, stage: str, **extra) -> float:
         """`stage`: "held" (waits for the QR) or "flip" (waits for Continue). -> when it expires."""
         with self._lock:
@@ -257,6 +264,9 @@ class Store:
                     f"The job is waiting on the server and should print once that's fixed. {note}").strip()
         if note:
             result["warning"] = note
+            if result["status"] == "flip":   # every app shows the steps, so the warning goes where they are
+                result["instructions"] = f"⚠ {note}\n{result['instructions']}"
+                self.reword(job_id, result["instructions"])
         # the front pass of a two-sided job isn't "your print is ready"
         self.update(job_id, owner=owner, state="flip" if result["status"] == "flip" else "printing",
                     file=name, printer=opts.printer, tag=f"tp-{job_id}", spooled=spooled, checked=0)

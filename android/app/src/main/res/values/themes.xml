@@ -7,5 +7,8 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <style name="Theme.TailPrint.Share" parent="Theme.Material3.DayNight.Dialog" />
+    <style name="Theme.TailPrint.Share" parent="Theme.Material3.DayNight.Dialog">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+    </style>
 </resources>

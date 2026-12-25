@@ -55,6 +55,8 @@ class MainActivity : AppCompatActivity() {
     private var lastCollapsed: Boolean? = null
     private var wide = false  // logo beside the page instead of above it
     private var barsTop = 0
+    private var openSheet: BottomSheetDialog? = null
+    private var sheetState: (() -> Bundle)? = null  // what is typed in the open server sheet
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -126,7 +128,23 @@ class MainActivity : AppCompatActivity() {
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         findViewById<TextView>(R.id.footer).text = "Made by Crescendo_BLYAT · v$version"
 
-        intent?.data?.let { applyPairing(it) }
+        // Moving between the phone and DeX, or switching dark mode, rebuilds the screen: put the sheet back
+        val typed = savedInstanceState?.getBundle("sheet")
+        if (typed != null) {
+            showServerSheet(Prefs.servers(this).firstOrNull { it.url == typed.getString("editing") }, typed)
+        }
+        // a rebuild hands us the old intent again, which would undo later edits to that pairing
+        if (savedInstanceState == null) intent?.data?.let { applyPairing(it) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (openSheet?.isShowing == true) sheetState?.let { outState.putBundle("sheet", it()) }
+    }
+
+    override fun onDestroy() {
+        openSheet?.dismiss()
+        super.onDestroy()
     }
 
     private fun atTop() = headerOffset == 0 && !scroll.canScrollVertically(-1)
@@ -325,7 +343,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showServerSheet(existing: Server?) {
+    private fun showServerSheet(existing: Server?, typed: Bundle? = null) {
         val sheet = BottomSheetDialog(this)
         val v = layoutInflater.inflate(R.layout.sheet_server, null)
         val fName = v.findViewById<TextInputEditText>(R.id.fName)
@@ -337,6 +355,20 @@ class MainActivity : AppCompatActivity() {
         if (existing != null) {
             fName.setText(existing.name); fUrl.setText(existing.url); fToken.setText(existing.token)
             remove.visibility = View.VISIBLE
+        }
+        if (typed != null) {
+            fName.setText(typed.getString("name"))
+            fUrl.setText(typed.getString("url"))
+            fToken.setText(typed.getString("token"))
+        }
+        openSheet = sheet
+        sheetState = {
+            Bundle().apply {
+                putString("editing", existing?.url)
+                putString("name", fName.text.toString())
+                putString("url", fUrl.text.toString())
+                putString("token", fToken.text.toString())
+            }
         }
         v.findViewById<View>(R.id.btnSave).setOnClickListener {
             val url = fUrl.text.toString().trim()

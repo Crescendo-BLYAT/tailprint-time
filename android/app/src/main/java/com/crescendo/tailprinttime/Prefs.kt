@@ -59,6 +59,10 @@ object Prefs {
 
     fun remove(c: Context, url: String) = saveAll(c, servers(c).filter { it.url != url })
 
+    fun sheetsSaved(c: Context) = sp(c).getInt("sheets_saved", 0)
+    fun addSheetsSaved(c: Context, n: Int) = sp(c).edit().putInt("sheets_saved", sheetsSaved(c) + n).apply()
+    fun savedText(n: Int) = "$n sheet${if (n == 1) "" else "s"} of paper saved"
+
     fun notifyReady(c: Context) = sp(c).getBoolean("notify_ready", true)
     fun setNotifyReady(c: Context, on: Boolean) = sp(c).edit().putBoolean("notify_ready", on).apply()
 

@@ -173,6 +173,11 @@ class MainActivity : AppCompatActivity() {
         renderServers()
         refreshHealth()
         updatePrintSwitch()
+        val saved = Prefs.sheetsSaved(this)
+        findViewById<TextView>(R.id.savedCount).apply {
+            visibility = if (saved > 0) View.VISIBLE else View.GONE
+            text = "🌱 ${Prefs.savedText(saved)}"
+        }
         if (Sender.kept(this).isNotEmpty()) Work.sendLater(this)
     }
 

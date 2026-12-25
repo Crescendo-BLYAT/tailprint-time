@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
-from . import devices, guests, netutil, printers, printing, waiting, webprint
+from . import devices, guests, netutil, papersaver, printers, printing, waiting, webprint
 from .jobs import Job
 
 log = logging.getLogger("tailprint.api")
@@ -127,6 +127,7 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
                   copies: int = Form(1), duplex: str = Form(""), mono: bool = Form(False),
                   paper: str = Form(""), pages: str = Form(""), orientation: str = Form(""),
                   job_id: str = Form(""), hold: bool = Form(False), by_hand: bool = Form(False),
+                  nup: int = Form(1), skip_blank: bool = Form(False),
                   x_token: str = Header(None)):
         guest = auth(x_token)
         name = "".join(c for c in Path(file.filename or "job").name if c.isprintable())[-120:] or "job"
@@ -153,14 +154,17 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
                 record(False, printer, "Content doesn't match the file type")
                 raise HTTPException(415, f"This doesn't look like a real {ext} file")
             copies = max(1, min(copies, guests.MAX_COPIES))
+        if nup not in papersaver.PER_SHEET:
+            record(False, printer, "Bad pages per sheet")
+            raise HTTPException(400, "Pages per sheet must be 1, 2 or 4")
         names, default = shared_printers(guest)
         target = printer or default
         if target not in names:
             record(False, target, "Printer not available")
             raise HTTPException(400, f"Printer '{target}' isn't available on this PC")
         opts = printing.Options(printer=target, copies=copies, duplex=duplex, mono=mono, paper=paper,
-                                pages=pages, orientation=orientation, scale=cfg.get("scale"),
-                                by_hand=by_hand and duplex in ("long", "short"))
+                                pages=pages, orientation=orientation, scale=cfg.get("scale"), nup=nup,
+                                skip_blank=skip_blank, by_hand=by_hand and duplex in ("long", "short"))
         if guest and (hold or by_hand):
             record(False, target, "Not allowed for guests")
             raise HTTPException(403, "Guests can't hold jobs or print two-sided by hand")
@@ -182,6 +186,8 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
                         store.update(job_id, owner=owner, state="held", file=name, printer=target)
                         result = {"status": "held", "id": job_id, "file": name, "printer": target,
                                   "expires": expires}
+                        if nup > 1 or skip_blank:      # counted when it prints
+                            result["sheets_saved"] = 0
                     else:
                         result = store.send(cfg, job_id, owner, src, opts, name)
             except waiting.Refused:

@@ -49,17 +49,23 @@ def parse_pair_link(text: str) -> Server:
 class ClientConfig:
     def __init__(self):
         self.path = data_dir() / "client.json"
-        self.data = {"servers": [], "default": "", "last_server": "", "last_printer": {}, "agent_auto": True, "prefs": {}, "debug_log": False}
+        self.data = {"servers": [], "default": "", "last_server": "", "last_printer": {}, "agent_auto": True, "prefs": {}, "debug_log": False,
+                     "sheets_saved": 0}
         try:
             self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
         except Exception:
             pass
 
     def save(self):
+        try:  # the count only goes up, and the window and the tray helper both save
+            stored = json.loads(self.path.read_text(encoding="utf-8")).get("sheets_saved", 0)
+            self.data["sheets_saved"] = max(int(stored), int(self.data.get("sheets_saved") or 0))
+        except Exception:
+            pass
         self.path.write_text(json.dumps(self.data, indent=2), encoding="utf-8")
 
     PREF_DEFAULTS = {"server": "", "printer": "", "copies": 1, "duplex": "", "mono": False, "paper": "", "orientation": "",
-                     "hold": False}
+                     "hold": False, "nup": 1, "skip_blank": False}
 
     def prefs(self) -> dict:
         """Default server/printer/options used for jobs that are sent without asking."""
@@ -67,6 +73,10 @@ class ClientConfig:
 
     def set_prefs(self, **kw):
         self.data["prefs"] = {**self.prefs(), **kw}
+        self.save()
+
+    def add_saved(self, sheets: int):
+        self.data["sheets_saved"] = int(self.data.get("sheets_saved") or 0) + int(sheets)
         self.save()
 
     def servers(self) -> list:
@@ -145,8 +155,12 @@ def list_printers(server: Server):
     return data.get("printers", []), data.get("default", "")
 
 
+def saved_text(sheets: int) -> str:
+    return f"{sheets} sheet{'' if sheets == 1 else 's'} of paper saved"
+
+
 def print_file(server: Server, path, printer="", copies=1, duplex="", mono=False, paper="", pages="",
-               orientation="", hold=False, job_id="") -> dict:
+               orientation="", hold=False, job_id="", nup=1, skip_blank=False) -> dict:
     p = Path(path)
     if not p.is_file():
         raise ClientError(f"File not found: {p}")
@@ -154,7 +168,8 @@ def print_file(server: Server, path, printer="", copies=1, duplex="", mono=False
     by_hand = duplex.startswith("hand-")          # "hand-long" / "hand-short"
     duplex = duplex.removeprefix("hand-")
     data = {"printer": printer, "copies": str(int(copies)), "duplex": duplex, "mono": "true" if mono else "false",
-            "paper": paper, "pages": pages, "orientation": orientation}
+            "paper": paper, "pages": pages, "orientation": orientation,
+            "nup": str(int(nup)), "skip_blank": "true" if skip_blank else "false"}
     if job_id:
         data["job_id"] = job_id
     if hold:
@@ -162,8 +177,14 @@ def print_file(server: Server, path, printer="", copies=1, duplex="", mono=False
     if by_hand:
         data["by_hand"] = "true"
     with p.open("rb") as fh:
-        return _request("POST", server, "/print", data=data, files={"file": (p.name, fh, mime)},
-                        timeout=(8, 300)).json()
+        result = _request("POST", server, "/print", data=data, files={"file": (p.name, fh, mime)},
+                          timeout=(8, 300)).json()
+    if (int(nup) > 1 or skip_blank) and "sheets_saved" not in result:
+        result["warning"] = (f"{server.name} runs an older TailPrint Time, so the paper saver wasn't used. "
+                             f"Update it there. {result.get('warning', '')}").strip()
+    elif result.get("sheets_saved"):
+        ClientConfig().add_saved(result["sheets_saved"])
+    return result
 
 
 def features(server: Server) -> set:

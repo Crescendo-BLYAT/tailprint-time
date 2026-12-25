@@ -195,3 +195,24 @@ def test_an_old_server_is_never_sent_a_job_to_hold(tmp_path, monkeypatch):
     monkeypatch.setattr(cl, "print_file", lambda *a, **k: pytest.fail("sent"))
     with pytest.raises(cl.ClientError):
         sending.send(HOME, pdf(tmp_path / "a.pdf", 1), hold=True)
+
+
+# ---------- with the paper saver ----------
+def test_two_sided_by_hand_splits_what_the_paper_saver_made(server, tmp_path):
+    _, client, printed = server
+    me = paired(client)
+    reply = send(me, pdf(tmp_path / "a.pdf", 8), duplex="long", by_hand="true", nup="2").json()
+    # 8 pages, 2 on a side -> 4 sides -> 2 sheets; printed one-sided without the saver: 8 sheets on 4
+    assert reply["status"] == "flip" and reply["sheets"] == 2 and reply["sheets_saved"] == 2
+    assert len(printed[0][0]) == 2 and printed[0][1].nup == 1
+    me.post(f"/waiting/{reply['id']}/continue")
+    assert len(printed[1][0]) == 2 and printed[1][1].nup == 1
+
+
+def test_a_held_job_keeps_its_paper_saver_settings(server, tmp_path):
+    _, client, printed = server
+    me = paired(client)
+    reply = send(me, pdf(tmp_path / "a.pdf", 4), hold="true", nup="4").json()
+    assert reply["status"] == "held" and reply["sheets_saved"] == 0
+    me.post("/waiting/release", data={"code": waiting.release_code("L310")})
+    assert printed[0][1].nup == 4

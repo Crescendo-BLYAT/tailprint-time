@@ -26,6 +26,7 @@ object Sender {
         val id = UUID.randomUUID().toString().replace("-", "").take(16)
         return try {
             val reply = deliver(s, file, name, mime, o, id, maybeSent = false)
+            if (reply.saved > 0) Prefs.addSheetsSaved(c, reply.saved)
             if (reply.status == "sent" || reply.status == "queued") Work.follow(c, s.url, reply)
             reply
         } catch (e: Unreachable) {
@@ -62,7 +63,7 @@ object Sender {
             JSONObject().put("id", k.id).put("url", k.url).put("serverName", k.serverName).put("name", k.name)
                 .put("mime", k.mime).put("created", k.created).put("maybeSent", k.maybeSent).put("error", k.error)
                 .put("printer", o.printer).put("copies", o.copies).put("duplex", o.duplex).put("mono", o.mono)
-                .put("paper", o.paper).put("pages", o.pages).put("hold", o.hold).toString()
+                .put("paper", o.paper).put("pages", o.pages).put("hold", o.hold).put("nup", o.nup).put("skipBlank", o.skipBlank).toString()
         )
     }
 
@@ -71,7 +72,8 @@ object Sender {
         Kept(
             j.getString("id"), j.getString("url"), j.optString("serverName"), j.getString("name"), j.optString("mime"),
             PrintOptions(j.optString("printer"), j.optInt("copies", 1), j.optString("duplex"), j.optBoolean("mono"),
-                j.optString("paper"), j.optString("pages"), j.optBoolean("hold")),
+                j.optString("paper"), j.optString("pages"), j.optBoolean("hold"),
+                j.optInt("nup", 1), j.optBoolean("skipBlank")),
             j.optLong("created"), j.optBoolean("maybeSent"), j.optString("error")
         )
     } catch (e: Exception) {
@@ -99,6 +101,7 @@ object Sender {
                 if (server == null) throw Exception("${k.serverName} isn't in your server list any more")
                 val r = deliver(server, File(dir, "file"), k.name, k.mime, k.options, k.id, k.maybeSent)
                 drop(c, k.id)
+                if (r.saved > 0) Prefs.addSheetsSaved(c, r.saved)
                 when (r.status) {
                     "held" -> Notify.show(c, "Held on the server", "${k.name} comes out when you scan the printer's QR.")
                     "flip" -> Notify.show(c, "Turn the paper over", "${k.name}: ${r.instructions}", openWaiting = true)

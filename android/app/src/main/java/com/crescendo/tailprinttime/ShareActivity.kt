@@ -34,6 +34,11 @@ class ShareActivity : AppCompatActivity() {
     private val paperLabels = listOf("Printer default") + Papers.all.map { it.label }
     private val paperValues = listOf("") + Papers.all.map { it.name }
 
+    private val nupLabels = listOf("1 page", "2 pages", "4 pages")
+    private val nupValues = listOf(1, 2, 4)
+
+    private lateinit var nupSpinner: Spinner
+    private lateinit var skipBlank: CheckBox
     private lateinit var serverSpinner: Spinner
     private lateinit var printerSpinner: Spinner
     private lateinit var duplexSpinner: Spinner
@@ -90,6 +95,9 @@ class ShareActivity : AppCompatActivity() {
         mono = findViewById(R.id.mono)
         status = findViewById(R.id.status)
         printBtn = findViewById(R.id.print)
+        nupSpinner = findViewById(R.id.nupSpinner)
+        skipBlank = findViewById(R.id.skipBlank)
+        nupSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, nupLabels)
         hold = findViewById(R.id.hold)
         if (Build.VERSION.SDK_INT >= 33 && !Notify.allowed(this) && Prefs.firstNotifyAsk(this)) {
             askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -152,6 +160,8 @@ class ShareActivity : AppCompatActivity() {
             mono = mono.isChecked,
             paper = paperValues[paperSpinner.selectedItemPosition],
             pages = pages.text.toString().trim(),
+            nup = nupValues[nupSpinner.selectedItemPosition],
+            skipBlank = skipBlank.isChecked,
             hold = hold.isChecked
         )
         printBtn.isEnabled = false
@@ -160,6 +170,7 @@ class ShareActivity : AppCompatActivity() {
             var warning: String? = null
             var held = false
             var waiting = false
+            var saved = 0
             try {
                 val files = mutableListOf<Triple<File, String, String>>()
                 text?.let {
@@ -177,6 +188,7 @@ class ShareActivity : AppCompatActivity() {
                         "waiting" -> waiting = true
                     }
                     warning = r.warning ?: warning
+                    saved += r.saved
                 }
                 runOnUiThread {
                     val w = warning
@@ -185,8 +197,12 @@ class ShareActivity : AppCompatActivity() {
                         // stays on screen; the job is queued or saved, so printing again would double it
                         w != null -> status.text = if (waiting) "⏳ $w" else "⚠️ $w"
                         else -> {
-                            Toast.makeText(this, if (held) "Held. Scan the printer's QR to print it" else "Sent to printer ✅",
-                                Toast.LENGTH_LONG).show()
+                            val done = when {
+                                held -> "Held. Scan the printer's QR to print it"
+                                saved > 0 -> "Sent ✅ ${Prefs.savedText(saved)}"
+                                else -> "Sent to printer ✅"
+                            }
+                            Toast.makeText(this, done, Toast.LENGTH_LONG).show()
                             finish()
                         }
                     }

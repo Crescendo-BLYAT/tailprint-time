@@ -52,11 +52,14 @@ def _write(doc, pages: list, path: Path):
 
 
 def split(src: Path, tmp: Path, opts, job_id: str, reverse: bool = False):
-    """-> (front.pdf, back.pdf, options for both, sheets), or None if there is nothing to turn over.
+    """-> (front.pdf, back.pdf, options for both, sheets, edge to turn on), or None if there is nothing to turn over.
+    The paper saver, when asked for, runs first: it is its finished sides that are split.
     `reverse`: for printers whose stack comes out the other way round, the backs go last sheet first."""
     if src.suffix.lower() not in CAN_SPLIT:
         return None
     pdf = _to_pdf(src, tmp, opts)
+    if opts.nup > 1 or opts.skip_blank:
+        pdf, opts = printing._save_paper(pdf, tmp, opts, opts)    # `edge` may change: see papersaver
     import pypdfium2 as pdfium
     try:
         doc = pdfium.PdfDocument(str(pdf))
@@ -77,7 +80,7 @@ def split(src: Path, tmp: Path, opts, job_id: str, reverse: bool = False):
     finally:
         doc.close()
     one = replace(opts, copies=1, pages="", duplex="one", by_hand=False)
-    return front, back, one, len(fronts) * copies
+    return front, back, one, len(fronts) * copies, opts.duplex
 
 
 def instructions(edge: str, reverse: bool = False) -> str:

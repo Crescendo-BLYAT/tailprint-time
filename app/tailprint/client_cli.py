@@ -73,7 +73,8 @@ def cmd_print(cfg, a):
         try:
             duplex = f"hand-{a.duplex or 'long'}" if a.by_hand else a.duplex or ""
             r = sending.send(s, f, a.printer or "", a.copies, duplex, a.mono, a.paper or "",
-                             a.pages or "", a.orientation or "", a.hold)
+                             a.pages or "", a.orientation or "", a.hold,
+                             a.per_sheet, a.skip_blank)
             if r["status"] == "held":
                 print(f"⏸ {f}: held on {s.name}. Scan the QR on the printer, or: tailprint-time release CODE")
             elif r["status"] == "flip":
@@ -81,7 +82,8 @@ def cmd_print(cfg, a):
             elif r.get("warning"):
                 print(f"⚠ {f}: {r['warning']}")
             else:
-                print(f"✔ {f} -> {r.get('printer', '')}")
+                saved = f"  ({cl.saved_text(r['sheets_saved'])})" if r.get("sheets_saved") else ""
+                print(f"✔ {f} -> {r.get('printer', '')}{saved}")
         except cl.ClientError as e:
             failed += 1
             print(f"✘ {f}: {e}", file=sys.stderr)
@@ -200,6 +202,8 @@ def main(argv=None):
     sp.add_argument("--paper", type=_paper, help="paper size: a4, letter, legal, f4, ... or WIDTHxHEIGHTmm")
     sp.add_argument("--pages", help="page range, e.g. 1-3,5")
     sp.add_argument("--orientation", choices=["portrait", "landscape"])
+    sp.add_argument("--per-sheet", type=int, choices=[1, 2, 4], default=1, help="paper saver: pages on one sheet")
+    sp.add_argument("--skip-blank", action="store_true", help="paper saver: leave out blank pages")
     sp.add_argument("--by-hand", action="store_true",
                     help="two-sided for a printer that can't: print one side, turn the stack, then `continue`")
     sp.add_argument("--hold", action="store_true", help="print only once you scan the QR code on the printer")

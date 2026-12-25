@@ -6,10 +6,11 @@ import customtkinter as ctk
 
 from . import qrsheet
 from .paths import asset
+from .theme import QUIET, SUB, GoButton
 from .ui import fixed_window
 from .util import IS_WIN
 
-GREY = ("gray35", "gray65")
+GREY = SUB
 
 
 def open_qr(app, printer: str):
@@ -49,9 +50,8 @@ def open_qr(app, printer: str):
             except OSError as e:
                 app.toast(f"Couldn't save: {e}")
 
-    ctk.CTkButton(row, text="Print it", width=120, command=print_it).pack(side="left", padx=6)
-    ctk.CTkButton(row, text="Save picture…", width=130, fg_color="gray40", hover_color="gray30",
-                  command=save_it).pack(side="left", padx=6)
+    GoButton(row, "Print it", print_it, width=150).pack(side="left", padx=6)
+    ctk.CTkButton(row, text="Save picture…", width=130, **QUIET, command=save_it).pack(side="left", padx=6)
 
     reverse = ctk.BooleanVar(value=printer in app.cfg.get("flip_reverse"))
 

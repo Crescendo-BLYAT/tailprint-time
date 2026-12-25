@@ -62,14 +62,14 @@ def _write(path: Path, data):
 
 # ---------- sending ----------
 def send(server: cl.Server, path, printer="", copies=1, duplex="", mono=False, paper="", pages="",
-         orientation="", hold=False) -> dict:
+         orientation="", hold=False, nup=1, skip_blank=False) -> dict:
     """Sends one file. If the server can't be reached it is kept and the reply's status is "waiting"."""
     path = Path(path)
     if not path.is_file():
         raise cl.ClientError(f"File not found: {path}")
     job_id = secrets.token_hex(8)
     opts = dict(printer=printer, copies=copies, duplex=duplex, mono=mono, paper=paper, pages=pages,
-                orientation=orientation, hold=hold)
+                orientation=orientation, hold=hold, nup=nup, skip_blank=skip_blank)
     try:
         reply = _deliver(server, path, job_id, opts)
     except cl.Unreachable as e:
@@ -241,6 +241,8 @@ def release(cfg: cl.ClientConfig, server: cl.Server, code: str) -> dict:
     reply = cl.release(server, code)
     for r in reply.get("jobs", []):
         follow(server.name, r)
+        if r.get("sheets_saved"):      # a held job's paper saving is only known now
+            cl.ClientConfig().add_saved(r["sheets_saved"])
     return reply
 
 

@@ -68,8 +68,11 @@ footer img{display:block;height:22px}
     <div class="row"><label for="paper">Paper</label><select id="paper"><option value="">Printer default</option><option value="a4">A4</option><option value="letter">Letter</option><option value="legal">Legal</option><option value="f4">F4</option><option value="a3">A3</option><option value="a5">A5</option><optgroup label="More sizes"><option value="folio">Folio (8.5×13 in)</option><option value="a6">A6</option><option value="b4">B4</option><option value="b5">B5</option><option value="b6">B6</option><option value="jis-b4">B4 (JIS)</option><option value="jis-b5">B5 (JIS)</option><option value="jis-b6">B6 (JIS)</option><option value="executive">Executive</option><option value="statement">Statement</option><option value="tabloid">Tabloid</option><option value="quarto">Quarto</option><option value="16k">16K</option><option value="32k">32K</option><option value="big-32k">Big 32K</option><option value="4x6">4×6 in</option><option value="5x7">5×7 in</option><option value="postcard">Japanese postcard</option><option value="env-dl">Envelope DL</option><option value="env-c4">Envelope C4</option><option value="env-c5">Envelope C5</option><option value="env-c6">Envelope C6</option><option value="env-c65">Envelope C6/5</option><option value="env-6">Envelope #6¾</option><option value="env-monarch">Envelope Monarch</option><option value="env-9">Envelope #9</option><option value="env-10">Envelope #10</option><option value="env-11">Envelope #11</option><option value="env-12">Envelope #12</option></optgroup></select></div>
     <div class="row"><label for="pages">Pages</label><input type="text" id="pages" placeholder="All, or 1-3,5"></div>
     <div class="row"><label for="mono">Black &amp; white</label><input type="checkbox" id="mono"></div>
+    <div class="row"><label for="nup">Pages per sheet</label><select id="nup"><option value="1">1</option><option value="2">2</option><option value="4">4</option></select></div>
+    <div class="row"><label for="skip_blank">Skip blank pages</label><input type="checkbox" id="skip_blank"></div>
   </section>
   <button class="go" id="print" disabled>Print</button>
+  <p class="sub" id="saved" style="text-align:center" hidden></p>
 </div>
 
 <footer>
@@ -160,18 +163,32 @@ function add(list) {
   draw();
 }
 
+const sheetsText = n => `${n} sheet${n === 1 ? "" : "s"} of paper saved`;
+
+function showSaved() {
+  const n = Number(localStorage.getItem("tailprint-saved")) || 0;
+  $("saved").hidden = !n;
+  $("saved").textContent = `🌱 ${sheetsText(n)} on this browser`;
+}
+
 async function printAll() {
   busy = true;
   for (const item of files.filter(f => f.state === "" || f.state === "bad")) {
     item.state = ""; item.note = "Sending…"; draw();
     const body = new FormData();
     body.append("file", item.file, item.file.name || "picture.png");
-    for (const id of ["printer", "copies", "duplex", "paper", "pages"]) body.append(id, $(id).value.trim() || (id === "copies" ? "1" : ""));
+    for (const id of ["printer", "copies", "duplex", "paper", "pages", "nup"]) body.append(id, $(id).value.trim() || (id === "copies" ? "1" : ""));
     body.append("mono", $("mono").checked ? "true" : "false");
+    body.append("skip_blank", $("skip_blank").checked ? "true" : "false");
     try {
       const r = await api("/print", {method: "POST", body});
       item.state = r.warning ? "warn" : "ok";
       item.note = r.warning || `Sent to ${r.printer}`;
+      if (r.sheets_saved) {
+        item.note += ` · ${sheetsText(r.sheets_saved)}`;
+        localStorage.setItem("tailprint-saved", (Number(localStorage.getItem("tailprint-saved")) || 0) + r.sheets_saved);
+        showSaved();
+      }
     } catch (e) {
       item.state = "bad";
       item.note = e.message;
@@ -204,6 +221,7 @@ function start() {
   else signOut("Open the link or scan the code from the print server, or paste your token here.");
 }
 addEventListener("hashchange", start);
+showSaved();
 start();
 </script>
 </body>

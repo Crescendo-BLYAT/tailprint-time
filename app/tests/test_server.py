@@ -63,3 +63,11 @@ def test_printer_problem_is_a_warning_not_an_error(server, monkeypatch):
     assert reply.status_code == 200 and reply.json()["status"] == "queued"
     assert "is out of paper" in reply.json()["warning"]
     assert len(printed) == 1
+
+
+def test_paper_saver_options(server):
+    _, client, printed = server
+    assert "sheets_saved" not in send(client()).json()
+    assert send(client(), nup="4", skip_blank="true").json()["sheets_saved"] == 0
+    assert (printed[-1][1].nup, printed[-1][1].skip_blank) == (4, True)
+    assert send(client(), nup="3").status_code == 400

@@ -140,6 +140,17 @@ A guest pass ends after the time or number of files you chose, or when you end i
 
 Page range, copies, two-sided, colour/black & white and paper size from those dialogs are passed through.
 
+### Paper saver
+Put **2 or 4 pages on one sheet**, and **skip blank pages**. Both are off until you choose them: **Pages per sheet** and
+**Skip blank pages** on the Android share screen and the web print page, on the Windows client's **Printing** page (which
+also covers the virtual printer), and `--per-sheet 4 --skip-blank` on the command line. The apps count the **sheets you
+saved**.
+
+It works on PDFs, Office files and text, not on pictures, and keeps your page range, copies, two-sided and paper size.
+With 2 pages on a sheet, "long edge" still turns like a book. A page counts as blank only if it would leave the paper
+completely white, so a faint mark keeps it (a scan of an empty page on off-white paper is kept too). Android's own Print
+dialog doesn't offer these two choices. Update the server as well: an older one prints normally and the app tells you.
+
 ### Paper sizes
 The server prints on the size the app asks for. Every TailPrint Time menu offers the sizes found in Word, Google Docs,
 LibreOffice and OpenOffice: A4, Letter, Legal, F4, A3 and A5 first, then A6, B4–B6 (ISO and JIS), Folio, Executive,

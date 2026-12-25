@@ -20,12 +20,14 @@ data class PrintOptions(
     val mono: Boolean = false,
     val paper: String = "",       // "", "a4", "letter", ...
     val pages: String = "",       // e.g. "1-3,5"
-    val hold: Boolean = false     // print only once the QR on the printer is scanned
+    val hold: Boolean = false,    // print only once the QR on the printer is scanned
+    val nup: Int = 1,             // paper saver: 1, 2 or 4 pages on a sheet
+    val skipBlank: Boolean = false
 )
 
 /** What the server (or, for "waiting", this phone) says happened to a job. */
 data class Reply(val status: String, val id: String, val file: String, val printer: String,
-                 val warning: String?, val instructions: String?)
+                 val warning: String?, val instructions: String?, val saved: Int = 0)
 
 data class WaitingJob(val id: String, val file: String, val printer: String, val stage: String,
                       val instructions: String)
@@ -62,7 +64,7 @@ object Api {
 
     private fun reply(j: JSONObject) = Reply(
         j.optString("status", "sent"), j.optString("id"), j.optString("file"), j.optString("printer"),
-        j.optString("warning").ifBlank { null }, j.optString("instructions").ifBlank { null }
+        j.optString("warning").ifBlank { null }, j.optString("instructions").ifBlank { null }, j.optInt("sheets_saved", 0)
     )
 
     private fun neverSent(e: java.io.IOException) = e is java.net.ConnectException || e is java.net.UnknownHostException ||
@@ -170,6 +172,8 @@ object Api {
             .addFormDataPart("mono", o.mono.toString())
             .addFormDataPart("paper", o.paper)
             .addFormDataPart("pages", o.pages)
+            .addFormDataPart("nup", o.nup.toString())
+            .addFormDataPart("skip_blank", o.skipBlank.toString())
             .addFormDataPart("job_id", jobId)
             .apply {
                 if (o.hold) addFormDataPart("hold", "true")
@@ -177,6 +181,12 @@ object Api {
             }
             .addFormDataPart("file", name, file.asRequestBody(mime.toMediaTypeOrNull()))
             .build()
-        return reply(call(client, s, "/print") { post(form) })
+        val json = call(client, s, "/print") { post(form) }
+        val r = reply(json)
+        if ((o.nup > 1 || o.skipBlank) && !json.has("sheets_saved")) {
+            return r.copy(warning = ("${s.name} runs an older TailPrint Time, so the paper saver wasn't used. " +
+                "Update it there. ${r.warning.orEmpty()}").trim())
+        }
+        return r
     }
 }

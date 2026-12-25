@@ -231,22 +231,24 @@ class Store:
             reverse = opts.printer in (cfg.get("flip_reverse") or [])
             parts = flip.split(src, Path(t), opts, job_id, reverse) if opts.by_hand else None
             if parts:
-                front, back, one, sheets = parts
+                front, back, one, sheets, edge = parts
                 expires = self.keep(job_id, owner, back, one, name, "flip",
-                                    instructions=flip.instructions(opts.duplex, reverse))
+                                    instructions=flip.instructions(edge, reverse))
                 try:
                     note = printing.print_file(front, one) or ""
                 except Exception:
                     shutil.rmtree(self.root / job_id, ignore_errors=True)
                     raise
                 result.update(status="flip", sheets=sheets, expires=expires,
-                              instructions=flip.instructions(opts.duplex, reverse))
+                              instructions=flip.instructions(edge, reverse))
                 spooled = one.spooled
             else:
                 if opts.by_hand:
                     opts.duplex = ""     # one page: nothing to turn over
                 note = printing.print_file(src, opts) or ""
                 spooled = opts.spooled
+        if opts.nup > 1 or opts.skip_blank:  # an app that gets no answer here knows its server is too old for this
+            result["sheets_saved"] = opts.saved
         problem = printers.problem(opts.printer)
         if problem:  # the job is queued, so it's not an error: a retry would print it twice
             if result["status"] == "sent":

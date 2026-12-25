@@ -18,7 +18,6 @@ def main(argv=None):
                  "(or use the command line version: tailprint-time)")
     import customtkinter as ctk
     ctk.set_appearance_mode("system")
-    ctk.set_default_color_theme("blue")
     files = [a for a in argv if not a.startswith("-")]
     if files:                          # opened with / sent to TailPrint Time: small print dialog
         from .client_gui import JobDialog

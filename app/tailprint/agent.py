@@ -95,6 +95,8 @@ class Agent:
             r = self._deliver(server, job, printer, pr)
             job.unlink(missing_ok=True)
             msg = f"Sent to {printer or 'the default printer'} on {server.name}"
+            if r.get("sheets_saved"):
+                msg += f" · {cl.saved_text(r['sheets_saved'])}"
             log.info("%s: %s", server.name, r["status"])
             if r["status"] == "waiting":
                 self.activity.add("⏳ " + r["warning"], ok=False)
@@ -121,7 +123,8 @@ class Agent:
     def _deliver(self, server, job, printer, pr) -> dict:
         # if the server is off, names can't be asked: it uses its default printer then
         return sending.send(server, job, printer=printer, copies=pr["copies"], duplex=pr["duplex"], mono=pr["mono"],
-                            paper=pr["paper"] or papers.from_pdf(job), orientation=pr["orientation"], hold=pr["hold"])
+                            paper=pr["paper"] or papers.from_pdf(job), orientation=pr["orientation"], hold=pr["hold"],
+                            nup=pr["nup"], skip_blank=pr["skip_blank"])
 
     def follow_up(self):
         """Sends what was kept while a server was off, and says when a print is ready."""

@@ -8,21 +8,21 @@ from tkinter import PhotoImage, messagebox
 
 import customtkinter as ctk
 import qrcode
-from PIL import Image
 
-from . import (APP_NAME, SERVER_NAME, __version__, autostart, background, devices, firewall, logs, netutil,
+from . import (APP_NAME, SERVER_NAME, autostart, background, devices, firewall, logs, netutil,
                printers, printing)
 from .paths import asset, data_dir
 from .about_ui import build_about
 from .device_ui import build_devices
 from .guest_ui import build_guests
 from .qr_ui import open_qr
+from .theme import GOOD, QUIET, SOFT, SUB, WARN, GoButton, Sidebar, header, hero, section
 from .tray import Tray
 from .ui import Scroll, fixed_window, scroll_keys
 from .util import IS_MAC, IS_WIN, notify, open_path
 
-GREY = ("gray35", "gray65")
-COLORS = {"running": "#2fa84f", "starting": "#d9a400", "stopped": "#8a8a8a", "error": "#d64545"}
+GREY = SUB
+COLORS = {"running": GOOD, "starting": "#D9A400", "stopped": SUB, "error": ("#B0430C", "#FFA06B")}
 
 
 def f(size=14, bold=False):
@@ -32,7 +32,7 @@ def f(size=14, bold=False):
 class App(ctk.CTk):
     NAV = [("status", "Status"), ("printers", "Printers"), ("devices", "Devices"), ("guests", "Guests & web"),
            ("activity", "Activity"), ("settings", "Settings"),
-           ("about", "About ☕")]
+           ("about", "About")]
 
     def __init__(self, cfg, service, jobs):
         super().__init__()
@@ -52,22 +52,9 @@ class App(ctk.CTk):
         self.grid_rowconfigure(0, weight=1)
 
         # ----- sidebar -----
-        side = ctk.CTkFrame(self, width=210, corner_radius=0)
-        side.grid(row=0, column=0, rowspan=2, sticky="nsew")
-        side.grid_propagate(False)
-        logo = Image.open(asset("logo.png"))
-        self._logo = ctk.CTkImage(light_image=logo, dark_image=logo, size=(150, 150))
-        ctk.CTkLabel(side, text="", image=self._logo).pack(padx=18, pady=(20, 4))
-        ctk.CTkLabel(side, text=APP_NAME, font=f(18, True)).pack(padx=18, pady=(0, 0))
-        ctk.CTkLabel(side, text="Server", text_color=GREY).pack(padx=18, pady=(0, 14))
-        self.nav_btns = {}
-        for key, label in self.NAV:
-            b = ctk.CTkButton(side, text=label, anchor="w", height=38, fg_color="transparent",
-                              text_color=("gray10", "gray90"), hover_color=("gray80", "gray25"),
-                              command=lambda k=key: self.show(k))
-            b.pack(fill="x", padx=10, pady=2)
-            self.nav_btns[key] = b
-        ctk.CTkLabel(side, text=f"v{__version__}", text_color=GREY).pack(side="bottom", pady=12)
+        self.side = Sidebar(self, "Server", self.NAV, self.show)
+        self.side.grid(row=0, column=0, rowspan=2, sticky="nsew")
+        self.nav_btns = self.side.buttons
 
         # ----- pages -----
         content = ctk.CTkFrame(self, fg_color="transparent")
@@ -115,8 +102,7 @@ class App(ctk.CTk):
     def show(self, key):
         self.current = key
         self.pages[key].tkraise()
-        for k, b in self.nav_btns.items():
-            b.configure(fg_color=("gray80", "gray25") if k == key else "transparent")
+        self.side.select(key)
 
     def toast(self, text, ms=6000):
         self.toast_lbl.configure(text=text)
@@ -158,61 +144,57 @@ class App(ctk.CTk):
 
     def _build_status(self, p):
         p.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(p, text="Status", font=f(26, True)).grid(row=0, column=0, sticky="w", padx=24, pady=(20, 8))
+        p.grid_rowconfigure(5, weight=1)     # keeps the buttons at the bottom
+        head = header(p, "Status", row=0, column=0, pady=(18, 4))
+        self.toggle_btn = ctk.CTkButton(head, text="Stop server", width=120, height=38, corner_radius=19,
+                                        font=f(14, True), command=self.toggle_server, **WARN)
+        self.toggle_btn.pack(side="right")
+        self.status_lbl, self.status_sub, self.dot = hero(p, "printer", row=1, column=0, pady=(4, 8))
 
-        card = ctk.CTkFrame(p)
-        card.grid(row=1, column=0, sticky="ew", padx=24, pady=6)
-        card.grid_columnconfigure(1, weight=1)
-        self.dot = ctk.CTkLabel(card, text="●", font=f(24))
-        self.dot.grid(row=0, column=0, padx=(16, 8), pady=14)
-        self.status_lbl = ctk.CTkLabel(card, text="", font=f(16, True), anchor="w")
-        self.status_lbl.grid(row=0, column=1, sticky="w")
-        self.toggle_btn = ctk.CTkButton(card, text="Stop", width=90, command=self.toggle_server)
-        self.toggle_btn.grid(row=0, column=2, padx=16)
-
+        section(p, "Connect your phone", row=2, column=0, pady=(2, 4))
         conn = ctk.CTkFrame(p)
-        conn.grid(row=2, column=0, sticky="ew", padx=24, pady=6)
+        conn.grid(row=3, column=0, sticky="ew", padx=24)
         conn.grid_columnconfigure(0, weight=1)
         left = ctk.CTkFrame(conn, fg_color="transparent")
-        left.grid(row=0, column=0, sticky="nsew", padx=16, pady=16)
-        ctk.CTkLabel(left, text="Connect your phone", font=f(17, True)).pack(anchor="w")
-        ctk.CTkLabel(left, justify="left", anchor="w", wraplength=400, text_color=GREY,
-                     text="In the TailPrint Time Android app tap “Scan QR from computer”, or type the address "
-                          "and token below. Your phone needs Tailscale turned on. Each device gets its own token, "
-                          "so the code changes once one has connected.").pack(anchor="w", pady=(4, 12))
+        left.grid(row=0, column=0, sticky="nsew", padx=(20, 8), pady=14)
+        ctk.CTkLabel(left, justify="left", anchor="w", wraplength=390, text_color=GREY, font=f(13),
+                     text="In the Android app tap “Scan QR from computer”, or type these. Your phone needs "
+                          "Tailscale on. Each device gets its own token, so the code changes once one has "
+                          "connected.").pack(anchor="w", pady=(0, 6))
         self.addr_var, self.token_var = ctk.StringVar(), ctk.StringVar()
         for label, var, secret in (("Address", self.addr_var, False), ("Token", self.token_var, True)):
             row = ctk.CTkFrame(left, fg_color="transparent")
             row.pack(fill="x", pady=3)
-            ctk.CTkLabel(row, text=label, width=64, anchor="w").pack(side="left")
-            e = ctk.CTkEntry(row, textvariable=var, state="readonly", show="•" if secret else "")
-            e.pack(side="left", fill="x", expand=True, padx=6)
+            ctk.CTkLabel(row, text=label, width=64, anchor="w", text_color=GREY).pack(side="left")
+            e = ctk.CTkEntry(row, textvariable=var, state="readonly", show="•" if secret else "", height=36)
+            e.pack(side="left", fill="x", expand=True, padx=(0, 6))
             if secret:
                 self.token_entry = e
-                ctk.CTkButton(row, text="Show", width=56, fg_color="gray40", hover_color="gray30",
-                              command=self.toggle_token).pack(side="left", padx=(0, 4))
-                self._show_btn = row.winfo_children()[-1]
-            ctk.CTkButton(row, text="Copy", width=56, command=lambda v=var, l=label: self.copy(v.get(), f"{l} copied")
-                          ).pack(side="left")
+                self._show_btn = ctk.CTkButton(row, text="Show", width=56, height=32, command=self.toggle_token,
+                                               **QUIET)
+                self._show_btn.pack(side="left", padx=(0, 4))
+            ctk.CTkButton(row, text="Copy", width=56, height=32,
+                          command=lambda v=var, l=label: self.copy(v.get(), f"{l} copied")).pack(side="left")
         self.qr_lbl = ctk.CTkLabel(conn, text="")
-        self.qr_lbl.grid(row=0, column=1, padx=16, pady=16)
+        self.qr_lbl.grid(row=0, column=1, padx=(8, 20), pady=14)
 
-        self.ts_hint = ctk.CTkLabel(p, text="", anchor="w", justify="left", wraplength=640, text_color="#d9a400")
-        self.ts_hint.grid(row=3, column=0, sticky="w", padx=26, pady=(8, 0))
-        self.ts_btn = ctk.CTkButton(p, text="Get Tailscale", width=130,
-                                    command=lambda: webbrowser.open("https://tailscale.com/download/windows" if IS_WIN else "https://tailscale.com/download"))
-        self.ts_btn.grid(row=4, column=0, sticky="w", padx=24, pady=6)
+        self.ts_hint = ctk.CTkLabel(p, text="", anchor="w", justify="left", wraplength=640,
+                                    text_color=("#8A5A00", "#FFC857"))
+        self.ts_hint.grid(row=4, column=0, sticky="w", padx=28, pady=(8, 0))
 
         btns = ctk.CTkFrame(p, fg_color="transparent")
-        btns.grid(row=5, column=0, sticky="w", padx=24, pady=10)
-        ctk.CTkButton(btns, text="Print a test page", command=self.print_test_page).pack(side="left", padx=(0, 8))
-        ctk.CTkButton(btns, text="Copy pairing link", fg_color="gray40", hover_color="gray30",
-                      command=lambda: self.copy(self._pair_link(), "Pairing link copied")).pack(side="left")
+        btns.grid(row=6, column=0, sticky="w", padx=24, pady=(6, 2))
+        GoButton(btns, "Print a test page", self.print_test_page).pack(side="left", padx=(0, 10))
+        ctk.CTkButton(btns, text="Copy pairing link", height=42, corner_radius=21, font=f(14, True),
+                      command=lambda: self.copy(self._pair_link(), "Pairing link copied"), **QUIET).pack(side="left")
+        self.ts_btn = ctk.CTkButton(btns, text="Get Tailscale", width=130, height=42, corner_radius=21,
+                                    command=lambda: webbrowser.open("https://tailscale.com/download/windows" if IS_WIN else "https://tailscale.com/download"))
+        self.ts_btn.pack(side="left", padx=(10, 0))
         if not IS_WIN and not IS_MAC:
-            ctk.CTkLabel(p, anchor="w", justify="left", wraplength=640, text_color=GREY,
+            ctk.CTkLabel(p, anchor="w", justify="left", wraplength=640, text_color=GREY, font=f(12),
                          text="Closing this window stops the server. To keep it running in the background, use: "
                               "sudo systemctl enable --now tailprint-time-server@$USER"
-                         ).grid(row=6, column=0, sticky="w", padx=26, pady=(4, 0))
+                         ).grid(row=7, column=0, sticky="w", padx=28)
 
     def toggle_token(self):
         hidden = self.token_entry.cget("show") == "•"
@@ -227,11 +209,15 @@ class App(ctk.CTk):
     def _refresh_status(self):
         st = self.service.state
         port = self.cfg.get("port")
-        text = {"running": f"Running · port {port}", "starting": "Starting…", "stopped": "Stopped",
-                "error": f"Problem: {self.service.error}"}[st]
-        self.dot.configure(text_color=COLORS[st])
-        self.status_lbl.configure(text=text)
-        self.toggle_btn.configure(text="Stop" if st in ("running", "starting") else "Start")
+        title, line = {"running": ("Running", f"{platform.node()} is ready to print · port {port}"),
+                       "starting": ("Starting…", f"Port {port}"),
+                       "stopped": ("Stopped", "Nothing can print until you start it"),
+                       "error": ("Problem", str(self.service.error))}[st]
+        self.status_lbl.configure(text=title)
+        self.status_sub.configure(text=line)
+        self.dot.configure(text_color=COLORS[st], text="●  On" if st == "running" else "●  Off")
+        busy = st in ("running", "starting")
+        self.toggle_btn.configure(text="Stop server" if busy else "Start server", **(WARN if busy else SOFT))
         self.addr_var.set(f"{self._host()}:{port}")
         self.token_var.set(devices.pairing_token())
 
@@ -242,21 +228,21 @@ class App(ctk.CTk):
             qr.add_data(link)
             qr.make(fit=True)
             img = qr.make_image(fill_color="black", back_color="white").get_image().convert("RGB")
-            self._qr_img = ctk.CTkImage(light_image=img, dark_image=img, size=(190, 190))
+            self._qr_img = ctk.CTkImage(light_image=img, dark_image=img, size=(170, 170))
             self.qr_lbl.configure(image=self._qr_img)
 
         if not self.ts.installed:
             self.ts_hint.configure(text="Tailscale isn't installed on this computer. Install it and sign in, "
                                         "then use the same account on your phone.")
             self.ts_hint.grid()
-            self.ts_btn.grid()
+            self.ts_btn.pack(side="left", padx=(10, 0))
         elif not self.ts.running:
             self.ts_hint.configure(text="Tailscale is installed but not connected. Open it and sign in.")
             self.ts_hint.grid()
-            self.ts_btn.grid_remove()
+            self.ts_btn.pack_forget()
         else:
             self.ts_hint.grid_remove()
-            self.ts_btn.grid_remove()
+            self.ts_btn.pack_forget()
 
     def toggle_server(self):
         busy = self.service.state in ("running", "starting")
@@ -268,12 +254,12 @@ class App(ctk.CTk):
     def _build_printers(self, p):
         p.grid_columnconfigure(0, weight=1)
         p.grid_rowconfigure(2, weight=1)
-        ctk.CTkLabel(p, text="Printers", font=f(26, True)).grid(row=0, column=0, sticky="w", padx=24, pady=(20, 2))
+        header(p, "Printers", row=0, column=0, pady=(18, 2))
         top = ctk.CTkFrame(p, fg_color="transparent")
         top.grid(row=1, column=0, sticky="ew", padx=24, pady=(0, 8))
         ctk.CTkLabel(top, text=f"Any printer installed in {'Windows' if IS_WIN else 'this computer'} works: USB, Wi-Fi, network or shared.",
                      text_color=GREY).pack(side="left")
-        ctk.CTkButton(top, text="Add a printer…", width=120, fg_color="gray40", hover_color="gray30",
+        ctk.CTkButton(top, text="Add a printer…", width=120, **QUIET,
                       command=lambda: open_path(
                           "ms-settings:printers" if IS_WIN else
                           "x-apple.systempreferences:com.apple.Print-Scan-Settings.extension" if IS_MAC else
@@ -317,9 +303,9 @@ class App(ctk.CTk):
                           command=lambda n=pr.name, v=var: self.set_enabled(n, v.get())).grid(row=0, column=1, padx=8)
             ctk.CTkRadioButton(row, text="Default", variable=self.default_var, value=pr.name, width=80,
                                command=lambda n=pr.name: self.set_default(n)).grid(row=0, column=2, padx=8)
-            ctk.CTkButton(row, text="Test", width=56, fg_color="gray40", hover_color="gray30",
+            ctk.CTkButton(row, text="Test", width=56, **QUIET,
                           command=lambda n=pr.name: self.print_test_page(n)).grid(row=0, column=3, padx=(0, 6))
-            ctk.CTkButton(row, text="QR", width=44, fg_color="gray40", hover_color="gray30",
+            ctk.CTkButton(row, text="QR", width=44, **QUIET,
                           command=lambda n=pr.name: open_qr(self, n)).grid(row=0, column=4, padx=(0, 12))
 
     def set_enabled(self, name, value):
@@ -349,7 +335,7 @@ class App(ctk.CTk):
     def _build_activity(self, p):
         p.grid_columnconfigure(0, weight=1)
         p.grid_rowconfigure(1, weight=1)
-        ctk.CTkLabel(p, text="Activity", font=f(26, True)).grid(row=0, column=0, sticky="w", padx=24, pady=(20, 8))
+        header(p, "Activity", row=0, column=0, pady=(18, 8))
         self.log_box = ctk.CTkTextbox(p, font=ctk.CTkFont(family="Consolas" if IS_WIN else "Menlo" if IS_MAC else "DejaVu Sans Mono", size=13), wrap="word",
                                       activate_scrollbars=False)
         self.log_box.grid(row=1, column=0, sticky="nsew", padx=24, pady=(0, 16))
@@ -371,7 +357,7 @@ class App(ctk.CTk):
     # ---------------------------------------------------------------- settings page
     def _build_settings(self, p):
         p.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(p, text="Settings", font=f(26, True)).grid(row=0, column=0, sticky="w", padx=24, pady=(20, 8))
+        header(p, "Settings", row=0, column=0, pady=(18, 6))
         box = ctk.CTkFrame(p)
         box.grid(row=1, column=0, sticky="ew", padx=24, pady=6)
         box.grid_columnconfigure(1, weight=1)
@@ -408,11 +394,11 @@ class App(ctk.CTk):
 
         row = ctk.CTkFrame(box, fg_color="transparent")
         row.grid(row=9, column=0, columnspan=2, sticky="w", padx=16, pady=(10, 16))
-        ctk.CTkButton(row, text="Save", width=90, command=self.save_settings).pack(side="left", padx=(0, 8))
+        GoButton(row, "Save", self.save_settings, width=100, height=36).pack(side="left", padx=(0, 8))
         if IS_WIN:
-            ctk.CTkButton(row, text="Fix firewall", width=110, fg_color="gray40", hover_color="gray30",
+            ctk.CTkButton(row, text="Fix firewall", width=110, **QUIET,
                           command=self.fix_firewall).pack(side="left", padx=(0, 8))
-        ctk.CTkButton(row, text="Open data folder", width=130, fg_color="gray40", hover_color="gray30",
+        ctk.CTkButton(row, text="Open data folder", width=130, **QUIET,
                       command=lambda: open_path(str(data_dir()))).pack(side="left")
 
         ctk.CTkLabel(p, anchor="w", justify="left", wraplength=640, text_color=GREY,

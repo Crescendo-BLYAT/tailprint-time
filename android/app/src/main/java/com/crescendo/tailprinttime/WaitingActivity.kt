@@ -128,6 +128,7 @@ class WaitingActivity : AppCompatActivity() {
                     else "Printing ${jobs.size} held job(s) on $printer ✅"
                     for (job in jobs) {
                         job.warning?.let { message = it }
+                        if (job.saved > 0) Prefs.addSheetsSaved(this, job.saved)
                         if (job.status != "flip") Work.follow(this, s.url, job)
                     }
                     break

@@ -72,7 +72,8 @@ def handle(job: str):
                 printer = pr["printer"]
             r = sending.send(server, path, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
                              mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(path),
-                             orientation=pr["orientation"], hold=pr["hold"])
+                             orientation=pr["orientation"], hold=pr["hold"],
+                             nup=pr["nup"], skip_blank=pr["skip_blank"])
             msg = f"Sent {path.name} to {printer or 'the default printer'} on {server.name}"
             if r.get("warning"):
                 ActivityLog().add("⚠ " + r["warning"], ok=False)
@@ -95,5 +96,4 @@ def handle(job: str):
     from .client_gui import JobDialog
     import customtkinter as ctk
     ctk.set_appearance_mode("system")
-    ctk.set_default_color_theme("blue")
     JobDialog([str(path)], delete_after=True).mainloop()

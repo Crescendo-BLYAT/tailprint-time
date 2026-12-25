@@ -63,7 +63,8 @@ It updates `main`, builds the installer and the signed APK, shows what will be p
 
 - **Signing file:** keep it outside the repository, by default
   `Documents\TailPrint-signing\android-signing-secrets.txt`. `Release.cmd -PickKey` chooses another one.
-- **First time:** it offers to install the GitHub CLI and opens your browser to sign in.
+- **First time:** it offers to install the GitHub CLI, opens your browser to sign in, and offers to let git use that
+  sign-in so it can fetch by itself.
 - **Try without publishing:** `Release.cmd -DryRun`.
 
 Publishing starts no GitHub build. (**Actions** → **Release** → **Run workflow** still builds and publishes on GitHub,

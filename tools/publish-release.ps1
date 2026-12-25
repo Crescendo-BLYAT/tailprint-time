@@ -97,6 +97,16 @@ if (-not (Test-Quietly { & $gh auth status --hostname github.com })) {
     if ($LASTEXITCODE -ne 0) { Stop-Release "Not signed in to GitHub." }
 }
 
+# let plain git use the same sign-in, so it can fetch this private repository by itself from now on
+$helpers = (& $git config --global --get-all "credential.https://github.com.helper") -join "`n"
+if ($helpers -notmatch "auth git-credential" -and -not $DryRun) {
+    if ((Read-Host "Let git on this computer use this GitHub sign-in, so fetching works without GitHub Desktop? (y/n)") -eq "y") {
+        $env:PATH = "$(Split-Path $git);$env:PATH"   # gh needs to find git to set this up
+        & $gh auth setup-git --hostname github.com
+        if ($LASTEXITCODE -ne 0) { Write-Host "Could not set that up; carrying on." -ForegroundColor Yellow }
+    }
+}
+
 Step "Updating main"
 if (& $git status --porcelain) {
     & $git status --short

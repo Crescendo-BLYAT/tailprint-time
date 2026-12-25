@@ -1,14 +1,17 @@
 set -u
+N=0
 P=com.crescendo.tailprinttime
 S=$P/$P.TailPrintService
 adb install -r android/app/build/outputs/apk/debug/*.apk
 state() {
   sleep 4
-  for i in 1 2 3; do
+  for i in 1 2 3 4 5 6; do
     adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml > u.xml
-    grep -q "$P:id/printState" u.xml && break
-    adb shell input swipe 500 1500 500 300 300; sleep 2
+    grep -q "$P:id/printSwitch" u.xml && break
+    adb shell input swipe 500 1800 500 700 400; sleep 2
   done
+  grep -q "$P:id/printSwitch" u.xml || { echo "card not found"; grep -oE '(text|resource-id)="[^"]+"' u.xml; }
+  N=$((N+1)); adb exec-out screencap -p > card$N.png
   python3 - <<'P'
 import xml.etree.ElementTree as E
 for n in E.parse('u.xml').iter('node'):

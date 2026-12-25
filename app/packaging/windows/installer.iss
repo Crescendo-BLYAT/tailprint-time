@@ -26,7 +26,9 @@ UninstallDisplayIcon={app}\{#IconFile}
 ChangesAssociations=yes
 Compression=lzma2
 SolidCompression=yes
-WizardStyle=modern
+; the same look as Attendance Time's setup: white header with a line under it, grey page, small window
+WizardStyle=classic
+WizardSizePercent=100
 ; the printer in the top corner of each page, at 100%, 150%, 200% and 300% scaling
 WizardSmallImageFile=wizard\small-55.bmp,wizard\small-83.bmp,wizard\small-110.bmp,wizard\small-165.bmp
 PrivilegesRequired=admin
@@ -37,6 +39,10 @@ RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[LangOptions]
+DialogFontName=Segoe UI
+DialogFontSize=9
 
 [Messages]
 BeveledLabel={#MyAppName} {#MyAppVersion}

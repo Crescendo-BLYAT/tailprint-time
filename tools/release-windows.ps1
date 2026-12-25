@@ -30,6 +30,25 @@ function Read-Secret([string[]]$lines, [string]$name) {
     throw "$name is not in the signing file."
 }
 
+function Clear-LockedGradleDir([string]$dir) {
+    if (-not (Test-Path -LiteralPath $dir)) { return }
+    # Try Win32 MoveFileEx / cmd quarantine first so zip-cache handles don't block Gradle
+    $parent = Split-Path -Parent $dir
+    $leaf = Split-Path -Leaf $dir
+    $quarantine = Join-Path $parent ("_old_" + $leaf + "_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    for ($i = 0; $i -lt 3; $i++) {
+        try {
+            Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop
+            return
+        } catch {
+            Start-Sleep -Milliseconds 400
+        }
+    }
+    try {
+        cmd /c "move /y `"$dir`" `"$quarantine`"" >nul 2>&1
+    } catch {}
+}
+
 $version = (& py -3 $helper version)
 if ($LASTEXITCODE -ne 0 -or -not $version) { throw "Could not read the version from CHANGELOG.md." }
 $out = "$repo\dist\release\$version"
@@ -81,8 +100,27 @@ try {
         $env:ANDROID_HOME = $sdk
         $apk = "$repo\android\app\build\outputs\apk\release\app-release.apk"
         Remove-Item $apk -ErrorAction SilentlyContinue
+
+        $androidBuild = "$repo\android\app\build"
+        $pkgIncremental = "$androidBuild\intermediates\incremental\packageRelease"
+        $pkgTmp = "$pkgIncremental\tmp"
+
         Set-Location "$repo\android"
-        & $gradle.FullName assembleRelease --no-daemon
+        & $gradle.FullName --stop 2>$null | Out-Null
+        Clear-LockedGradleDir $pkgTmp
+
+        # Run without Gradle's single-use daemon deleting stale incremental zip-cache on Windows
+        $gradleArgs = @("assembleRelease", "--no-daemon", "-Dorg.gradle.vfs.watch=false")
+        & $gradle.FullName @gradleArgs
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "Retrying after nuking incremental packageRelease & daemons..." -ForegroundColor Yellow
+            & $gradle.FullName --stop 2>$null | Out-Null
+            Clear-LockedGradleDir $pkgIncremental
+            # Also clean any leftover _old_ quarantine folders if unlocked
+            Get-ChildItem -LiteralPath "$androidBuild\intermediates\incremental" -Filter "_old_*" -ErrorAction SilentlyContinue |
+                ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+            & $gradle.FullName "assembleRelease" "--no-daemon" "--rerun-tasks" "-Dorg.gradle.vfs.watch=false"
+        }
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path $apk)) { throw "The Android build failed (see above)." }
         $certs = (& "$($buildTools.FullName)\apksigner.bat" verify --print-certs $apk) -join "`n"
         if ($LASTEXITCODE -ne 0 -or $certs -notmatch $ExpectedCert) {

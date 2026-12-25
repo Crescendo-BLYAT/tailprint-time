@@ -21,7 +21,7 @@ def imageset(name, file, folder=src):
 
 
 imageset("Logo", "logo.png", apple)
-imageset("Cup", "tray.png", apple)
+imageset("Printer", "tray.png")
 for name, file in [("kofi", "logo_kofi.png"), ("paypal", "logo_paypal.png"), ("reddit", "logo_reddit.png")]:
     imageset(name, file)
 

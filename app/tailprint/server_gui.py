@@ -131,7 +131,7 @@ class App(ctk.CTk):
         if self.tray_ok:
             self.withdraw()
             if self.cfg.get("notifications"):
-                self.tray.notify(f"{APP_NAME} is still running", "Click the cup in the menu bar to quit." if IS_MAC else
+                self.tray.notify(f"{APP_NAME} is still running", "Click the printer icon in the menu bar to quit." if IS_MAC else
                                  "Right-click the tray icon to quit.")
         else:
             self.quit_app()

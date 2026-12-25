@@ -64,7 +64,7 @@ struct HomeView: View {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 6) {
                         Text("TailPrint").font(.headline)
-                        Image("Cup").resizable().scaledToFit().frame(height: 30)
+                        Image("Printer").resizable().scaledToFit().frame(height: 30)
                         Text("Time").font(.headline)
                     }
                 }

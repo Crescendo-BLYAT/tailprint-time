@@ -45,4 +45,4 @@ def build_about(page, subtitle: str):
         page._logo_buttons.append((btn, ci))
     ctk.CTkLabel(page, anchor="w", justify="left", text_color=GREY,
                  text="Donations: ko-fi.com/coffeetime_with_crescendo  ·  paypal.me/CrescendoCoffeeTime\n"
-                      "Reddit: u/Crescendo_BLYAT").grid(row=3, column=0, sticky="w", padx=26, pady=(4, 0))
+                      "Help and questions: reddit.com/r/CrescendoTime").grid(row=3, column=0, sticky="w", padx=26, pady=(4, 0))

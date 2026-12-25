@@ -10,9 +10,11 @@ import customtkinter as ctk
 import qrcode
 from PIL import Image
 
-from . import APP_NAME, SERVER_NAME, __version__, autostart, firewall, netutil, printers, printing
+from . import (APP_NAME, SERVER_NAME, __version__, autostart, background, firewall, logs, netutil,
+               printers, printing)
 from .paths import asset, data_dir
 from .about_ui import build_about
+from .guest_ui import build_guests
 from .tray import Tray
 from .util import IS_MAC, IS_WIN, notify, open_path
 
@@ -25,7 +27,8 @@ def f(size=14, bold=False):
 
 
 class App(ctk.CTk):
-    NAV = [("status", "Status"), ("printers", "Printers"), ("activity", "Activity"), ("settings", "Settings"),
+    NAV = [("status", "Status"), ("printers", "Printers"), ("guests", "Guests & web"),
+           ("activity", "Activity"), ("settings", "Settings"),
            ("about", "About ☕")]
 
     def __init__(self, cfg, service, jobs):
@@ -78,6 +81,7 @@ class App(ctk.CTk):
         self._build_printers(self.pages["printers"])
         self._build_activity(self.pages["activity"])
         self._build_settings(self.pages["settings"])
+        build_guests(self, self.pages["guests"])
         build_about(self.pages["about"], "Server")
 
         self.toast_lbl = ctk.CTkLabel(self, text="", anchor="w", text_color=GREY)
@@ -345,7 +349,7 @@ class App(ctk.CTk):
         self._jobs_version = self.jobs.version
         lines = []
         for j in self.jobs.recent():
-            mark = "✔" if j.ok else "✘"
+            mark = "✘" if not j.ok else "⚠" if j.message else "✔"
             extra = f"  ({j.message})" if j.message else ""
             lines.append(f"{mark} {j.time}  {j.file}  →  {j.printer}  ×{j.copies}{extra}")
         self.log_box.configure(state="normal")
@@ -378,13 +382,21 @@ class App(ctk.CTk):
                 *([("start_minimized", f"Start hidden in the {'menu bar' if IS_MAC else 'system tray'}")]
                   if IS_WIN or IS_MAC else []),
                 ("notifications", "Show a notification when something prints"),
-                ("allow_lan", "Also allow phones on my home Wi-Fi (not just Tailscale)")]):
+                ("allow_lan", "Also allow phones on my home Wi-Fi (not just Tailscale)"),
+                ("keep_awake", "Keep this computer awake while the server is running"),
+                ("debug_log", "Save a debug log (for troubleshooting)")]):
             var = ctk.BooleanVar(value=bool(self.cfg.get(key)))
             self.sw[key] = var
             ctk.CTkSwitch(box, text=label, variable=var).grid(row=2 + i, column=0, columnspan=2, sticky="w",
                                                               padx=16, pady=6)
+        if background.available():
+            self.bg_var = ctk.BooleanVar(value=background.enabled())
+            ctk.CTkSwitch(box, text="Print even before anyone signs in to Windows (needs admin approval)",
+                          variable=self.bg_var, command=self.toggle_background).grid(
+                row=8, column=0, columnspan=2, sticky="w", padx=16, pady=6)
+
         row = ctk.CTkFrame(box, fg_color="transparent")
-        row.grid(row=7, column=0, columnspan=2, sticky="w", padx=16, pady=(10, 16))
+        row.grid(row=9, column=0, columnspan=2, sticky="w", padx=16, pady=(10, 16))
         ctk.CTkButton(row, text="Save", width=90, command=self.save_settings).pack(side="left", padx=(0, 8))
         ctk.CTkButton(row, text="New token…", width=110, fg_color="gray40", hover_color="gray30",
                       command=self.new_token).pack(side="left", padx=(0, 8))
@@ -408,18 +420,33 @@ class App(ctk.CTk):
             messagebox.showerror(APP_NAME, "Port must be a number between 1024 and 65535.")
             return
         old = (self.cfg.get("port"), self.cfg.get("allow_lan"))
+        old_awake = self.cfg.get("keep_awake")
         self.cfg.set(port=port, scale=self.scale_names[self.scale_var.get()],
                      **{k: bool(v.get()) for k, v in self.sw.items()})
+        logs.apply(self.cfg.get("debug_log"), "tailprint.log")
         try:
             autostart.apply(self.cfg.get("start_with_windows"))
         except Exception as e:
             self.toast(f"Couldn't change startup setting: {e}")
-        if old != (port, self.cfg.get("allow_lan")):
+        network_changed = old != (port, self.cfg.get("allow_lan"))
+        if network_changed or old_awake != self.cfg.get("keep_awake"):
             threading.Thread(target=self.service.restart, daemon=True).start()
+        if network_changed:
             if IS_WIN and messagebox.askyesno(APP_NAME, "The port or network setting changed. "
                                                 "Update the Windows Firewall rule now? (needs admin approval)"):
                 self.fix_firewall()
         self.toast("Settings saved ✔")
+
+    def toggle_background(self):
+        on = bool(self.bg_var.get())
+        if not background.set_enabled(on):
+            self.bg_var.set(not on)
+            self.toast("Windows didn't allow the change")
+            return
+        if on:
+            messagebox.showinfo(APP_NAME, "After approving, also turn on “Run unattended” in Tailscale "
+                                          "(tray icon → Preferences), or Tailscale stays off until you sign in.")
+        self.after(8000, lambda: self.bg_var.set(background.enabled()))  # show what really happened
 
     def new_token(self):
         if messagebox.askyesno(APP_NAME, "Create a new token? Phones already paired will need to scan the "
@@ -451,7 +478,8 @@ class App(ctk.CTk):
         elif kind == "job":
             job = cmd[1]
             if self.cfg.get("notifications"):
-                title, text = (("Printed ✔", f"{job.file} → {job.printer}") if job.ok
+                title, text = (("Check the printer", f"{job.file}: {job.message}") if job.ok and job.message
+                               else ("Printed ✔", f"{job.file} → {job.printer}") if job.ok
                                else ("Print failed", f"{job.file}: {job.message}"))
                 if self.tray_ok:
                     self.tray.notify(title, text)

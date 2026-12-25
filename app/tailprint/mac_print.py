@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import client as cl
+from . import logs
 from .client_activity import ActivityLog
 from .util import notify
 
@@ -59,17 +60,22 @@ def handle(job: str):
     """Send the job with the saved settings, or open the small dialog ("Ask me before sending")."""
     path = Path(job)
     cfg = cl.ClientConfig()
+    logs.apply(cfg.data.get("debug_log"), "mac_print.log")
     if cfg.data.get("agent_auto", True):
         try:
             pr = cfg.prefs()
             server = cfg.find(pr["server"] or None)
             names, default = cl.list_printers(server)
             printer = pr["printer"] if pr["printer"] in names else default
-            cl.print_file(server, path, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
+            r = cl.print_file(server, path, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
                           mono=pr["mono"], paper=pr["paper"], orientation=pr["orientation"])
             msg = f"Sent {path.name} to {printer or 'the default printer'} on {server.name}"
-            ActivityLog().add("✔ " + msg)
-            notify("Printed ✔", msg)
+            if r.get("warning"):
+                ActivityLog().add("⚠ " + r["warning"], ok=False)
+                notify("Check the printer", r["warning"])
+            else:
+                ActivityLog().add("✔ " + msg)
+                notify("Printed ✔", msg)
             path.unlink(missing_ok=True)
             path.parent.rmdir()
             return

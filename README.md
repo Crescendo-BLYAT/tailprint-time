@@ -14,6 +14,7 @@ from anywhere, over [Tailscale](https://tailscale.com). Free to use.
 | **macOS** | GUI + menu bar icon, or command line | GUI + command line + Print dialog PDF menu |
 | **Android** | | Share menu → TailPrint Time |
 | **iPhone / iPad** | | Share sheet → TailPrint Time |
+| **Anything with a browser** | | Web print page, no install |
 
 ```
 app/        the Windows + Linux apps (Python)
@@ -27,8 +28,11 @@ ios/        the iPhone and iPad app (SwiftUI)
 .github/workflows/  GitHub builds all of it for you
 ```
 
-## Get the installers (GitHub does the compiling)
-Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **Actions** → pick a workflow → **Run workflow**:
+## Download
+Installers for every platform are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases).
+
+## Build the installers yourself (GitHub does the compiling)
+**Actions** → pick a workflow → **Run workflow**:
 
 | Workflow | Produces |
 |---|---|
@@ -38,6 +42,13 @@ Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **A
 | Build Android APK | `app-debug.apk` |
 | Build iOS app | `TailPrintTime.ipa` (unsigned) and a simulator build |
 
+## Tests
+Every pull request runs the tests on Linux and Windows. To run them yourself:
+```bash
+pip install -r app/requirements-linux.txt pytest httpx
+python -m pytest app/tests
+```
+
 ## Publish a release
 1. Add the new version at the top of `CHANGELOG.md`, for example `## 1.4.0`, with a few lines on what changed.
 2. Get that change onto `main`. The **Release** workflow starts by itself.
@@ -45,6 +56,16 @@ Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **A
 
 GitHub builds all the apps with that version number and publishes a release with the installers and those notes.
 If a build fails, or the Android signing secrets are missing, nothing is published.
+
+## Print from a browser (no app)
+The server has its own print page, so an iPhone, iPad, Chromebook or borrowed laptop can print without installing anything.
+
+- **Your own devices:** Server → **Guests & web** → **Show code**, or `tailprint-time-server info`. The link contains your token, so don't share it.
+- **Guest passes:** Server → **Guests & web** → **Create pass**, or `tailprint-time-server guest new Ana --hours 4 --prints 10 --wifi`. A visitor scans the code and prints.
+
+A guest pass ends after the time or number of files you chose, or when you end it (`guest revoke Ana`). It reaches one printer, up to 5 copies and 25 MB per file, and only PDFs, pictures and text (no Office files, which could carry macros). The file's content must match its name. After 20 wrong tokens, an address has to wait a few minutes. It limits files, not pages, so a long PDF counts as one.
+
+**Where a guest can print from:** by default only Tailscale. A pass made for home Wi-Fi (`--wifi`, or the switch in the app, which starts on) also works from your local network. A pass "over home Wi-Fi" lets only its holder in from your network; everyone else there is still refused. That connection is plain HTTP, so use it on a Wi-Fi you trust. On Windows you're asked once to open the firewall to your local network. On Linux with ufw, allow port 8631 from your network.
 
 ## Print from any app (system print dialogs)
 | | How | Setup |
@@ -60,6 +81,11 @@ Page range, copies, two-sided, colour/black & white and paper size from those di
 Run the installer. **Server**: open "TailPrint Time Server", scan the QR from the phone app.
 **Client**: open "TailPrint Time Client", add your server (paste its pairing link), choose the default printer and options, and print from any app to the **TailPrint Time** printer. Jobs go straight to your printer (switch on "Ask me before sending" if you want a window each time). Right-click a file → **Send to → TailPrint Time** also works.
 Any printer with a Windows driver works.
+
+### Printing while you're away
+- The server keeps the computer awake while it runs (Settings → *Keep this computer awake*, or `tailprint-time-server set awake off`). Closing a laptop lid or choosing Sleep still puts it to sleep, so set the lid action to "Do nothing" if you close it.
+- To print after a restart without signing in to Windows, turn on **Settings → Print even before anyone signs in**, and in Tailscale turn on [Run unattended](https://tailscale.com/docs/how-to/run-unattended). Word, Excel and PowerPoint files then need LibreOffice, because Microsoft Office doesn't work without a signed-in user.
+- If the printer is off or out of paper, the sender is warned that the job is waiting (all the apps).
 
 ## Linux (Ubuntu, Debian, Mint, Raspberry Pi OS...)
 ```bash
@@ -110,7 +136,7 @@ Open the app, add your server (scan the QR or paste the pairing link), then prin
 
 ## Security
 The server only accepts Tailscale addresses (100.64.0.0/10) and needs the token on every request.
-Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan on`).
+Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan on`); a guest pass made for home Wi-Fi is the one exception.
 
 ## Good to know
 - The Windows virtual printer uses Windows' built-in "Microsoft Print To PDF" driver with a file port. It needs that

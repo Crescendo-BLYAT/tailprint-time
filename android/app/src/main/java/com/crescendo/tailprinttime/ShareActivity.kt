@@ -121,13 +121,19 @@ class ShareActivity : AppCompatActivity() {
 
         Thread {
             try {
+                var warning: String? = null
                 uris.forEachIndexed { i, uri ->
                     runOnUiThread { status.text = "Sending ${i + 1}/${uris.size}…" }
-                    Api.print(this, s, uri, opts)
+                    warning = Api.print(this, s, uri, opts) ?: warning
                 }
                 runOnUiThread {
-                    Toast.makeText(this, "Sent to printer ✅", Toast.LENGTH_SHORT).show()
-                    finish()
+                    val w = warning
+                    if (w != null) {
+                        status.text = "⚠️ $w" // stays on screen; the job is queued, so printing again would double it
+                    } else {
+                        Toast.makeText(this, "Sent to printer ✅", Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread {

@@ -286,7 +286,11 @@ class ClientApp(ctk.CTk):
                 printer = prefs["printer"] if prefs["printer"] in names else default
                 png = Path(tempfile.gettempdir()) / "tailprint_client_test.png"
                 testpage.make_png(printer or "(default)", png, via=f"{platform.node()} (client)")
-                cl.print_file(s, png, printer=printer)
+                warning = cl.print_file(s, png, printer=printer).get("warning")
+                if warning:
+                    self.activity.add("⚠ " + warning, ok=False)
+                    self.q.put(("toast", warning))
+                    return
                 self.activity.add(f"✔ Test page sent to {printer or 'the default printer'} on {s.name}")
                 self.q.put(("toast", f"Test page sent to {printer or s.name} ✔"))
             except cl.ClientError as e:
@@ -422,6 +426,17 @@ class ClientApp(ctk.CTk):
                                    command=self.save_prefs)
         self.p_ask.grid(row=0, column=0, padx=16, pady=14, sticky="w")
 
+        if IS_WIN or IS_MAC:  # on Linux the print plug-in logs to CUPS, so there is no file to turn on
+            self.p_debug = ctk.CTkSwitch(ask, text="Save a debug log (for troubleshooting)", command=self.save_debug_log)
+            self.p_debug.grid(row=1, column=0, padx=16, pady=(0, 14), sticky="w")
+            if self.cfg.data.get("debug_log"):
+                self.p_debug.select()
+
+    def save_debug_log(self):
+        cfg = cl.ClientConfig()     # fresh copy: the tray helper may have changed other settings
+        cfg.data["debug_log"] = self.cfg.data["debug_log"] = bool(self.p_debug.get())
+        cfg.save()
+
     def load_prefs_ui(self):
         """(Re)fill the Printing page from the saved defaults."""
         self._loading_prefs = True
@@ -488,7 +503,8 @@ class ClientApp(ctk.CTk):
             ctk.CTkButton(row, text=text, command=cmd, **kw).pack(side="left", padx=4)
         ctk.CTkLabel(p, anchor="w", text_color=GREY, wraplength=620, justify="left",
                      text="Installing needs administrator approval (a Windows prompt appears). "
-                          "Print problems? See the Activity page and %APPDATA%\\TailPrint\\agent.log."
+                          "Print problems? See the Activity page. For more detail turn on the debug log on the "
+                          "Printing page; it writes %APPDATA%\\TailPrint\\agent.log."
                      ).grid(row=4, column=0, sticky="w", padx=26, pady=4)
         self._vp_refresh()
 
@@ -775,14 +791,19 @@ class JobDialog(ctk.CTk):
         files = list(self.files)
 
         def work():
+            warning = ""
             for i, fp in enumerate(files, 1):
                 self.q.put(("status", f"Sending {i}/{len(files)}: {Path(fp).name}…"))
                 try:
-                    cl.print_file(s, fp, **opts)
+                    warning = cl.print_file(s, fp, **opts).get("warning") or warning
                 except cl.ClientError as e:
                     self.activity.add(f"✘ {Path(fp).name}: {e}", ok=False)
                     self.q.put(("done", False, f"✘ {Path(fp).name}: {e}"))
                     return
+            if warning:
+                self.activity.add("⚠ " + warning, ok=False)
+                self.q.put(("done", True, "⚠ " + warning))
+                return
             self.activity.add(f"✔ Sent {len(files)} file(s) to {opts['printer'] or 'the default printer'} on {s.name}")
             self.q.put(("done", True, "✔ Sent"))
         threading.Thread(target=work, daemon=True).start()
@@ -811,8 +832,11 @@ class JobDialog(ctk.CTk):
                                     Path(fp).unlink()
                                 except OSError:
                                     pass
-                        self.after(700, self.destroy)
-                        return
+                        if msg[2].startswith("⚠"):  # leave the warning on screen; don't send it again
+                            self.print_btn.configure(state="disabled")
+                        else:
+                            self.after(700, self.destroy)
+                            return
         except queue.Empty:
             pass
         self.after(200, self.poll)

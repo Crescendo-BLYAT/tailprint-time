@@ -1,6 +1,7 @@
 import logging
 import os
 import sys
+import time
 
 
 def _single_instance() -> bool:
@@ -31,9 +32,14 @@ def main():
         sys.exit("The GUI needs Tk. Install it with: sudo apt install python3-tk\n"
                  "(or use the command line version: tailprint-time-server)")
 
-    from .paths import data_dir
-    logging.basicConfig(filename=str(data_dir() / "tailprint.log"), level=logging.INFO,
-                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    if "--appdata" in sys.argv:  # the startup task says whose settings to use
+        os.environ["APPDATA"] = sys.argv[sys.argv.index("--appdata") + 1]
+    headless = "--background" in sys.argv
+
+    from . import background, logs
+    if headless:
+        background.run()
+        return
 
     if not _single_instance():
         if os.name == "nt":
@@ -51,7 +57,15 @@ def main():
     from .server_gui import App
     from .service import PrintService
 
+    app_lock = None
+    for _ in range(10):  # the background server looks at this lock for an instant now and then
+        app_lock = background.lock_app()
+        if app_lock:
+            break
+        time.sleep(0.1)
+
     cfg, jobs = Config(), JobLog()
+    logs.apply(cfg.get("debug_log"), "tailprint.log")
     try:
         autostart.apply(cfg.get("start_with_windows"))
     except Exception:

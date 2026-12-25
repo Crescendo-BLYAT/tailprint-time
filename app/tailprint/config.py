@@ -6,12 +6,14 @@ from .paths import data_dir
 
 DEFAULTS = {
     "port": 8631,
+    "debug_log": False,            # write a log file for troubleshooting
     "allow_lan": False,            # also accept phones on the home Wi-Fi (private IPs)
     "default_printer": "",
     "printer_enabled": {},         # name -> bool (absent = on for real printers, off for virtual ones)
     "start_with_windows": True,
     "start_minimized": True,
     "notifications": True,
+    "keep_awake": True,            # don't let the computer sleep while the server runs
     "scale": "fit",                # fit | shrink | none
 }
 

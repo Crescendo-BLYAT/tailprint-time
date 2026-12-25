@@ -11,6 +11,7 @@ struct PrintView: View {
     @State private var options = PrintOptions()
     @State private var status = ""
     @State private var busy = false
+    @State private var sent = false
     @State private var link = ""
 
     private var server: Server? { store.servers.first { $0.id == serverID } }
@@ -69,7 +70,7 @@ struct PrintView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", action: close) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Print") { Task { await send() } }
-                        .disabled(busy || printers.isEmpty || files.isEmpty)
+                        .disabled(busy || sent || printers.isEmpty || files.isEmpty)
                         .accessibilityIdentifier("printButton")
                 }
             }
@@ -96,10 +97,16 @@ struct PrintView: View {
         guard let s = server else { return }
         busy = true
         defer { busy = false }
+        var warning: String?
         for (i, f) in files.enumerated() {
             status = "Sending \(i + 1) of \(files.count)…"
-            do { try await API.send(f, to: s, options) }
+            do { warning = try await API.send(f, to: s, options) ?? warning }
             catch { status = "\(f.name): \(error.localizedDescription)"; return }
+        }
+        if let warning {  // stays on screen until you tap Close; sending again would print twice
+            status = warning
+            sent = true
+            return
         }
         status = "Sent to \(options.printer) ✔"
         try? await Task.sleep(nanoseconds: 1_500_000_000)

@@ -70,6 +70,7 @@ def main(root):
     app[256].save(a / "icon.ico", sizes=[(n, n) for n in sizes], append_images=[app[n] for n in sizes[:-1]])
     for name in ("icon.png", "tray.png"):  # macOS swaps in its own icon.png, so the tray keeps its own file
         app[256].save(a / name)
+    app[256].save(root / "android/app/src/main/res/drawable-nodpi/title_printer.png")
     for n in (48, 64, 128, 256):
         app[n].save(root / f"app/packaging/linux/icons/tailprint-time-{n}.png")
     white = render(silhouette, ANDROID.values())

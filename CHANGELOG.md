@@ -3,6 +3,21 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## 1.4.2
+
+**Android**
+
+- Pull down on the main screen to check your servers again. You no longer need to close and reopen the app.
+- Servers are checked all at once, so one that's switched off no longer delays the others.
+
+**iPhone and iPad**
+
+- Server status updates when you come back to the app.
+
+**Windows**
+
+- The installer now refreshes old desktop and Start menu shortcut icons.
+
 ## 1.4.1
 
 **Android**

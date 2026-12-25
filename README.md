@@ -37,8 +37,8 @@ Installers for every platform are on the [**Releases** page](https://github.com/
 | Workflow | Produces |
 |---|---|
 | Build Windows installer | `TailPrintTime-Setup-1.4.1.exe` (choose Server, Client or both) |
-| Build Linux packages | `tailprint-time_1.4.1_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
-| Build macOS installer | `TailPrintTime-1.4.1-apple-silicon.pkg`, `-intel.pkg` |
+| Build Linux packages | `tailprint-time_1.4.2_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
+| Build macOS installer | `TailPrintTime-1.4.2-apple-silicon.pkg`, `-intel.pkg` |
 | Build Android APK | `app-release.apk` |
 | Build iOS app | `TailPrintTime.ipa` (unsigned) and a simulator build |
 
@@ -91,7 +91,7 @@ Any printer with a Windows driver works.
 
 ## Linux (Ubuntu, Debian, Mint, Raspberry Pi OS...)
 ```bash
-sudo apt install ./tailprint-time_1.4.1_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
+sudo apt install ./tailprint-time_1.4.2_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
 ```
 (Needs internet during install: it sets up its own Python environment in /opt/tailprint-time.
  Raspberry Pi OS Lite: `sudo apt install --no-install-recommends ./file.deb` skips the GUI libraries.)

@@ -7,4 +7,8 @@ __pycache__/
 *.pyc
 .gradle/
 local.properties
+
+# Windows and macOS folder files
 desktop.ini
+Thumbs.db
+.DS_Store

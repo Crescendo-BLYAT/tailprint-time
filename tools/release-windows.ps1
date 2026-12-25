@@ -1,7 +1,7 @@
 <#
  Builds the files for a release on your own Windows computer, without GitHub Actions.
 
-   powershell -ExecutionPolicy Bypass -File tools\release-windows.ps1 -SigningFile "D:\keys\android-signing-secrets.txt"
+   powershell -ExecutionPolicy Bypass -File tools\release-windows.ps1 -SigningFile "D:\keys\tailprint-time-signing-secrets.txt"
 
  Output: dist\release\<version>\
    TailPrintTime-Setup-<version>.exe   the Windows installer
@@ -38,7 +38,7 @@ Write-Host "==> TailPrint Time $version" -ForegroundColor Cyan
 # check everything the APK needs before spending time on the Windows build
 if (-not $SkipApk) {
     if (-not $SigningFile -or -not (Test-Path -LiteralPath $SigningFile)) {
-        throw "Give the signing file: -SigningFile <path to android-signing-secrets.txt>"
+        throw "Give the signing file: -SigningFile <path to tailprint-time-signing-secrets.txt>"
     }
     $sdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk") |
         Where-Object { $_ -and (Test-Path "$_\build-tools") } | Select-Object -First 1

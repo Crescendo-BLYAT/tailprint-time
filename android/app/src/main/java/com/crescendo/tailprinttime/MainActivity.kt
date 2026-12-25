@@ -30,7 +30,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 
 private data class Health(val ok: Boolean, val text: String)
 
@@ -304,13 +305,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------------------------------ pairing
+    private val scanner = registerForActivityResult(ScanContract()) { result ->
+        val raw = result.contents
+        if (raw != null) applyPairing(Uri.parse(raw)) else snack("Scan cancelled")
+    }
+
     private fun scanQr() {
-        GmsBarcodeScanning.getClient(this).startScan()
-            .addOnSuccessListener { code ->
-                val raw = code.rawValue
-                if (raw != null) applyPairing(Uri.parse(raw)) else snack("Empty QR code")
-            }
-            .addOnFailureListener { snack("Scan cancelled") }
+        scanner.launch(
+            ScanOptions()
+                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setPrompt("Point the camera at the QR code on your computer")
+                .setBeepEnabled(false)
+                .setOrientationLocked(false)
+        )
     }
 
     /** tailprint://pair?name=..&url=host:port&token=.. */

@@ -16,8 +16,8 @@ It is built with the software below, each under its own license.
 | Python runtime and PyInstaller bootloader (packaged builds) | PSF; GPL with a bootloader exception | https://www.python.org , https://pyinstaller.org |
 
 ## Android app
-AndroidX, Material Components, Kotlin and OkHttp are under Apache 2.0. The QR scanner currently comes from
-Google Play services, which is not free software.
+AndroidX, Material Components, Kotlin, OkHttp and the QR scanner (ZXing and ZXing Android Embedded) are
+under Apache 2.0.
 
 ## Names and logos
 The PayPal, Ko-fi and Reddit logos belong to their owners. They only mark links to those services and are

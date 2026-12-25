@@ -1,0 +1,12 @@
+TailPrint Time prints from your phone to a printer connected to your own computer or Raspberry Pi, at home or from anywhere over Tailscale. There is no account and no print server on the internet.
+
+<b>You need the free TailPrint Time server on the computer that has the printer</b> (Windows; Linux, Raspberry Pi and macOS from source). Get it from https://github.com/Crescendo-BLYAT/tailprint-time
+
+<b>What it does</b>
+<ul>
+<li>Pair by scanning the QR code the server shows</li>
+<li>Share PDFs, pictures, Office, OpenDocument and text files to print them (Office and OpenDocument files need LibreOffice or Microsoft Office on the server)</li>
+<li>Print selected text</li>
+<li>Use your printers in Android's own Print dialog</li>
+<li>Keep several servers and see which are online</li>
+</ul>

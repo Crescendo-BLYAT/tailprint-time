@@ -1,0 +1,1 @@
+Updating the Windows app now removes old program files first and keeps your settings.

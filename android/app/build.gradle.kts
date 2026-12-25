@@ -11,8 +11,8 @@ android {
         applicationId = "com.crescendo.tailprinttime"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10403
-        versionName = "1.4.3"
+        versionCode = 10406
+        versionName = "1.4.6"
     }
     // One permanent signing key, so a new APK installs over the old one. The workflow provides it from
     // repository secrets; without them Gradle falls back to the machine's own debug key.
@@ -30,6 +30,11 @@ android {
         release {
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+    // No Google-encrypted dependency list in the APK; F-Droid does not accept it
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

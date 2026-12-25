@@ -1,7 +1,9 @@
 # Changelog
 
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
-release, so write it for the people who install the app. Start each section with `## 1.2.3`.
+release, so write it for the people who install the app. Start each section with `## 1.2.3`,
+then run `python .github/scripts/release.py stamp 1.2.3` and add the Android note
+`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (1.2.3 is 10203); F-Droid reads both from the source.
 
 ## 1.4.6
 

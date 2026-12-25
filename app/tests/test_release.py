@@ -1,5 +1,6 @@
 """Guards the things a release depends on, so an upload of older files can't quietly undo them."""
 import importlib.util
+import re
 import shutil
 
 import pytest
@@ -33,3 +34,15 @@ def test_top_changelog_entry_has_notes(release):
 def test_android_signing_is_still_wired_up():
     for name in ("android/app/build.gradle.kts", ".github/workflows/build-android.yml"):
         assert "ANDROID_KEYSTORE_FILE" in (ROOT / name).read_text(encoding="utf-8")
+
+
+def test_fdroid_can_read_the_version_from_the_source(release):
+    """F-Droid builds the tagged commit as it is, so the version has to be committed, not only stamped."""
+    version = release.pick("")
+    major, minor, patch = map(int, version.split("."))
+    code = major * 10000 + minor * 100 + patch
+    gradle = (ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
+    assert re.search(r'versionName = "([^"]+)"', gradle).group(1) == version
+    assert int(re.search(r"versionCode = (\d+)", gradle).group(1)) == code
+    note = ROOT / f"fastlane/metadata/android/en-US/changelogs/{code}.txt"
+    assert 0 < len(note.read_text(encoding="utf-8")) <= 500

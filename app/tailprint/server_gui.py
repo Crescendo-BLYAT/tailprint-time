@@ -14,6 +14,7 @@ from . import (APP_NAME, SERVER_NAME, __version__, autostart, background, firewa
                printers, printing)
 from .paths import asset, data_dir
 from .about_ui import build_about
+from .guest_ui import build_guests
 from .tray import Tray
 from .util import IS_MAC, IS_WIN, notify, open_path
 
@@ -26,7 +27,8 @@ def f(size=14, bold=False):
 
 
 class App(ctk.CTk):
-    NAV = [("status", "Status"), ("printers", "Printers"), ("activity", "Activity"), ("settings", "Settings"),
+    NAV = [("status", "Status"), ("printers", "Printers"), ("guests", "Guests & web"),
+           ("activity", "Activity"), ("settings", "Settings"),
            ("about", "About ☕")]
 
     def __init__(self, cfg, service, jobs):
@@ -79,6 +81,7 @@ class App(ctk.CTk):
         self._build_printers(self.pages["printers"])
         self._build_activity(self.pages["activity"])
         self._build_settings(self.pages["settings"])
+        build_guests(self, self.pages["guests"])
         build_about(self.pages["about"], "Server")
 
         self.toast_lbl = ctk.CTkLabel(self, text="", anchor="w", text_color=GREY)

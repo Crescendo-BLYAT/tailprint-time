@@ -14,6 +14,7 @@ from anywhere, over [Tailscale](https://tailscale.com). Free to use.
 | **macOS** | GUI + menu bar icon, or command line | GUI + command line + Print dialog PDF menu |
 | **Android** | | Share menu → TailPrint Time |
 | **iPhone / iPad** | | Share sheet → TailPrint Time |
+| **Anything with a browser** | | Web print page, no install |
 
 ```
 app/        the Windows + Linux apps (Python)
@@ -55,6 +56,16 @@ python -m pytest app/tests
 
 GitHub builds all the apps with that version number and publishes a release with the installers and those notes.
 If a build fails, or the Android signing secrets are missing, nothing is published.
+
+## Print from a browser (no app)
+The server has its own print page, so an iPhone, iPad, Chromebook or borrowed laptop can print without installing anything.
+
+- **Your own devices:** Server → **Guests & web** → **Show code**, or `tailprint-time-server info`. The link contains your token, so don't share it.
+- **Guest passes:** Server → **Guests & web** → **Create pass**, or `tailprint-time-server guest new Ana --hours 4 --prints 10 --wifi`. A visitor scans the code and prints.
+
+A guest pass ends after the time or number of files you chose, or when you end it (`guest revoke Ana`). It reaches one printer, up to 5 copies and 25 MB per file, and only PDFs, pictures and text (no Office files, which could carry macros). The file's content must match its name. After 20 wrong tokens, an address has to wait a few minutes. It limits files, not pages, so a long PDF counts as one.
+
+**Where a guest can print from:** by default only Tailscale. A pass made for home Wi-Fi (`--wifi`, or the switch in the app, which starts on) also works from your local network. A pass "over home Wi-Fi" lets only its holder in from your network; everyone else there is still refused. That connection is plain HTTP, so use it on a Wi-Fi you trust. On Windows you're asked once to open the firewall to your local network. On Linux with ufw, allow port 8631 from your network.
 
 ## Print from any app (system print dialogs)
 | | How | Setup |
@@ -125,7 +136,7 @@ Open the app, add your server (scan the QR or paste the pairing link), then prin
 
 ## Security
 The server only accepts Tailscale addresses (100.64.0.0/10) and needs the token on every request.
-Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan on`).
+Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan on`); a guest pass made for home Wi-Fi is the one exception.
 
 ## Good to know
 - The Windows virtual printer uses Windows' built-in "Microsoft Print To PDF" driver with a file port. It needs that

@@ -2,6 +2,7 @@ package com.crescendo.tailprinttime
 
 import android.Manifest
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -51,7 +52,7 @@ class ShareActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_share)
         // a dialog window shrinks to its content, which hid the Pages box and squeezed the Print button
-        window.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        sizeWindow()
 
         uris = when (intent.action) {
             Intent.ACTION_SEND ->
@@ -104,6 +105,18 @@ class ShareActivity : AppCompatActivity() {
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
         printBtn.setOnClickListener { doPrint() }
+    }
+
+    /** Nearly the window's width on a phone; a normal dialog, not a banner, in DeX or landscape. */
+    private fun sizeWindow() {
+        val metrics = resources.displayMetrics
+        val width = minOf((metrics.widthPixels * 0.92f).toInt(), (480 * metrics.density).toInt())
+        window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        sizeWindow()
     }
 
     private fun loadPrinters(pos: Int) {

@@ -7,6 +7,7 @@
 #define IconFile "tailprint-printer.ico"
 
 [Setup]
+; RoleKnown in [Code] looks the same id up
 AppId={{6F1B7C52-3D0A-4E8B-9C57-7A1E2B9D4F10}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
@@ -26,7 +27,11 @@ UninstallDisplayIcon={app}\{#IconFile}
 ChangesAssociations=yes
 Compression=lzma2
 SolidCompression=yes
-WizardStyle=modern
+; the same look as Attendance Time's setup: white header with a line under it, grey page, small window
+WizardStyle=classic
+WizardSizePercent=100
+; the printer in the top corner of each page, at 100%, 150%, 200% and 300% scaling
+WizardSmallImageFile=wizard\small-55.bmp,wizard\small-83.bmp,wizard\small-110.bmp,wizard\small-165.bmp
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -35,6 +40,13 @@ RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[LangOptions]
+DialogFontName=Segoe UI
+DialogFontSize=9
+
+[Messages]
+BeveledLabel={#MyAppName} {#MyAppVersion}
 
 [Types]
 Name: "full"; Description: "Server and Client"
@@ -102,6 +114,98 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=TailPrint"; Flags: runhidden; RunOnceId: "DelFirewall"
 
 [Code]
+// "What is this PC for?" stands in for Inno's component list. It ticks the same components, so
+// /COMPONENTS= and /TYPE= on the command line and the choice made last time keep working.
+var
+  RolePage: TWizardPage;
+  ServerButton, ClientButton, BothButton: TNewRadioButton;
+
+// As in Attendance Time, a first install has nothing chosen ahead, so the page is never passed by
+// without reading. An update, or a choice on the command line, starts with what it already says.
+function RoleKnown: Boolean;
+begin
+  Result := (ExpandConstant('{param:TYPE}') <> '') or (ExpandConstant('{param:COMPONENTS}') <> '') or
+    RegKeyExists(HKA, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1B7C52-3D0A-4E8B-9C57-7A1E2B9D4F10}_is1');
+end;
+
+procedure RoleChosen(Sender: TObject);
+begin
+  WizardForm.NextButton.Enabled := True;
+end;
+
+function AddRole(Top: Integer; Title, Explanation: String): TNewRadioButton;
+var
+  Text: TNewStaticText;
+begin
+  Result := TNewRadioButton.Create(RolePage);
+  Result.Parent := RolePage.Surface;
+  Result.Top := ScaleY(Top);
+  Result.Width := RolePage.SurfaceWidth;
+  Result.Height := ScaleY(20);
+  Result.Caption := Title;
+  Result.OnClick := @RoleChosen;
+
+  Text := TNewStaticText.Create(RolePage);
+  Text.Parent := RolePage.Surface;
+  Text.AutoSize := False;
+  Text.WordWrap := True;
+  Text.Left := ScaleX(18);
+  Text.Top := ScaleY(Top + 23);
+  Text.Width := RolePage.SurfaceWidth - ScaleX(18);
+  Text.Height := ScaleY(36);
+  Text.Caption := Explanation;
+end;
+
+procedure InitializeWizard;
+begin
+  RolePage := CreateCustomPage(wpSelectDir, 'What is this PC for?',
+    'Choose one. You can run this setup again to add the other.');
+  ServerButton := AddRole(4, 'Server: this PC shares its printers',
+    'Choose this for the PC your printer is connected to. Phones and other computers print through it.');
+  ClientButton := AddRole(80, 'Client: this PC prints on another computer',
+    'Choose this if the printer is on another PC or a Raspberry Pi. Adds TailPrint Time to the "Send to" menu.');
+  BothButton := AddRole(156, 'Both: share printers and print elsewhere',
+    'Choose this if this PC has a printer to share and also prints on another computer''s printer.');
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  // a silent setup never waits for an answer
+  if (CurPageID = RolePage.ID) and not WizardSilent then
+  begin
+    if ServerButton.Checked or ClientButton.Checked or BothButton.Checked then
+      exit;   // came back to the page: keep what was picked
+    if not RoleKnown then
+      WizardForm.NextButton.Enabled := False
+    else if not WizardIsComponentSelected('client') then
+      ServerButton.Checked := True
+    else if not WizardIsComponentSelected('server') then
+      ClientButton.Checked := True
+    else
+      BothButton.Checked := True;
+  end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := PageID = wpSelectComponents;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  // a silent setup keeps what the command line or the last install chose
+  if (CurPageID = RolePage.ID) and not WizardSilent then
+  begin
+    if ServerButton.Checked then
+      WizardSelectComponents('server,!client')
+    else if ClientButton.Checked then
+      WizardSelectComponents('!server,client')
+    else
+      WizardSelectComponents('server,client');
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;

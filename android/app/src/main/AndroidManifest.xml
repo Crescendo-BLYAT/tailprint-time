@@ -19,10 +19,23 @@
         android:theme="@style/Theme.TailPrint"
         android:usesCleartextTraffic="true">
 
+        <!-- Samsung: don't restart the app when it moves between the phone and DeX -->
+        <meta-data
+            android:name="com.samsung.android.multidisplay.keep_process_alive"
+            android:value="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation">
+            <!-- the window DeX and other desktop modes open, and how small it may be dragged -->
+            <layout
+                android:defaultHeight="700dp"
+                android:defaultWidth="960dp"
+                android:gravity="center"
+                android:minHeight="480dp"
+                android:minWidth="360dp" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -53,6 +66,7 @@
             android:name=".ShareActivity"
             android:exported="true"
             android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="TailPrint Time"
             android:taskAffinity=""
             android:theme="@style/Theme.TailPrint.Share">

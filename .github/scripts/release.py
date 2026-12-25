@@ -65,6 +65,15 @@ def stamp(version):
             sys.exit(f"{name}: expected one version number, found {count}")
         path.write_bytes(data.encode("utf-8"))
         print(f"{name}: {version}")
+    # Android only installs an update over an app whose versionCode is not higher: 1.4.0 -> 10400
+    major, minor, patch = map(int, version.split("."))
+    code = major * 10000 + minor * 100 + patch
+    path = ROOT / "android/app/build.gradle.kts"
+    data, count = re.subn(r"(versionCode = )\d+", rf"\g<1>{code}", path.read_bytes().decode("utf-8"))
+    if count != 1:
+        sys.exit(f"{path.name}: expected one versionCode, found {count}")
+    path.write_bytes(data.encode("utf-8"))
+    print(f"versionCode: {code}")
 
 
 if __name__ == "__main__":

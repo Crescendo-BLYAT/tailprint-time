@@ -3,6 +3,8 @@
 #define MyAppVersion "1.4.1"
 #define ServerExe "TailPrintTimeServer.exe"
 #define ClientExe "TailPrintTimeClient.exe"
+; Windows caches icons by file path: give the shortcuts their own file, and rename it if the art changes again
+#define IconFile "tailprint-printer.ico"
 
 [Setup]
 AppId={{6F1B7C52-3D0A-4E8B-9C57-7A1E2B9D4F10}
@@ -17,7 +19,9 @@ DisableProgramGroupPage=yes
 OutputDir=Output
 OutputBaseFilename=TailPrintTime-Setup-{#MyAppVersion}
 SetupIconFile=..\..\tailprint\assets\icon.ico
-UninstallDisplayIcon={app}\server\{#ServerExe}
+UninstallDisplayIcon={app}\{#IconFile}
+; tell Explorer to redraw icons, or an update can leave the old picture on existing shortcuts
+ChangesAssociations=yes
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -45,20 +49,23 @@ Name: "desktopicon"; Description: "Create desktop shortcuts"; Flags: unchecked
 Name: "virtualprinter"; Description: "Add a ""TailPrint Time"" printer to Windows, so any app can print to a TailPrint Time server"; Components: client
 
 [Files]
+Source: "..\..\tailprint\assets\icon.ico"; DestDir: "{app}"; DestName: "{#IconFile}"; Flags: ignoreversion
 Source: "..\..\dist\server\TailPrintTimeServer\*"; DestDir: "{app}\server"; Components: server; Flags: recursesubdirs ignoreversion createallsubdirs
 Source: "..\..\dist\client\TailPrintTimeClient\*"; DestDir: "{app}\client"; Components: client; Flags: recursesubdirs ignoreversion createallsubdirs
 Source: "scripts\*"; DestDir: "{app}\client\scripts"; Components: client; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\TailPrint Time Server"; Filename: "{app}\server\{#ServerExe}"; Components: server
-Name: "{group}\TailPrint Time Client"; Filename: "{app}\client\{#ClientExe}"; Components: client
+Name: "{group}\TailPrint Time Server"; Filename: "{app}\server\{#ServerExe}"; Components: server; IconFilename: "{app}\{#IconFile}"
+Name: "{group}\TailPrint Time Client"; Filename: "{app}\client\{#ClientExe}"; Components: client; IconFilename: "{app}\{#IconFile}"
 Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\TailPrint Time Server"; Filename: "{app}\server\{#ServerExe}"; Components: server; Tasks: desktopicon
-Name: "{autodesktop}\TailPrint Time Client"; Filename: "{app}\client\{#ClientExe}"; Components: client; Tasks: desktopicon
+Name: "{autodesktop}\TailPrint Time Server"; Filename: "{app}\server\{#ServerExe}"; Components: server; Tasks: desktopicon; IconFilename: "{app}\{#IconFile}"
+Name: "{autodesktop}\TailPrint Time Client"; Filename: "{app}\client\{#ClientExe}"; Components: client; Tasks: desktopicon; IconFilename: "{app}\{#IconFile}"
 ; right-click a file > Send to > TailPrint Time
-Name: "{sendto}\TailPrint Time"; Filename: "{app}\client\{#ClientExe}"; Components: client
+Name: "{sendto}\TailPrint Time"; Filename: "{app}\client\{#ClientExe}"; Components: client; IconFilename: "{app}\{#IconFile}"
 
 [Run]
+; rebuild the signed-in user's icon cache
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden runasoriginaluser
 ; Only Tailscale addresses (100.64.0.0/10) may reach the server port
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=TailPrint"; Flags: runhidden; Components: server
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=TailPrint dir=in action=allow protocol=TCP localport=8631 remoteip=100.64.0.0/10 profile=any"; Flags: runhidden; Components: server; StatusMsg: "Opening the firewall for Tailscale..."

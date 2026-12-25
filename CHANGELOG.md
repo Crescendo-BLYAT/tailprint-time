@@ -9,10 +9,13 @@ release, so write it for the people who install the app. Start each section with
 
 - Pull down on the main screen to check your servers again. You no longer need to close and reopen the app.
 - Servers are checked all at once, so one that's switched off no longer delays the others.
+- A server that can't be reached now just says **Offline**.
+- The title shows the printer icon instead of the cup.
 
 **iPhone and iPad**
 
-- Server status updates when you come back to the app.
+- Server status updates when you come back to the app, and a failed check is tried a second time.
+- The title shows the printer icon instead of the cup.
 
 **Windows**
 

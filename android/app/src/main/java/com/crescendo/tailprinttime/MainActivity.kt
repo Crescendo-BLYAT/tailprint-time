@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -42,7 +43,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var printSwitch: MaterialSwitch
     private lateinit var printState: TextView
     private lateinit var swipe: SwipeRefreshLayout
+    private lateinit var scroll: NestedScrollView
     private var headerOffset = 0
+    private var pullFromTop = false  // was the page fully at the top when this touch began?
     private var healthRound = 0
     private val health = HashMap<String, Health>()
     private var lastCollapsed: Boolean? = null
@@ -64,12 +67,13 @@ class MainActivity : AppCompatActivity() {
         val content = findViewById<View>(R.id.content)
         val heroFade = findViewById<View>(R.id.heroFade)
 
-        // Pull down to check the servers again, only once the header is fully open and the page is at the top.
-        val scroll = findViewById<NestedScrollView>(R.id.scroll)
+        // Pull down to check the servers again. Only a pull that starts with the header fully open and the
+        // page at the top counts, so the swipe that opens the header can't also refresh.
+        scroll = findViewById(R.id.scroll)
         swipe = findViewById(R.id.swipe)
         swipe.setColorSchemeResources(R.color.accent)
         swipe.setProgressBackgroundColorSchemeResource(R.color.card_bg)
-        swipe.setOnChildScrollUpCallback { _, _ -> headerOffset != 0 || scroll.canScrollVertically(-1) }
+        swipe.setOnChildScrollUpCallback { _, _ -> !pullFromTop || !atTop() }
         swipe.setOnRefreshListener { refreshHealth() }
 
         // the logo header is a square, as wide as the screen; the fade covers its lower part
@@ -108,6 +112,13 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.footer).text = "Made by Crescendo · v$version"
 
         intent?.data?.let { applyPairing(it) }
+    }
+
+    private fun atTop() = headerOffset == 0 && !scroll.canScrollVertically(-1)
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) pullFromTop = atTop()
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -231,6 +242,8 @@ class MainActivity : AppCompatActivity() {
                             else -> "Online · ${names[0]} +${names.size - 1}"
                         }
                     )
+                } catch (e: java.io.IOException) {
+                    Health(false, "Offline")  // switched off, asleep or not reachable
                 } catch (e: Exception) {
                     Health(false, (e.message ?: "Offline").take(60))
                 }

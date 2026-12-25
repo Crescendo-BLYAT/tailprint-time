@@ -1,6 +1,0 @@
-.venv/
-build/
-dist/
-vendor/*.exe
-installer/Output/
-__pycache__/

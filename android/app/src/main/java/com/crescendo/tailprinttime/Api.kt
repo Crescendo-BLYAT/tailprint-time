@@ -44,6 +44,10 @@ object Api {
         return detail.ifBlank { "HTTP ${r.code}" }
     }
 
+    /** The server's warning when the job is queued but the printer has a problem, else null. */
+    private fun warningOf(r: Response): String? =
+        try { JSONObject(r.body!!.string()).optString("warning").ifBlank { null } } catch (e: Exception) { null }
+
     /** Lists printers. Also doubles as a connection + token test. */
     fun printers(s: Server): PrinterList {
         val req = Request.Builder().url("${base(s)}/printers").header("X-Token", s.token).build()
@@ -55,7 +59,7 @@ object Api {
         }
     }
 
-    fun print(ctx: Context, s: Server, uri: Uri, o: PrintOptions) {
+    fun print(ctx: Context, s: Server, uri: Uri, o: PrintOptions): String? {
         var name = "document"
         var size = -1L
         ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
@@ -95,11 +99,12 @@ object Api {
         val req = Request.Builder().url("${base(s)}/print").header("X-Token", s.token).post(form).build()
         client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw Exception(errorOf(r))
+            return warningOf(r)
         }
     }
 
     /** Sends a ready PDF file (used by the Android print service). */
-    fun printFile(s: Server, file: File, name: String, o: PrintOptions) {
+    fun printFile(s: Server, file: File, name: String, o: PrintOptions): String? {
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("printer", o.printer)
             .addFormDataPart("copies", o.copies.toString())
@@ -112,6 +117,7 @@ object Api {
         val req = Request.Builder().url("${base(s)}/print").header("X-Token", s.token).post(form).build()
         client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw Exception(errorOf(r))
+            return warningOf(r)
         }
     }
 }

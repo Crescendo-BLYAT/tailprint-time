@@ -74,7 +74,7 @@ def build_devices(app, page):
                                                                          padx=16, pady=10)
 
     listing = ctk.CTkScrollableFrame(page, fg_color="transparent")
-    listing.grid(row=3, column=0, sticky="nsew", padx=(18, 18), pady=(0, 6))
+    listing.grid(row=3, column=0, sticky="nsew", padx=(18, 0), pady=(0, 6))  # the scrollbar is the right margin
     listing.grid_columnconfigure(0, weight=1)
     tiles = {k: _tile(k) for k in ("phone", "web", "computer")}
     drawn = [None]
@@ -100,8 +100,7 @@ def build_devices(app, page):
             app.toast("All devices removed. Pair again from the Status page.")
             refresh()
 
-    ctk.CTkButton(old, text="Turn off…", width=96, height=32, corner_radius=16, command=turn_off).grid(
-        row=0, column=1, padx=14)
+    _chip(old, "Turn off…", turn_off).grid(row=0, column=1, padx=14)
     every = _chip(head, "Remove all…", remove_all, width=110)
 
     theme = ctk.ThemeManager.theme["CTkScrollbar"]

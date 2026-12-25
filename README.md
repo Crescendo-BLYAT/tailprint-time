@@ -1,5 +1,5 @@
 <div align="center">
-<img width="512" height="512" alt="logo" src="https://github.com/user-attachments/assets/bf3ef63f-897a-41c9-89d3-b91a0a88fe57" />
+<img width="512" height="512" alt="TailPrint Time logo" src="app/tailprint/assets/logo.png" />
 </div>
 
 # TailPrint Time ☕🖨

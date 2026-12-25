@@ -1,14 +1,20 @@
 name: Build Linux packages
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+  workflow_call: # used by release.yml
+    inputs:
+      version:
+        type: string
+        required: true
 
 jobs:
   deb:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Set the release version
+        if: inputs.version
+        run: python3 .github/scripts/release.py stamp "${{ inputs.version }}"
       - name: Build .deb for amd64, arm64 and armhf
         run: bash app/packaging/linux/build-deb.sh all
       - uses: actions/upload-artifact@v4

@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
-from . import devices, guests, netutil, printers, printing, webprint
+from . import devices, guests, netutil, papersaver, printers, printing, webprint
 from .jobs import Job
 
 log = logging.getLogger("tailprint.api")
@@ -104,6 +104,7 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
     def print_job(request: Request, file: UploadFile = File(...), printer: str = Form(""),
                   copies: int = Form(1), duplex: str = Form(""), mono: bool = Form(False),
                   paper: str = Form(""), pages: str = Form(""), orientation: str = Form(""),
+                  nup: int = Form(1), skip_blank: bool = Form(False),
                   x_token: str = Header(None)):
         guest = auth(x_token)
         name = "".join(c for c in Path(file.filename or "job").name if c.isprintable())[-120:] or "job"
@@ -133,13 +134,16 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
                 record(False, printer, "Content doesn't match the file type")
                 raise HTTPException(415, f"This doesn't look like a real {ext} file")
             copies = max(1, min(copies, guests.MAX_COPIES))
+        if nup not in papersaver.PER_SHEET:
+            record(False, printer, "Bad pages per sheet")
+            raise HTTPException(400, "Pages per sheet must be 1, 2 or 4")
         names, default = shared_printers(guest)
         target = printer or default
         if target not in names:
             record(False, target, "Printer not available")
             raise HTTPException(400, f"Printer '{target}' isn't available on this PC")
         opts = printing.Options(printer=target, copies=copies, duplex=duplex, mono=mono, paper=paper,
-                                pages=pages, orientation=orientation, scale=cfg.get("scale"))
+                                pages=pages, orientation=orientation, scale=cfg.get("scale"), nup=nup, skip_blank=skip_blank)
         if guest and not guests.change_jobs(guest.id, -1):  # taken first, so parallel uploads can't overspend
             raise HTTPException(401, "The guest pass has ended")
         sent = False
@@ -160,6 +164,8 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
             if guest and not sent:  # nothing printed: the guest keeps that print
                 guests.change_jobs(guest.id, 1)
         result = {"status": "sent", "file": name, "printer": target}
+        if nup > 1 or skip_blank:  # an app that gets no answer here knows its server is too old for this
+            result["sheets_saved"] = opts.saved
         problem = printers.problem(target)
         if problem:  # the job is queued, so it's not an error: a retry would print it twice
             result["status"] = "queued"

@@ -68,7 +68,8 @@ def handle(job: str):
             names, default = cl.list_printers(server)
             printer = pr["printer"] if pr["printer"] in names else default
             r = cl.print_file(server, path, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
-                          mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(path), orientation=pr["orientation"])
+                          mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(path), orientation=pr["orientation"],
+                              nup=pr["nup"], skip_blank=pr["skip_blank"])
             msg = f"Sent {path.name} to {printer or 'the default printer'} on {server.name}"
             if r.get("warning"):
                 ActivityLog().add("⚠ " + r["warning"], ok=False)

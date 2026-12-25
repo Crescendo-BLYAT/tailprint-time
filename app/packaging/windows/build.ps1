@@ -47,6 +47,7 @@ Write-Host "==> PyInstaller: Server" -ForegroundColor Cyan
     --collect-submodules uvicorn --collect-submodules anyio `
     --hidden-import pystray._win32 --hidden-import python_multipart `
     --hidden-import win32com.client --hidden-import pythoncom `
+    --collect-all pypdfium2 --collect-all pypdfium2_raw `
     "$here\entry_server_gui.py"
 
 Write-Host "==> PyInstaller: Client" -ForegroundColor Cyan

@@ -12,7 +12,7 @@ import threading
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from . import papers
+from . import papers, papersaver
 from .paths import bundle_dir
 from .util import IS_MAC, IS_WIN, run
 
@@ -41,6 +41,9 @@ class Options:
     pages: str = ""
     orientation: str = ""   # "", "portrait", "landscape"
     scale: str = "fit"      # fit | shrink | none
+    nup: int = 1            # paper saver: 1, 2 or 4 pages on a sheet
+    skip_blank: bool = False
+    saved: int = 0          # set by print_file: sheets of paper the paper saver spared
 
     def sumatra_settings(self, paper: str = "") -> str:
         """`paper`: the option papers.resolve() gave for this printer."""
@@ -218,6 +221,26 @@ def _to_png(src: Path, tmp: Path) -> Path:
     return out
 
 
+# ---------- paper saver ----------
+def _save_paper(work: Path, tmp: Path, opts: Options, asked: Options):
+    """-> (PDF with the pages laid out, the options to print it with). Reports back through asked.saved."""
+    pages = re.sub(r"\s+", "", opts.pages)
+    if pages and not _PAGES_RE.fullmatch(pages):
+        raise PrintError("Bad page range (use e.g. 1-3,5)")
+    out = tmp / "paper-saver.pdf"
+    try:
+        duplex, before, after = papersaver.prepare(work, out, per_sheet=opts.nup, skip_blank=opts.skip_blank,
+                                                   pages=pages, paper=opts.paper, duplex=opts.duplex)
+    except papersaver.Problem as e:
+        raise PrintError(str(e))
+    copies = max(1, min(int(opts.copies), 99))
+    asked.saved = max(0, papersaver.sheets(before, opts.duplex) - papersaver.sheets(after, opts.duplex)) * copies
+    ready = replace(opts, pages="", duplex=duplex, nup=1, skip_blank=False)
+    if opts.nup > 1:
+        ready.orientation = ""  # the sheets are already laid out
+    return out, ready
+
+
 # ---------- main entry ----------
 def print_file(src: Path, opts: Options) -> str:
     """Returns a note for the sender, or "" if the job went out as asked."""
@@ -226,37 +249,33 @@ def print_file(src: Path, opts: Options) -> str:
     ext = src.suffix.lower()
     if ext not in SUPPORTED:
         raise PrintError(f"Can't print '{ext}' files")
+    asked = opts  # the caller's own object: the sheets saved are written back to it
     paper, note = papers.resolve(opts.printer, opts.paper)
     if note and opts.scale == "none":
         opts = replace(opts, scale="shrink")  # full size would cut the page off
-    settings = opts.sumatra_settings(paper) if IS_WIN else ""
-    lp_args = [] if IS_WIN else opts.lp_args(paper)
+    saving = (opts.nup > 1 or opts.skip_blank) and (ext == ".pdf" or ext in OFFICE_EXT | TEXT_EXT)
     with _lock, tempfile.TemporaryDirectory(prefix="tailprint_") as t:
         tmp = Path(t)
-        if not IS_WIN:
-            if ext in OFFICE_EXT:
-                work = _office_to_pdf(src, tmp)
-            elif ext in IMAGE_CONVERT_EXT:
-                work = _to_png(src, tmp)
-            else:
-                work = src
-            if not shutil.which("lp"):
-                raise PrintError("CUPS isn't available on the server (Linux: sudo apt install cups)")
-            run(["lp", "-d", opts.printer, "-n", str(max(1, min(int(opts.copies), 99))), *lp_args, str(work)],
-                timeout=120)
-            return note
         work = src
-        if ext in TEXT_EXT:
-            work = _text_to_pdf(src, tmp, opts)
-        elif ext in OFFICE_EXT:
+        if ext in OFFICE_EXT:
             work = _office_to_pdf(src, tmp)
+        elif ext in TEXT_EXT and (IS_WIN or saving):  # CUPS takes plain text as it is
+            work = _text_to_pdf(src, tmp, opts)
         elif ext in IMAGE_CONVERT_EXT:
             work = _to_png(src, tmp)
+        if saving:
+            work, opts = _save_paper(work, tmp, opts, asked)
+        if not IS_WIN:
+            if not shutil.which("lp"):
+                raise PrintError("CUPS isn't available on the server (Linux: sudo apt install cups)")
+            run(["lp", "-d", opts.printer, "-n", str(max(1, min(int(opts.copies), 99))), *opts.lp_args(paper),
+                 str(work)], timeout=120)
+            return note
         exe = sumatra_path()
         if not exe:
             raise PrintError("Print engine (SumatraPDF) is missing: reinstall TailPrint")
-        run([exe, "-print-to", opts.printer, "-print-settings", settings, "-silent", "-exit-when-done",
-             str(work)], timeout=300)
+        run([exe, "-print-to", opts.printer, "-print-settings", opts.sumatra_settings(paper), "-silent",
+             "-exit-when-done", str(work)], timeout=300)
         return note
 
 

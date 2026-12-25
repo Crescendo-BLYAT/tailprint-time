@@ -5,6 +5,11 @@ release, so write it for the people who install the app. Start each section with
 
 ## 1.4.7
 
+**All apps**
+
+- **Paper saver:** print 2 or 4 pages on one sheet and skip blank pages, with a count of the sheets you saved. It's off
+  until you choose it. Update the print server too.
+
 **Windows and Linux apps**
 
 - A new look for the Server and Client windows: a sidebar with icons, big status cards and rounder buttons.

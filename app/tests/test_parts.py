@@ -1,4 +1,5 @@
 import importlib
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -75,3 +76,9 @@ def test_window_shrinks_only_when_the_screen_is_small():
     ui = pytest.importorskip("tailprint.ui")       # needs Tk, which a headless server may not have
     assert ui.fit_scale(1920, 1200) == 1 and ui.fit_scale(1366, 768) == 1
     assert 0.85 < ui.fit_scale(1280, 720) < 1      # a 1080p screen at 150 %
+
+
+def test_nothing_reloads_the_default_colour_theme():
+    # it would undo tailprint.theme, which restyles CustomTkinter's defaults when it is imported
+    sources = (Path(__file__).parents[1] / "tailprint").glob("*.py")
+    assert [p.name for p in sources if "set_default_color_theme" in p.read_text(encoding="utf-8")] == []

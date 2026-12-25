@@ -72,7 +72,6 @@ def main():
         logging.exception("autostart")
 
     ctk.set_appearance_mode("system")
-    ctk.set_default_color_theme("blue")
     service = PrintService(cfg, jobs)
     app = App(cfg, service, jobs)
     service.on_job = app.on_job

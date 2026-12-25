@@ -86,5 +86,4 @@ def handle(job: str):
     from .client_gui import JobDialog
     import customtkinter as ctk
     ctk.set_appearance_mode("system")
-    ctk.set_default_color_theme("blue")
     JobDialog([str(path)], delete_after=True).mainloop()

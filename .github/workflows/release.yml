@@ -2,6 +2,7 @@ name: Release
 # Builds every app and publishes a GitHub release with the installers.
 # Either press "Run workflow" (releases the top version in CHANGELOG.md) or push a tag such as v1.4.0.
 on:
+  pull_request: # TEMPORARY
   workflow_dispatch:
   push:
     tags: ["v*"]
@@ -91,5 +92,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 .github/scripts/release.py notes "$VERSION" > notes.md
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then cat notes.md; ls -l release; exit 0; fi # TEMPORARY
           gh release create "v$VERSION" release/* --title "TailPrint Time $VERSION" \
             --notes-file notes.md --target "$GITHUB_SHA"

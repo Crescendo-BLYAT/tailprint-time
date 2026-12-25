@@ -74,6 +74,11 @@ def stamp(version):
         sys.exit(f"{path.name}: expected one versionCode, found {count}")
     path.write_bytes(data.encode("utf-8"))
     print(f"versionCode: {code}")
+    path = ROOT / "ios/project.yml"  # the iOS build number goes up with it
+    data, count = re.subn(r'(CURRENT_PROJECT_VERSION: ")\d+', rf"\g<1>{code}", path.read_bytes().decode("utf-8"))
+    if count != 1:
+        sys.exit(f"{path.name}: expected one CURRENT_PROJECT_VERSION, found {count}")
+    path.write_bytes(data.encode("utf-8"))
 
 
 if __name__ == "__main__":

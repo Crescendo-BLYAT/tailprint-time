@@ -6,25 +6,26 @@ import sys
 import time
 import urllib.parse
 
-from . import APP_NAME, LINKS, __version__, guests, logs, netutil, printers, webprint
+from . import APP_NAME, LINKS, __version__, devices, guests, logs, netutil, printers, webprint
 from .config import Config
 from .jobs import JobLog
 from .service import PrintService
 
 
-def _pairing(cfg):
+def _pairing(cfg, token):
     ts = netutil.tailscale_info()
     host = ts.dns or ts.ip or platform.node()
     q = urllib.parse.urlencode({"name": platform.node(), "url": f"{host}:{cfg.get('port')}",
-                                "token": cfg.get("token")})
+                                "token": token})
     return f"tailprint://pair?{q}", host, ts
 
 
 def cmd_info(cfg, args):
-    link, host, ts = _pairing(cfg)
+    token = devices.pairing_token()
+    link, host, ts = _pairing(cfg, token)
     print(f"{APP_NAME} server {__version__}")
     print(f"  Address : {host}:{cfg.get('port')}")
-    print(f"  Token   : {cfg.get('token')}")
+    print(f"  Token   : {token}  (for one new device)")
     print(f"  Network : Tailscale only" + (" + home LAN" if cfg.get("allow_lan") else ""))
     if not ts.installed:
         print("  ! Tailscale isn't installed on this computer (https://tailscale.com/download)")
@@ -32,8 +33,9 @@ def cmd_info(cfg, args):
         print("  ! Tailscale is installed but not connected (sudo tailscale up)")
     print(f"\nPairing link (paste into the client, or scan the QR in the Android app):\n  {link}\n")
     _print_qr(link)
-    print("Print from any browser (iPhone, iPad, Chromebook...), no app needed. This link includes your token:")
-    print(f"  {webprint.link(cfg, cfg.get('token'), host=host)}")
+    print("Print from any browser (iPhone, iPad, Chromebook...), no app needed. This link includes the token:")
+    print(f"  {webprint.link(cfg, token, host=host)}")
+    print("\nEach device keeps the token it paired with, so run `info` again for the next device.")
     return 0
 
 
@@ -145,9 +147,37 @@ def cmd_set(cfg, args):
     return 0
 
 
+def cmd_devices(cfg, args):
+    if args.action == "list":
+        rows = devices.devices()
+        names = netutil.tailscale_info().peers
+        if not rows:
+            print("No devices have connected yet. Pair one with: tailprint-time-server info")
+        for d in rows:
+            name, details = devices.describe(d, names)
+            print(f"{d.id}  {name:<20} {details}")
+        if devices.shared_on():
+            print("\nThe old shared token from an earlier version still works. Pair your devices again, then turn it "
+                  "off with: tailprint-time-server devices remove old")
+        return 0
+    if args.id == "old":
+        devices.turn_off_shared()
+        print("The old shared token no longer works.")
+    elif args.id == "all":
+        devices.remove_all()
+        print("Every device was removed. Pair again with: tailprint-time-server info")
+    elif args.id and devices.remove(args.id):
+        print(f"Removed {args.id}")
+    else:
+        print("Give the id of a device from `devices list` (devices marked 'old shared token' go together: "
+              "`devices remove old`), or 'all'", file=sys.stderr)
+        return 1
+    return 0
+
+
 def cmd_new_token(cfg, args):
-    print("New token:", cfg.regenerate_token())
-    print("Re-pair your phones/clients with the new token (restart the server to apply).")
+    devices.remove_all()
+    print("Every device was removed. Pair again with: tailprint-time-server info")
     return 0
 
 
@@ -178,7 +208,7 @@ def cmd_run(cfg, args):
     while not stop["now"]:
         st = svc.state
         if st == "running" and not announced:
-            link, host, _ = _pairing(cfg)
+            _, host, _ = _pairing(cfg, "")
             print(f"{APP_NAME} server listening on port {cfg.get('port')}  ({host})", flush=True)
             print("Run `tailprint-time-server info` for the token and pairing QR.", flush=True)
             announced = True
@@ -205,6 +235,9 @@ def main(argv=None):
     sp = sub.add_parser("set", help="change a setting: port N | lan on/off | scale fit/shrink/none | awake on/off | debug on/off")
     sp.add_argument("key", choices=["port", "lan", "scale", "awake", "debug"])
     sp.add_argument("value")
+    sp = sub.add_parser("devices", help="list paired devices, or remove one")
+    sp.add_argument("action", nargs="?", choices=["list", "remove"], default="list")
+    sp.add_argument("id", nargs="?", help="device id from the list, 'old' (the old shared token) or 'all'")
     sp = sub.add_parser("guest", help="let a visitor print for a while, without your token")
     sp.add_argument("action", choices=["new", "list", "revoke"])
     sp.add_argument("name", nargs="?", help="who it is for (new), or the pass to revoke")
@@ -212,7 +245,7 @@ def main(argv=None):
     sp.add_argument("--prints", type=int, default=10, help="how many files may be printed (default 10)")
     sp.add_argument("--printer", help="printer to use (default: your default printer)")
     sp.add_argument("--wifi", action="store_true", help="let the guest connect over your home Wi-Fi")
-    sub.add_parser("new-token", help="create a new token")
+    sub.add_parser("new-token", help="remove every paired device")
     sub.add_parser("jobs", help="show recent print jobs")
     sub.add_parser("about", help="version, support and links")
     args = ap.parse_args(argv)
@@ -220,7 +253,7 @@ def main(argv=None):
     cfg = Config()
     handlers = {"run": cmd_run, "info": cmd_info, "printers": cmd_printers,
                 "enable": cmd_enable, "disable": lambda c, a: cmd_enable(c, a, False),
-                "default": cmd_default, "about": cmd_about, "guest": cmd_guest, "set": cmd_set, "new-token": cmd_new_token, "jobs": cmd_jobs}
+                "default": cmd_default, "about": cmd_about, "guest": cmd_guest, "set": cmd_set, "devices": cmd_devices, "new-token": cmd_new_token, "jobs": cmd_jobs}
     return handlers[args.cmd or "run"](cfg, args)
 
 

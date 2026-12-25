@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from tailprint import api, guests, printers, printing
+from tailprint import api, devices, guests, printers, printing
 from tailprint.config import Config
 from tailprint.jobs import JobLog
 
@@ -34,15 +34,15 @@ def send(c, name="a.pdf", data=b"%PDF-1.4", **form):
 
 def test_owner_prints_from_tailscale_only(server):
     cfg, _, printed, client = server
-    assert send(client(token=cfg.get("token"))).status_code == 200
-    assert send(client(WIFI, cfg.get("token"))).status_code == 403
+    assert send(client(token=devices.pairing_token())).status_code == 200
+    assert send(client(WIFI, devices.pairing_token())).status_code == 403
     assert len(printed) == 1
 
 
 def test_page_is_served_on_tailscale_and_has_no_secret(server):
     cfg, _, _, client = server
     r = client().get("/")
-    assert r.status_code == 200 and "TailPrint Time" in r.text and cfg.get("token") not in r.text
+    assert r.status_code == 200 and "TailPrint Time" in r.text and devices.pairing_token() not in r.text
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
     assert client().get("/web/logo.png").status_code == 200
     assert client().get("/web/config.json").status_code == 404
@@ -55,7 +55,7 @@ def test_wifi_pass_opens_wifi_to_its_holder_only(server):
     assert client(WIFI).get("/").status_code == 200
     assert send(client(WIFI, g.token)).status_code == 200
     assert client(WIFI).get("/printers").status_code == 403
-    assert send(client(WIFI, cfg.get("token"))).status_code == 403
+    assert send(client(WIFI, devices.pairing_token())).status_code == 403
     assert send(client(OUTSIDE, g.token)).status_code == 403
     guests.revoke(g.id)
     assert client(WIFI).get("/").status_code == 403
@@ -129,7 +129,7 @@ def test_tailscale_pass_stays_off_wifi_even_when_owner_allows_wifi(server):
     cfg, _, _, client = server
     cfg.set(allow_lan=True)
     assert send(client(WIFI, guests.create().token)).status_code == 403
-    assert send(client(WIFI, cfg.get("token"))).status_code == 200
+    assert send(client(WIFI, devices.pairing_token())).status_code == 200
 
 
 def test_content_must_match_the_name(server):
@@ -155,7 +155,7 @@ def test_guessing_tokens_is_throttled(server):
     for _ in range(guests.MAX_FAILS):
         assert client(token="guess").get("/session").status_code == 401
     assert client(token="guess").get("/session").status_code == 429
-    assert client(token=cfg.get("token")).get("/session").status_code == 200
+    assert client(token=devices.pairing_token()).get("/session").status_code == 200
 
 
 def test_guest_does_not_see_server_errors(server, monkeypatch):

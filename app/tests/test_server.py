@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from tailprint import netutil, printers, printing
+from tailprint import devices, netutil, printers, printing
 from tailprint.api import create_app
 from tailprint.config import Config
 from tailprint.jobs import JobLog
@@ -16,8 +16,10 @@ def server(monkeypatch):
     monkeypatch.setattr(printing, "print_file", lambda src, opts: printed.append((src.suffix, opts)))
     app = create_app(cfg, JobLog())
 
-    def client(ip="100.64.0.1", token=None):
-        return TestClient(app, client=(ip, 1234), headers={"X-Token": token or cfg.get("token")})
+    mine = devices.pairing_token()
+
+    def client(ip="100.64.0.1", token=None, agent="okhttp/4.12.0"):
+        return TestClient(app, client=(ip, 1234), headers={"X-Token": token or mine, "User-Agent": agent})
     return cfg, client, printed
 
 

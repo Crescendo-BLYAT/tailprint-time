@@ -4,7 +4,7 @@ import threading
 import customtkinter as ctk
 import qrcode
 
-from . import firewall, guests, webprint
+from . import devices, firewall, guests, webprint
 from .util import IS_WIN
 
 GREY = ("gray35", "gray65")
@@ -33,8 +33,7 @@ def build_guests(app, page):
     ctk.CTkLabel(own, text="For your own iPhone, iPad or Chromebook on Tailscale. No app needed.",
                  text_color=GREY).grid(row=1, column=0, sticky="w", padx=16, pady=(0, 12))
     ctk.CTkButton(own, text="Show code", width=110,
-                  command=lambda: show(webprint.link(app.cfg, app.cfg.get("token"), host=app._host()),
-                                       "Your own devices. This code contains your token, so don't share it.")
+                  command=lambda: show_own()
                   ).grid(row=0, column=1, rowspan=2, padx=16)
 
     new = ctk.CTkFrame(box)
@@ -66,7 +65,16 @@ def build_guests(app, page):
     copy = ctk.CTkButton(result, text="Copy link", width=110)
     copy.grid(row=1, column=1, sticky="nw", pady=(0, 16))
 
+    own_token = [None]   # set while the code for your own devices is on screen
+
+    def show_own():
+        token = devices.pairing_token()
+        show(webprint.link(app.cfg, token, host=app._host()),
+             "Your own device. The code contains a token for it, so don't share it.")
+        own_token[0] = token
+
     def show(url, caption):
+        own_token[0] = None
         qr = qrcode.QRCode(box_size=6, border=2)
         qr.add_data(url)
         qr.make(fit=True)
@@ -126,5 +134,7 @@ def build_guests(app, page):
 
     def tick():
         refresh()
+        if own_token[0] and own_token[0] != devices.pairing_token():
+            show_own()  # that code now belongs to the device that used it
         page.after(3000, tick)
     tick()

@@ -10,10 +10,11 @@ import customtkinter as ctk
 import qrcode
 from PIL import Image
 
-from . import (APP_NAME, SERVER_NAME, __version__, autostart, background, firewall, logs, netutil,
+from . import (APP_NAME, SERVER_NAME, __version__, autostart, background, devices, firewall, logs, netutil,
                printers, printing)
 from .paths import asset, data_dir
 from .about_ui import build_about
+from .device_ui import build_devices
 from .guest_ui import build_guests
 from .tray import Tray
 from .util import IS_MAC, IS_WIN, notify, open_path
@@ -27,7 +28,7 @@ def f(size=14, bold=False):
 
 
 class App(ctk.CTk):
-    NAV = [("status", "Status"), ("printers", "Printers"), ("guests", "Guests & web"),
+    NAV = [("status", "Status"), ("printers", "Printers"), ("devices", "Devices"), ("guests", "Guests & web"),
            ("activity", "Activity"), ("settings", "Settings"),
            ("about", "About ☕")]
 
@@ -44,7 +45,7 @@ class App(ctk.CTk):
 
         self.title(SERVER_NAME)
         self.geometry("900x640")
-        self.minsize(760, 560)
+        self.minsize(760, 600)
         self.after(250, self._set_icon)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -82,6 +83,7 @@ class App(ctk.CTk):
         self._build_activity(self.pages["activity"])
         self._build_settings(self.pages["settings"])
         build_guests(self, self.pages["guests"])
+        build_devices(self, self.pages["devices"])
         build_about(self.pages["about"], "Server")
 
         self.toast_lbl = ctk.CTkLabel(self, text="", anchor="w", text_color=GREY)
@@ -171,9 +173,10 @@ class App(ctk.CTk):
         left = ctk.CTkFrame(conn, fg_color="transparent")
         left.grid(row=0, column=0, sticky="nsew", padx=16, pady=16)
         ctk.CTkLabel(left, text="Connect your phone", font=f(17, True)).pack(anchor="w")
-        ctk.CTkLabel(left, justify="left", anchor="w", wraplength=420, text_color=GREY,
+        ctk.CTkLabel(left, justify="left", anchor="w", wraplength=270, text_color=GREY,
                      text="In the TailPrint Time Android app tap “Scan QR from computer”, or type the address "
-                          "and token below. Your phone needs Tailscale turned on.").pack(anchor="w", pady=(4, 12))
+                          "and token below. Your phone needs Tailscale turned on. Each device gets its own token, "
+                          "so the code changes once one has connected.").pack(anchor="w", pady=(4, 12))
         self.addr_var, self.token_var = ctk.StringVar(), ctk.StringVar()
         for label, var, secret in (("Address", self.addr_var, False), ("Token", self.token_var, True)):
             row = ctk.CTkFrame(left, fg_color="transparent")
@@ -215,7 +218,7 @@ class App(ctk.CTk):
 
     def _pair_link(self):
         q = urllib.parse.urlencode({"name": platform.node(), "url": f"{self._host()}:{self.cfg.get('port')}",
-                                    "token": self.cfg.get("token")})
+                                    "token": devices.pairing_token()})
         return f"tailprint://pair?{q}"
 
     def _refresh_status(self):
@@ -227,7 +230,7 @@ class App(ctk.CTk):
         self.status_lbl.configure(text=text)
         self.toggle_btn.configure(text="Stop" if st in ("running", "starting") else "Start")
         self.addr_var.set(f"{self._host()}:{port}")
-        self.token_var.set(self.cfg.get("token"))
+        self.token_var.set(devices.pairing_token())
 
         link = self._pair_link()
         if link != self._qr_link:
@@ -398,8 +401,6 @@ class App(ctk.CTk):
         row = ctk.CTkFrame(box, fg_color="transparent")
         row.grid(row=9, column=0, columnspan=2, sticky="w", padx=16, pady=(10, 16))
         ctk.CTkButton(row, text="Save", width=90, command=self.save_settings).pack(side="left", padx=(0, 8))
-        ctk.CTkButton(row, text="New token…", width=110, fg_color="gray40", hover_color="gray30",
-                      command=self.new_token).pack(side="left", padx=(0, 8))
         if IS_WIN:
             ctk.CTkButton(row, text="Fix firewall", width=110, fg_color="gray40", hover_color="gray30",
                           command=self.fix_firewall).pack(side="left", padx=(0, 8))
@@ -447,12 +448,6 @@ class App(ctk.CTk):
             messagebox.showinfo(APP_NAME, "After approving, also turn on “Run unattended” in Tailscale "
                                           "(tray icon → Preferences), or Tailscale stays off until you sign in.")
         self.after(8000, lambda: self.bg_var.set(background.enabled()))  # show what really happened
-
-    def new_token(self):
-        if messagebox.askyesno(APP_NAME, "Create a new token? Phones already paired will need to scan the "
-                                            "QR code again."):
-            self.cfg.regenerate_token()
-            self.toast("New token created. Re-pair your phone.")
 
     def fix_firewall(self):
         if not IS_WIN:

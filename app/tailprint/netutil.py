@@ -3,7 +3,7 @@ import json
 import os
 import shutil
 import socket
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .util import run
@@ -31,6 +31,7 @@ class TailscaleInfo:
     running: bool = False
     ip: str = ""
     dns: str = ""
+    peers: dict = field(default_factory=dict)   # Tailscale address -> computer name
 
 
 def tailscale_exe():
@@ -69,6 +70,10 @@ def tailscale_info() -> TailscaleInfo:
             me = data.get("Self") or {}
             info.ip = next((i for i in me.get("TailscaleIPs") or [] if "." in i), "")
             info.dns = (me.get("DNSName") or "").rstrip(".")
+            for peer in (data.get("Peer") or {}).values():
+                name = (peer.get("DNSName") or "").split(".")[0] or peer.get("HostName") or ""
+                for ip in peer.get("TailscaleIPs") or []:
+                    info.peers[ip] = name
         except Exception:
             pass
     if not info.ip:

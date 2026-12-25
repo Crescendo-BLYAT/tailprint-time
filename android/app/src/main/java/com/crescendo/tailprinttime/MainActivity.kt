@@ -20,6 +20,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -39,6 +41,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var addCard: TextView
     private lateinit var printSwitch: MaterialSwitch
     private lateinit var printState: TextView
+    private lateinit var swipe: SwipeRefreshLayout
+    private var headerOffset = 0
+    private var healthRound = 0
     private val health = HashMap<String, Health>()
     private var lastCollapsed: Boolean? = null
 
@@ -59,6 +64,14 @@ class MainActivity : AppCompatActivity() {
         val content = findViewById<View>(R.id.content)
         val heroFade = findViewById<View>(R.id.heroFade)
 
+        // Pull down to check the servers again, only once the header is fully open and the page is at the top.
+        val scroll = findViewById<NestedScrollView>(R.id.scroll)
+        swipe = findViewById(R.id.swipe)
+        swipe.setColorSchemeResources(R.color.accent)
+        swipe.setProgressBackgroundColorSchemeResource(R.color.card_bg)
+        swipe.setOnChildScrollUpCallback { _, _ -> headerOffset != 0 || scroll.canScrollVertically(-1) }
+        swipe.setOnRefreshListener { refreshHealth() }
+
         // the logo header is a square, as wide as the screen; the fade covers its lower part
         val width = resources.displayMetrics.widthPixels
         collapsing.layoutParams.height = width
@@ -68,11 +81,13 @@ class MainActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = bars.top }
             collapsing.minimumHeight = dp(56) + bars.top
+            swipe.setProgressViewOffset(false, bars.top - dp(40), bars.top + dp(24))  // below the status bar
             content.updatePadding(bottom = bars.bottom + dp(32))
             insets
         }
 
         appbar.addOnOffsetChangedListener { ab, offset ->
+            headerOffset = offset
             val range = ab.totalScrollRange.coerceAtLeast(1)
             val frac = (-offset.toFloat() / range).coerceIn(0f, 1f)
             titleBox.alpha = ((frac - 0.55f) / 0.35f).coerceIn(0f, 1f)
@@ -198,10 +213,14 @@ class MainActivity : AppCompatActivity() {
         addCard.text = if (servers.isEmpty()) "＋  Add your first server" else "＋  Add another server"
     }
 
+    /** Asks every server at once, so one that is off doesn't hold up the others. */
     private fun refreshHealth() {
         val list = Prefs.servers(this)
-        Thread {
-            for (s in list) {
+        val round = ++healthRound  // answers from an earlier check are dropped
+        var pending = list.size    // only touched on the UI thread
+        if (pending == 0) swipe.isRefreshing = false
+        for (s in list) {
+            Thread {
                 val h = try {
                     val names = Api.printers(s).names
                     Health(
@@ -215,10 +234,14 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     Health(false, (e.message ?: "Offline").take(60))
                 }
-                health[s.url] = h
-                runOnUiThread { if (!isFinishing) renderServers() }
-            }
-        }.start()
+                runOnUiThread {
+                    if (round != healthRound || isFinishing) return@runOnUiThread
+                    health[s.url] = h
+                    renderServers()
+                    if (--pending == 0) swipe.isRefreshing = false
+                }
+            }.start()
+        }
     }
 
     private fun showServerSheet(existing: Server?) {
@@ -258,6 +281,7 @@ class MainActivity : AppCompatActivity() {
                     health.remove(target.url)
                     sheet.dismiss()
                     renderServers()
+                    refreshHealth()
                 }
                 .setNegativeButton("Cancel", null)
                 .show()

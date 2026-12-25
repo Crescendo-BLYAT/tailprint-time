@@ -6,6 +6,7 @@ struct HomeView: View {
     @ObservedObject var store: Store
     @Binding var job: Job?
 
+    @Environment(\.scenePhase) private var phase
     @State private var status: [String: String] = [:]
     @State private var adding = false
     @State private var importing = false
@@ -70,6 +71,7 @@ struct HomeView: View {
             }
             .refreshable { await check() }
             .task(id: store.servers) { await check() }
+            .onChange(of: phase) { if $0 == .active { Task { await check() } } }
             .sheet(isPresented: $adding) { AddServerView(store: store) }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .image, .plainText, .rtf, .data],
                           allowsMultipleSelection: true) { result in

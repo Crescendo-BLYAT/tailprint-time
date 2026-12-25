@@ -129,12 +129,14 @@ The installer isn't signed by Apple, so macOS blocks it the first time: System S
 Package name: `com.crescendo.tailprinttime`. (It's a new app id: uninstall older TailPrint builds and pair again.)
 Install the APK, open TailPrint Time → **Scan QR from computer**. Then in any app: Share → TailPrint Time.
 
+Pull down on the main screen to check again whether your servers are online.
+
 You can share PDFs, pictures, Word, Excel and PowerPoint documents, OpenDocument files (`.odt`, `.ods`, `.odp`) and `.txt` files. Text you select and share prints too. Office and OpenDocument files need LibreOffice or Microsoft Office on the server.
 
 ## iPhone and iPad
 Needs iOS 16 or later and Tailscale on the device. The `.ipa` isn't signed and isn't on the App Store. To install it, sign it with your own Apple ID, for example with [Sideloadly](https://sideloadly.io) on a Windows PC or Mac with the device plugged in. With a free Apple ID it stops working after 7 days and has to be installed again. TestFlight needs a paid Apple Developer account.
 
-Open the app, add your server (scan the QR or paste the pairing link), then print from any app with Share → TailPrint Time. If the Share sheet screen asks for the server again, paste the pairing link there once.
+Open the app, add your server (scan the QR or paste the pairing link), then print from any app with Share → TailPrint Time. Server status updates when you come back to the app, and you can pull down to check again. If the Share sheet screen asks for the server again, paste the pairing link there once.
 
 ## Security
 The server only accepts Tailscale addresses (100.64.0.0/10) and needs the token on every request.

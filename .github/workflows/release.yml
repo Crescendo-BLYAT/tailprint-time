@@ -1,9 +1,11 @@
 name: Release
 # Builds every app and publishes a GitHub release with the installers.
-# Either press "Run workflow" (releases the top version in CHANGELOG.md) or push a tag such as v1.4.0.
+# Runs when a new version at the top of CHANGELOG.md reaches main. "Run workflow" and a tag such as v1.4.0 work too.
 on:
   workflow_dispatch:
   push:
+    branches: [main]
+    paths: [CHANGELOG.md]
     tags: ["v*"]
 
 permissions:
@@ -18,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
     steps:
       - uses: actions/checkout@v4
       - name: Pick the version and check the changelog
@@ -25,38 +28,55 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          SIGNING_KEY_SET: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           version=$(python3 .github/scripts/release.py version "$TAG")
           if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # an edit to an old changelog entry is fine; asking for that release again is not
+            if [ "$GITHUB_EVENT_NAME" = push ] && [ -z "$TAG" ]; then
+              echo "v$version is already released, nothing to do." >> "$GITHUB_STEP_SUMMARY"
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "::error::v$version is already released. Add a newer version at the top of CHANGELOG.md."
             exit 1
           fi
+          if [ "$SIGNING_KEY_SET" != true ]; then
+            echo "::error::Not releasing: add the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets (Settings, Secrets and variables, Actions), then run Release again."
+            exit 1
+          fi
+          echo "release=true" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Releasing v$version" >> "$GITHUB_STEP_SUMMARY"
 
   windows:
     needs: prepare
+    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/build-windows.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
   linux:
     needs: prepare
+    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/build-linux.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
   macos:
     needs: prepare
+    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/build-macos.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
   android:
     needs: prepare
+    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/build-android.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
     secrets: inherit
   ios:
     needs: prepare
+    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/build-ios.yml
     with:
       version: ${{ needs.prepare.outputs.version }}

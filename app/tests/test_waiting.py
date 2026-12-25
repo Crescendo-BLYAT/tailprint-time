@@ -111,7 +111,7 @@ def test_reverse_backs_and_page_range(server, tmp_path):
     cfg.set(flip_reverse=["L310"])
     me = paired(client)
     reply = send(me, pdf(tmp_path / "a.pdf", 6), duplex="short", by_hand="true", pages="2-5").json()
-    assert "bottom of the page" in reply["instructions"]
+    assert "other end of the paper" in reply["instructions"]
     me.post(f"/waiting/{reply['id']}/continue")
     assert printed[0][0] == [2, 4] and printed[1][0] == [5, 3]
 

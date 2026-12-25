@@ -843,7 +843,7 @@ class JobDialog(ctk.CTk):
         self.q = queue.Queue()
         self.busy = False
         self.title("TailPrint Time · Print")
-        fixed_window(self, 540, 610)
+        fixed_window(self, 580, 610)
         self.after(250, lambda: _set_window_icon(self))
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(3, weight=1)     # keeps the buttons at the bottom
@@ -888,7 +888,7 @@ class JobDialog(ctk.CTk):
         btns.grid_columnconfigure(1, weight=1)
         ctk.CTkButton(btns, text="Cancel", width=100, **QUIET,
                       command=self.destroy).grid(row=0, column=0)
-        self.print_btn = GoButton(btns, "Print", self._go, width=380)
+        self.print_btn = GoButton(btns, "Print", self._go, width=420)
         self.print_btn.grid(row=0, column=1, sticky="e", padx=(12, 0))
 
         pr = self.cfg.prefs()

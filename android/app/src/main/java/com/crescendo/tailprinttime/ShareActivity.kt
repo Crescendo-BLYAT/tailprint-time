@@ -28,6 +28,11 @@ class ShareActivity : AppCompatActivity() {
     private val paperLabels = listOf("Printer default") + Papers.all.map { it.label }
     private val paperValues = listOf("") + Papers.all.map { it.name }
 
+    private val nupLabels = listOf("1 page", "2 pages", "4 pages")
+    private val nupValues = listOf(1, 2, 4)
+
+    private lateinit var nupSpinner: Spinner
+    private lateinit var skipBlank: CheckBox
     private lateinit var serverSpinner: Spinner
     private lateinit var printerSpinner: Spinner
     private lateinit var duplexSpinner: Spinner
@@ -80,6 +85,9 @@ class ShareActivity : AppCompatActivity() {
         mono = findViewById(R.id.mono)
         status = findViewById(R.id.status)
         printBtn = findViewById(R.id.print)
+        nupSpinner = findViewById(R.id.nupSpinner)
+        skipBlank = findViewById(R.id.skipBlank)
+        nupSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, nupLabels)
 
         duplexSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, duplexLabels)
         paperSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, paperLabels)
@@ -125,27 +133,36 @@ class ShareActivity : AppCompatActivity() {
             duplex = duplexValues[duplexSpinner.selectedItemPosition],
             mono = mono.isChecked,
             paper = paperValues[paperSpinner.selectedItemPosition],
-            pages = pages.text.toString().trim()
+            pages = pages.text.toString().trim(),
+            nup = nupValues[nupSpinner.selectedItemPosition],
+            skipBlank = skipBlank.isChecked
         )
         printBtn.isEnabled = false
 
         Thread {
             try {
                 var warning: String? = null
+                var saved = 0
+                fun note(sent: Sent) {
+                    warning = sent.warning ?: warning
+                    saved += sent.saved
+                    if (sent.saved > 0) Prefs.addSheetsSaved(this, sent.saved)
+                }
                 text?.let {
                     runOnUiThread { status.text = "Sending…" }
-                    warning = Api.printText(s, it, opts)
+                    note(Api.printText(s, it, opts))
                 }
                 uris.forEachIndexed { i, uri ->
                     runOnUiThread { status.text = "Sending ${i + 1}/${uris.size}…" }
-                    warning = Api.print(this, s, uri, opts) ?: warning
+                    note(Api.print(this, s, uri, opts))
                 }
                 runOnUiThread {
                     val w = warning
                     if (w != null) {
                         status.text = "⚠️ $w" // stays on screen; the job is queued, so printing again would double it
                     } else {
-                        Toast.makeText(this, "Sent to printer ✅", Toast.LENGTH_SHORT).show()
+                        val done = if (saved > 0) "Sent ✅ ${Prefs.savedText(saved)}" else "Sent to printer ✅"
+                        Toast.makeText(this, done, Toast.LENGTH_SHORT).show()
                         finish()
                     }
                 }

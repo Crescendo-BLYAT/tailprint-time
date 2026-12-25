@@ -11,6 +11,7 @@ It is built with the software below, each under its own license.
 | Uvicorn, qrcode, psutil | BSD | https://pypi.org/project/uvicorn/ , https://pypi.org/project/qrcode/ , https://pypi.org/project/psutil/ |
 | python-multipart, requests | Apache 2.0 | https://pypi.org/project/python-multipart/ , https://pypi.org/project/requests/ |
 | Pillow | MIT-CMU | https://pypi.org/project/pillow/ |
+| pypdfium2, with Google's PDFium inside | Apache 2.0 or BSD | https://pypi.org/project/pypdfium2/ |
 | pystray | LGPLv3 | https://pypi.org/project/pystray/ |
 | pywin32 (Windows only) | PSF | https://pypi.org/project/pywin32/ |
 | Python runtime and PyInstaller bootloader (packaged builds) | PSF; GPL with a bootloader exception | https://www.python.org , https://pyinstaller.org |

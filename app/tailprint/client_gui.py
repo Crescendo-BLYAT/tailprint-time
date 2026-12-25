@@ -26,6 +26,7 @@ COLORS = {"ok": "#2fa84f", "warn": "#d9a400", "off": "#8a8a8a", "bad": "#d64545"
 DUPLEX = {"Single-sided": "", "Two-sided (long edge)": "long", "Two-sided (short edge)": "short"}
 PAPER = {"Printer default": "", **{text: name for name, text, *_ in papers.PAPERS}}
 ORIENT = {"Automatic": "", "Portrait": "portrait", "Landscape": "landscape"}
+PER_SHEET = {"1 page": 1, "2 pages": 2, "4 pages": 4}
 
 
 def f(size=14, bold=False):
@@ -48,7 +49,7 @@ def _set_window_icon(win):
 
 
 class OptionsPanel(ctk.CTkFrame):
-    """copies / sides / paper / orientation / black & white"""
+    """copies / sides / paper / orientation / black & white / paper saver"""
 
     def __init__(self, parent, on_change=None):
         super().__init__(parent, fg_color="transparent")
@@ -67,8 +68,13 @@ class OptionsPanel(ctk.CTkFrame):
         ctk.CTkLabel(self, text="Orientation").grid(row=1, column=2, padx=(24, 10), pady=6, sticky="w")
         self.orient = ctk.CTkOptionMenu(self, values=list(ORIENT), command=lambda _: self.on_change())
         self.orient.grid(row=1, column=3, sticky="ew", padx=(0, 14), pady=6)
+        ctk.CTkLabel(self, text="Per sheet").grid(row=2, column=0, padx=(14, 10), pady=6, sticky="w")
+        self.nup = ctk.CTkOptionMenu(self, values=list(PER_SHEET), command=lambda _: self.on_change())
+        self.nup.grid(row=2, column=1, sticky="ew", pady=6)
+        self.skip_blank = ctk.CTkSwitch(self, text="Skip blank pages", command=lambda: self.on_change())
+        self.skip_blank.grid(row=2, column=3, sticky="w", pady=6)
         self.mono = ctk.CTkSwitch(self, text="Black & white", command=lambda: self.on_change())
-        self.mono.grid(row=2, column=1, columnspan=3, sticky="w", pady=(6, 14))
+        self.mono.grid(row=3, column=1, columnspan=3, sticky="w", pady=(6, 14))
 
     def load(self, p: dict):
         self.copies.delete(0, "end")
@@ -76,7 +82,9 @@ class OptionsPanel(ctk.CTkFrame):
         self.duplex.set(_key(DUPLEX, p.get("duplex", "")))
         self.paper.set(_key(PAPER, p.get("paper", "")))
         self.orient.set(_key(ORIENT, p.get("orientation", "")))
+        self.nup.set(_key(PER_SHEET, p.get("nup", 1)))
         (self.mono.select if p.get("mono") else self.mono.deselect)()
+        (self.skip_blank.select if p.get("skip_blank") else self.skip_blank.deselect)()
 
     def values(self) -> dict:
         try:
@@ -84,7 +92,8 @@ class OptionsPanel(ctk.CTkFrame):
         except ValueError:
             raise cl.ClientError("Copies must be a number")
         return dict(copies=copies, duplex=DUPLEX[self.duplex.get()], mono=bool(self.mono.get()),
-                    paper=PAPER[self.paper.get()], orientation=ORIENT[self.orient.get()])
+                    paper=PAPER[self.paper.get()], orientation=ORIENT[self.orient.get()],
+                    nup=PER_SHEET[self.nup.get()], skip_blank=bool(self.skip_blank.get()))
 
 
 # ====================================================================== main window
@@ -236,6 +245,8 @@ class ClientApp(ctk.CTk):
 
         ctk.CTkButton(p, text="Print a test page", width=170, command=self.print_test_page).grid(
             row=5, column=0, sticky="w", padx=24, pady=14)
+        self.saved_lbl = ctk.CTkLabel(p, text="", text_color=GREY, anchor="w")
+        self.saved_lbl.grid(row=6, column=0, sticky="w", padx=24)
 
     def _refresh_status(self):
         servers = self.cfg.servers()
@@ -262,6 +273,8 @@ class ClientApp(ctk.CTk):
                 self.dot.configure(text_color=COLORS["bad"])
                 self.status_lbl.configure(text="Can't reach your server")
                 self.status_sub.configure(text=self.health[bad[0]][1])
+        saved = cl.ClientConfig().data.get("sheets_saved")  # fresh: the tray helper counts too
+        self.saved_lbl.configure(text=f"🌱 {cl.saved_text(saved)} with the paper saver" if saved else "")
         # destination
         pr = self.cfg.prefs()
         try:
@@ -796,14 +809,16 @@ class JobDialog(ctk.CTk):
         files = list(self.files)
 
         def work():
-            warning = ""
+            warning, saved = "", 0
             for i, fp in enumerate(files, 1):
                 self.q.put(("status", f"Sending {i}/{len(files)}: {Path(fp).name}…"))
                 try:
                     job = opts
                     if self.delete_after and not opts["paper"]:  # from the virtual printer: its page size
                         job = {**opts, "paper": papers.from_pdf(fp)}
-                    warning = cl.print_file(s, fp, **job).get("warning") or warning
+                    r = cl.print_file(s, fp, **job)
+                    warning = r.get("warning") or warning
+                    saved += r.get("sheets_saved", 0)
                 except cl.ClientError as e:
                     self.activity.add(f"✘ {Path(fp).name}: {e}", ok=False)
                     self.q.put(("done", False, f"✘ {Path(fp).name}: {e}"))
@@ -813,7 +828,7 @@ class JobDialog(ctk.CTk):
                 self.q.put(("done", True, "⚠ " + warning))
                 return
             self.activity.add(f"✔ Sent {len(files)} file(s) to {opts['printer'] or 'the default printer'} on {s.name}")
-            self.q.put(("done", True, "✔ Sent"))
+            self.q.put(("done", True, f"✔ Sent · {cl.saved_text(saved)}" if saved else "✔ Sent"))
         threading.Thread(target=work, daemon=True).start()
 
     def poll(self):
@@ -843,7 +858,7 @@ class JobDialog(ctk.CTk):
                         if msg[2].startswith("⚠"):  # leave the warning on screen; don't send it again
                             self.print_btn.configure(state="disabled")
                         else:
-                            self.after(700, self.destroy)
+                            self.after(2000 if "saved" in msg[2] else 700, self.destroy)
                             return
         except queue.Empty:
             pass

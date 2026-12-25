@@ -23,8 +23,13 @@ data class PrintOptions(
     val duplex: String = "",      // "", "long", "short"
     val mono: Boolean = false,
     val paper: String = "",       // "", "a4", "letter", ...
-    val pages: String = ""        // e.g. "1-3,5"
+    val pages: String = "",       // e.g. "1-3,5"
+    val nup: Int = 1,             // paper saver: 1, 2 or 4 pages on a sheet
+    val skipBlank: Boolean = false
 )
+
+/** The server's warning when the job is queued but something needs a look, and the sheets of paper saved. */
+data class Sent(val warning: String?, val saved: Int = 0)
 
 data class PrinterList(val names: List<String>, val default: String)
 
@@ -48,9 +53,15 @@ object Api {
         return detail.ifBlank { "HTTP ${r.code}" }
     }
 
-    /** The server's warning when the job is queued but the printer has a problem, else null. */
-    private fun warningOf(r: Response): String? =
-        try { JSONObject(r.body!!.string()).optString("warning").ifBlank { null } } catch (e: Exception) { null }
+    private fun sentOf(r: Response, s: Server, o: PrintOptions): Sent {
+        val json = try { JSONObject(r.body!!.string()) } catch (e: Exception) { return Sent(null) }
+        var warning = json.optString("warning").ifBlank { null }
+        if ((o.nup > 1 || o.skipBlank) && !json.has("sheets_saved")) {
+            warning = "${s.name} runs an older TailPrint Time, so the paper saver wasn't used. " +
+                "Update it there. ${warning.orEmpty()}".trim()
+        }
+        return Sent(warning, json.optInt("sheets_saved", 0))
+    }
 
     /** Lists printers. Also doubles as a connection + token test. */
     fun printers(s: Server): PrinterList {
@@ -63,7 +74,7 @@ object Api {
         }
     }
 
-    fun print(ctx: Context, s: Server, uri: Uri, o: PrintOptions): String? {
+    fun print(ctx: Context, s: Server, uri: Uri, o: PrintOptions): Sent {
         var name = "document"
         var size = -1L
         ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
@@ -107,14 +118,14 @@ object Api {
     }
 
     /** Sends shared text that isn't a file (a selection, a note) as a .txt file. */
-    fun printText(s: Server, text: String, o: PrintOptions): String? =
+    fun printText(s: Server, text: String, o: PrintOptions): Sent =
         send(s, "shared-text.txt", text.toRequestBody("text/plain; charset=utf-8".toMediaTypeOrNull()), o)
 
     /** Sends a ready PDF file (used by the Android print service). */
     fun printFile(s: Server, file: File, name: String, o: PrintOptions): String? =
-        send(s, name, file.asRequestBody("application/pdf".toMediaTypeOrNull()), o)
+        send(s, name, file.asRequestBody("application/pdf".toMediaTypeOrNull()), o).warning
 
-    private fun send(s: Server, name: String, body: RequestBody, o: PrintOptions): String? {
+    private fun send(s: Server, name: String, body: RequestBody, o: PrintOptions): Sent {
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("printer", o.printer)
             .addFormDataPart("copies", o.copies.toString())
@@ -122,12 +133,14 @@ object Api {
             .addFormDataPart("mono", o.mono.toString())
             .addFormDataPart("paper", o.paper)
             .addFormDataPart("pages", o.pages)
+            .addFormDataPart("nup", o.nup.toString())
+            .addFormDataPart("skip_blank", o.skipBlank.toString())
             .addFormDataPart("file", name, body)
             .build()
         val req = Request.Builder().url("${base(s)}/print").header("X-Token", s.token).post(form).build()
         client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw Exception(errorOf(r))
-            return warningOf(r)
+            return sentOf(r, s, o)
         }
     }
 }

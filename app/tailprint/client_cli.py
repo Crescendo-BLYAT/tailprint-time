@@ -72,11 +72,12 @@ def cmd_print(cfg, a):
     for f in a.files:
         try:
             r = cl.print_file(s, f, a.printer or "", a.copies, a.duplex or "", a.mono, a.paper or "",
-                              a.pages or "", a.orientation or "")
+                              a.pages or "", a.orientation or "", a.per_sheet, a.skip_blank)
             if r.get("warning"):
                 print(f"⚠ {f}: {r['warning']}")
             else:
-                print(f"✔ {f} -> {r.get('printer', '')}")
+                saved = f"  ({cl.saved_text(r['sheets_saved'])})" if r.get("sheets_saved") else ""
+                print(f"✔ {f} -> {r.get('printer', '')}{saved}")
         except cl.ClientError as e:
             failed += 1
             print(f"✘ {f}: {e}", file=sys.stderr)
@@ -161,6 +162,8 @@ def main(argv=None):
     sp.add_argument("--paper", type=_paper, help="paper size: a4, letter, legal, f4, ... or WIDTHxHEIGHTmm")
     sp.add_argument("--pages", help="page range, e.g. 1-3,5")
     sp.add_argument("--orientation", choices=["portrait", "landscape"])
+    sp.add_argument("--per-sheet", type=int, choices=[1, 2, 4], default=1, help="paper saver: pages on one sheet")
+    sp.add_argument("--skip-blank", action="store_true", help="paper saver: leave out blank pages")
 
     a = ap.parse_args(argv)
     cfg = cl.ClientConfig()

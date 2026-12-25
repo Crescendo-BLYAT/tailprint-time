@@ -90,9 +90,12 @@ class Agent:
             names, default = cl.list_printers(server)
             printer = pr["printer"] if pr["printer"] in names else default
             r = cl.print_file(server, job, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
-                          mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(job), orientation=pr["orientation"])
+                          mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(job), orientation=pr["orientation"],
+                          nup=pr["nup"], skip_blank=pr["skip_blank"])
             job.unlink(missing_ok=True)
             msg = f"Sent to {printer or 'the default printer'} on {server.name}"
+            if r.get("sheets_saved"):
+                msg += f" · {cl.saved_text(r['sheets_saved'])}"
             log.info(msg)
             if r.get("warning"):
                 self.activity.add("⚠ " + r["warning"], ok=False)

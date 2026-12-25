@@ -32,8 +32,9 @@ ios/        the iPhone and iPad app (SwiftUI)
 Windows and Android installers are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases).
 
 **Mac, iPhone/iPad and Linux (including Raspberry Pi) packages are paused** to save build costs: new releases don't include
-them. Their source code is here (`app/`, `ios/`), and releases published before the pause still have their files.
-On Linux you can build the package yourself: `bash app/packaging/linux/build-deb.sh`.
+them, and there's no download for them at the moment. Their source code is here (`app/`, `ios/`), so you can build them
+yourself: `bash app/packaging/linux/build-deb.sh` on Linux, `bash app/packaging/macos/build.sh` on a Mac, and
+`bash ios/build.sh` (on a Mac) for iPhone and iPad.
 
 ## Build on GitHub (costs Actions minutes)
 **Actions** → pick a workflow → **Run workflow**:
@@ -122,7 +123,8 @@ The Server and Client windows have a fixed size and no scrollbars; long lists mo
 
 ## Linux (Ubuntu, Debian, Mint, Raspberry Pi OS...)
 ```bash
-sudo apt install ./tailprint-time_1.4.2_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
+bash app/packaging/linux/build-deb.sh amd64             # Raspberry Pi: arm64 (64-bit OS) or armhf (32-bit OS)
+sudo apt install ./app/dist/deb/tailprint-time_*_amd64.deb
 ```
 (Needs internet during install: it sets up its own Python environment in /opt/tailprint-time.
  Raspberry Pi OS Lite: `sudo apt install --no-install-recommends ./file.deb` skips the GUI libraries.)
@@ -152,7 +154,7 @@ Linux server needs CUPS (`sudo apt install cups`) with your printer added (http:
 Word/Excel/PowerPoint need LibreOffice. With ufw: `sudo ufw allow in on tailscale0 to any port 8631`.
 
 ## macOS
-Pick the `.pkg` for your Mac (Apple menu → About This Mac: "Apple M…" is apple-silicon). It installs **TailPrint Time Server** and **TailPrint Time Client** into Applications, plus the `tailprint-time` and `tailprint-time-server` commands.
+Build the `.pkg` on your Mac with `bash app/packaging/macos/build.sh` (it lands in `app/dist/macos/pkg/`). It installs **TailPrint Time Server** and **TailPrint Time Client** into Applications, plus the `tailprint-time` and `tailprint-time-server` commands.
 The installer isn't signed by Apple, so macOS blocks it the first time: System Settings → Privacy & Security → **Open Anyway**.
 
 - **Server**: open the app, scan the QR from your phone. Closing the window leaves it running in the menu bar. Allow incoming connections if macOS asks. The Mac has to be awake to print.
@@ -168,7 +170,7 @@ Pull down on the main screen to check again whether your servers are online.
 You can share PDFs, pictures, Word, Excel and PowerPoint documents, OpenDocument files (`.odt`, `.ods`, `.odp`) and `.txt` files. Text you select and share prints too. Office and OpenDocument files need LibreOffice or Microsoft Office on the server.
 
 ## iPhone and iPad
-Needs iOS 16 or later and Tailscale on the device. The `.ipa` isn't signed and isn't on the App Store. To install it, sign it with your own Apple ID, for example with [Sideloadly](https://sideloadly.io) on a Windows PC or Mac with the device plugged in. With a free Apple ID it stops working after 7 days and has to be installed again. TestFlight needs a paid Apple Developer account.
+Needs iOS 16 or later and Tailscale on the device. There's no download for it at the moment: `bash ios/build.sh` on a Mac makes the `.ipa`, which isn't signed and isn't on the App Store. To install it, sign it with your own Apple ID, for example with [Sideloadly](https://sideloadly.io) on a Windows PC or Mac with the device plugged in. With a free Apple ID it stops working after 7 days and has to be installed again. TestFlight needs a paid Apple Developer account.
 
 Open the app, add your server (scan the QR or paste the pairing link), then print from any app with Share → TailPrint Time. Server status updates when you come back to the app, and you can pull down to check again. If the Share sheet screen asks for the server again, paste the pairing link there once.
 

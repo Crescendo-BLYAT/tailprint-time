@@ -7,13 +7,12 @@ import sys
 import threading
 import time
 from datetime import datetime
-from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from . import client as cl
-from . import spool
+from . import logs, spool
 from .client_activity import ActivityLog
-from .paths import asset, data_dir
+from .paths import asset
 
 try:
     import pystray
@@ -22,6 +21,14 @@ except Exception:  # no tray backend (e.g. tests on Linux)
     pystray = None
 
 log = logging.getLogger("tailprint.agent")
+
+
+def _sync_log():
+    """Follow the client app's "Save a debug log" switch, also while running."""
+    try:
+        logs.apply(cl.ClientConfig().data.get("debug_log"), "agent.log")
+    except OSError:
+        pass
 
 
 def spawn_gui(job: Path):
@@ -112,6 +119,7 @@ class Agent:
         self.cleanup()
         while not self.stop_event.is_set():
             try:
+                _sync_log()
                 job = self.next_job()
                 if job:
                     self.handle(job)
@@ -201,9 +209,6 @@ def main():
     if sys.stderr is None:
         sys.stderr = open(os.devnull, "w")
     _dpi_aware()
-    handler = RotatingFileHandler(data_dir() / "agent.log", maxBytes=200_000, backupCount=1, encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-    logging.getLogger("tailprint").addHandler(handler)
-    logging.getLogger("tailprint").setLevel(logging.INFO)
+    _sync_log()
     log.info("agent started")
     Agent().run()

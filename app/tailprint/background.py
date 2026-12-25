@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 
+from . import logs
 from .paths import bundle_dir, data_dir
 from .util import IS_WIN, NO_WINDOW
 
@@ -69,6 +70,7 @@ def run(poll=2.0, stop=lambda: False):
     from .service import PrintService
 
     service = None
+    logs.apply(Config().get("debug_log"), "background.log")
     log.info("background server started")
     while not stop():
         try:
@@ -80,7 +82,9 @@ def run(poll=2.0, stop=lambda: False):
             elif service is None or service.state in ("stopped", "error"):
                 if service:
                     log.warning("server stopped: %s", service.error)
-                service = PrintService(Config(), JobLog())  # re-read what the app may have changed
+                cfg = Config()                              # re-read what the app may have changed
+                logs.apply(cfg.get("debug_log"), "background.log")
+                service = PrintService(cfg, JobLog())
                 service.start()
         except Exception:
             log.exception("background loop")

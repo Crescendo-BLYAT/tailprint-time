@@ -1,6 +1,8 @@
 """Window behaviour shared by the Server and Client: one fixed size, and no scrollbars anywhere."""
 import customtkinter as ctk
 
+from .util import IS_WIN
+
 WIDTH, HEIGHT = 920, 640        # of the main windows, before the system's display scaling
 _MARGIN_W, _MARGIN_H = 20, 90   # room for the window frame, title bar and taskbar
 
@@ -10,14 +12,26 @@ def fit_scale(screen_w: float, screen_h: float, width=WIDTH, height=HEIGHT) -> f
     return min(1.0, (screen_w - _MARGIN_W) / width, (screen_h - _MARGIN_H) / height)
 
 
+def screen_size(win):
+    """The main screen in real pixels, to be divided by the display scaling once."""
+    if IS_WIN:
+        # Tk measured the screen before CustomTkinter made the program DPI aware, so what it says is
+        # already divided by the scaling. Windows itself now answers in real pixels.
+        import ctypes
+        metrics = ctypes.windll.user32.GetSystemMetrics
+        return metrics(0), metrics(1)
+    return win.winfo_screenwidth(), win.winfo_screenheight()
+
+
 def fixed_window(win, width=WIDTH, height=HEIGHT):
     """Call before adding widgets. On a screen too small for the window, everything is drawn smaller."""
     dpi = ctk.ScalingTracker.get_window_scaling(win)
-    scale = fit_scale(win.winfo_screenwidth() / dpi, win.winfo_screenheight() / dpi, width, height)
+    screen_w, screen_h = screen_size(win)
+    scale = fit_scale(screen_w / dpi, screen_h / dpi, width, height)
+    win.geometry(f"{width}x{height}")   # first: rescaling keeps the size the window has
     if scale < 1:
         ctk.set_widget_scaling(scale)
         ctk.set_window_scaling(scale)
-    win.geometry(f"{width}x{height}")
     win.resizable(False, False)
 
 
@@ -36,9 +50,10 @@ class Scroll(ctk.CTkScrollableFrame):
     def top(self):
         self._parent_canvas.yview_moveto(0)
 
-    def bottom(self):
+    def reveal(self, widget):
+        """Scrolls so that this direct child is at the top (or as near as the list allows)."""
         self.update_idletasks()
-        self._parent_canvas.yview_moveto(1)
+        self._parent_canvas.yview_moveto(widget.winfo_y() / max(1, self.winfo_reqheight()))
 
 
 def scroll_keys(app):

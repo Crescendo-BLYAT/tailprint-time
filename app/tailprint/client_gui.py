@@ -208,7 +208,7 @@ class ClientApp(ctk.CTk):
         self.dot.grid(row=0, column=0, rowspan=2, padx=(16, 8), pady=14)
         self.status_lbl = ctk.CTkLabel(card, text="", font=f(16, True), anchor="w")
         self.status_lbl.grid(row=0, column=1, sticky="sw", pady=(12, 0))
-        self.status_sub = ctk.CTkLabel(card, text="", text_color=GREY, anchor="w")
+        self.status_sub = ctk.CTkLabel(card, text="", text_color=GREY, anchor="w", justify="left", wraplength=450)
         self.status_sub.grid(row=1, column=1, sticky="nw", pady=(0, 12))
         ctk.CTkButton(card, text="Refresh", width=90, command=self.check_servers).grid(row=0, column=2, rowspan=2, padx=16)
 

@@ -307,9 +307,10 @@ class App(ctk.CTk):
             info = ctk.CTkFrame(row, fg_color="transparent")
             info.grid(row=0, column=0, sticky="w", padx=12, pady=10)
             title = pr.name + ("   (virtual)" if pr.virtual else "")
-            ctk.CTkLabel(info, text=title, font=f(15, True), anchor="w").pack(anchor="w")
+            ctk.CTkLabel(info, text=title, font=f(15, True), anchor="w", justify="left",
+                         wraplength=330).pack(anchor="w")
             ctk.CTkLabel(info, text=f"{pr.driver or 'Unknown driver'}  ·  {pr.port}  ·  {pr.status}",
-                         text_color=GREY, anchor="w").pack(anchor="w")
+                         text_color=GREY, anchor="w", justify="left", wraplength=330).pack(anchor="w")
             var = ctk.BooleanVar(value=self.cfg.printer_enabled(pr.name, pr.virtual))
             ctk.CTkSwitch(row, text="On phone", variable=var, width=100,
                           command=lambda n=pr.name, v=var: self.set_enabled(n, v.get())).grid(row=0, column=1, padx=8)

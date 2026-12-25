@@ -53,7 +53,7 @@ def build_guests(app, page):
     prints.set("10 prints")
     prints.grid(row=2, column=3, padx=(4, 16))
     wifi = ctk.CTkSwitch(new, text="Guest connects over my home Wi-Fi" +
-                                   (" (Windows may ask to open the firewall)" if IS_WIN else ""))
+                                   (" (Windows may ask about the firewall)" if IS_WIN else ""))
     wifi.select()
     wifi.grid(row=3, column=0, columnspan=3, sticky="w", padx=16, pady=12)
 
@@ -86,7 +86,7 @@ def build_guests(app, page):
         copy.configure(command=lambda: app.copy(url, "Link copied"))
         result.grid(row=2, column=0, sticky="ew", padx=12, pady=6)
         if reveal:
-            page.after(50, box.bottom)   # the code is under the form: bring it into view
+            page.after(50, lambda: box.reveal(result))   # the code is under the form: bring it into view
 
     listing = ctk.CTkFrame(box, fg_color="transparent")
     listing.grid(row=3, column=0, sticky="ew", padx=12)

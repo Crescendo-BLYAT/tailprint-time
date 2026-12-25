@@ -1,6 +1,6 @@
 ; Inno Setup 6 script: builds TailPrintTime-Setup-x.y.z.exe  (Server + Client, pick during setup)
 #define MyAppName "TailPrint Time"
-#define MyAppVersion "1.3.1"
+#define MyAppVersion "1.4.0"
 #define ServerExe "TailPrintTimeServer.exe"
 #define ClientExe "TailPrintTimeClient.exe"
 

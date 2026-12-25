@@ -166,3 +166,8 @@ Home Wi-Fi access is off by default (Settings, or `tailprint-time-server set lan
 ## Support ☕
 Free to use. If it saves you a trip to the printer, you can buy me a coffee:
 [Ko-fi](https://ko-fi.com/coffeetime_with_crescendo) · [PayPal](https://paypal.me/CrescendoCoffeeTime) · [Reddit u/Crescendo_BLYAT](https://www.reddit.com/user/Crescendo_BLYAT/)
+
+## License
+TailPrint Time is free software under the [GNU General Public License v3.0 or later](LICENSE). You can use, change and
+share it; if you share a changed version, you must share its source under the same license.
+[THIRD-PARTY.md](THIRD-PARTY.md) lists what it is built with.

@@ -69,3 +69,9 @@ def test_only_one_app_holds_the_lock():
     assert held and background.app_is_open()
     held.close()
     assert not background.app_is_open()
+
+
+def test_window_shrinks_only_when_the_screen_is_small():
+    ui = pytest.importorskip("tailprint.ui")       # needs Tk, which a headless server may not have
+    assert ui.fit_scale(1920, 1200) == 1 and ui.fit_scale(1366, 768) == 1
+    assert 0.85 < ui.fit_scale(1280, 720) < 1      # a 1080p screen at 150 %

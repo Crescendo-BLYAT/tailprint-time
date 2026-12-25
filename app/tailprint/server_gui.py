@@ -17,6 +17,7 @@ from .about_ui import build_about
 from .device_ui import build_devices
 from .guest_ui import build_guests
 from .tray import Tray
+from .ui import Scroll, fixed_window, scroll_keys
 from .util import IS_MAC, IS_WIN, notify, open_path
 
 GREY = ("gray35", "gray65")
@@ -44,8 +45,7 @@ class App(ctk.CTk):
         self.tray = None
 
         self.title(SERVER_NAME)
-        self.geometry("900x640")
-        self.minsize(760, 600)
+        fixed_window(self)
         self.after(250, self._set_icon)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -86,10 +86,11 @@ class App(ctk.CTk):
         build_devices(self, self.pages["devices"])
         build_about(self.pages["about"], "Server")
 
-        self.toast_lbl = ctk.CTkLabel(self, text="", anchor="w", text_color=GREY)
+        self.toast_lbl = ctk.CTkLabel(self, text="", anchor="w", justify="left", wraplength=650, text_color=GREY)
         self.toast_lbl.grid(row=1, column=1, sticky="ew", padx=24, pady=(0, 8))
 
         self.show("status")
+        scroll_keys(self)
         self.protocol("WM_DELETE_WINDOW", self.hide_window)
         self.tray = Tray(self.cmds.put) if IS_WIN or IS_MAC else None  # Linux: no tray (use the systemd service)
         self.tray_ok = bool(self.tray and self.tray.start())
@@ -111,6 +112,7 @@ class App(ctk.CTk):
             pass
 
     def show(self, key):
+        self.current = key
         self.pages[key].tkraise()
         for k, b in self.nav_btns.items():
             b.configure(fg_color=("gray80", "gray25") if k == key else "transparent")
@@ -173,7 +175,7 @@ class App(ctk.CTk):
         left = ctk.CTkFrame(conn, fg_color="transparent")
         left.grid(row=0, column=0, sticky="nsew", padx=16, pady=16)
         ctk.CTkLabel(left, text="Connect your phone", font=f(17, True)).pack(anchor="w")
-        ctk.CTkLabel(left, justify="left", anchor="w", wraplength=270, text_color=GREY,
+        ctk.CTkLabel(left, justify="left", anchor="w", wraplength=400, text_color=GREY,
                      text="In the TailPrint Time Android app tap “Scan QR from computer”, or type the address "
                           "and token below. Your phone needs Tailscale turned on. Each device gets its own token, "
                           "so the code changes once one has connected.").pack(anchor="w", pady=(4, 12))
@@ -276,7 +278,7 @@ class App(ctk.CTk):
                           "x-apple.systempreferences:com.apple.Print-Scan-Settings.extension" if IS_MAC else
                           "http://localhost:631/admin")).pack(side="right", padx=(6, 0))
         ctk.CTkButton(top, text="Refresh", width=80, command=self.load_printers).pack(side="right")
-        self.printer_list = ctk.CTkScrollableFrame(p)
+        self.printer_list = Scroll(p)
         self.printer_list.grid(row=2, column=0, sticky="nsew", padx=24, pady=(0, 12))
         self.printer_list.grid_columnconfigure(0, weight=1)
         self.default_var = ctk.StringVar(value=self.cfg.get("default_printer"))
@@ -344,9 +346,11 @@ class App(ctk.CTk):
         p.grid_columnconfigure(0, weight=1)
         p.grid_rowconfigure(1, weight=1)
         ctk.CTkLabel(p, text="Activity", font=f(26, True)).grid(row=0, column=0, sticky="w", padx=24, pady=(20, 8))
-        self.log_box = ctk.CTkTextbox(p, font=ctk.CTkFont(family="Consolas" if IS_WIN else "Menlo" if IS_MAC else "DejaVu Sans Mono", size=13), wrap="none")
+        self.log_box = ctk.CTkTextbox(p, font=ctk.CTkFont(family="Consolas" if IS_WIN else "Menlo" if IS_MAC else "DejaVu Sans Mono", size=13), wrap="word",
+                                      activate_scrollbars=False)
         self.log_box.grid(row=1, column=0, sticky="nsew", padx=24, pady=(0, 16))
         self.log_box.configure(state="disabled")
+        self.log_box.bind("<Button-1>", lambda e: self.log_box.focus_set())  # so the arrow keys scroll it
 
     def _render_jobs(self):
         self._jobs_version = self.jobs.version

@@ -5,6 +5,7 @@ import customtkinter as ctk
 import qrcode
 
 from . import devices, firewall, guests, webprint
+from .ui import Scroll
 from .util import IS_WIN
 
 GREY = ("gray35", "gray65")
@@ -21,7 +22,7 @@ def build_guests(app, page):
     page.grid_rowconfigure(1, weight=1)
     ctk.CTkLabel(page, text="Guests & web", font=_font(26, True)).grid(row=0, column=0, sticky="w",
                                                                        padx=24, pady=(20, 8))
-    box = ctk.CTkScrollableFrame(page, fg_color="transparent")
+    box = Scroll(page)
     box.grid(row=1, column=0, sticky="nsew", padx=12)
     box.grid_columnconfigure(0, weight=1)
 
@@ -67,13 +68,13 @@ def build_guests(app, page):
 
     own_token = [None]   # set while the code for your own devices is on screen
 
-    def show_own():
+    def show_own(reveal=True):
         token = devices.pairing_token()
         show(webprint.link(app.cfg, token, host=app._host()),
-             "Your own device. The code contains a token for it, so don't share it.")
+             "Your own device. The code contains a token for it, so don't share it.", reveal)
         own_token[0] = token
 
-    def show(url, caption):
+    def show(url, caption, reveal=True):
         own_token[0] = None
         qr = qrcode.QRCode(box_size=6, border=2)
         qr.add_data(url)
@@ -84,6 +85,8 @@ def build_guests(app, page):
         text.configure(text=caption)
         copy.configure(command=lambda: app.copy(url, "Link copied"))
         result.grid(row=2, column=0, sticky="ew", padx=12, pady=6)
+        if reveal:
+            page.after(50, box.bottom)   # the code is under the form: bring it into view
 
     listing = ctk.CTkFrame(box, fg_color="transparent")
     listing.grid(row=3, column=0, sticky="ew", padx=12)
@@ -135,6 +138,6 @@ def build_guests(app, page):
     def tick():
         refresh()
         if own_token[0] and own_token[0] != devices.pairing_token():
-            show_own()  # that code now belongs to the device that used it
+            show_own(reveal=False)  # that code now belongs to the device that used it
         page.after(3000, tick)
     tick()

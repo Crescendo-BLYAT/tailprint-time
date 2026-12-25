@@ -5,6 +5,7 @@ import customtkinter as ctk
 from PIL import Image, ImageDraw
 
 from . import APP_NAME, devices
+from .ui import Scroll
 
 GREY = ("#70707F", "#9696A6")
 CARD = ("#FFFFFF", "#18181E")
@@ -73,8 +74,8 @@ def build_devices(app, page):
                  wraplength=350, text_color=("#8A4B08", "#FFB86B")).grid(row=0, column=0, sticky="w",
                                                                          padx=16, pady=10)
 
-    listing = ctk.CTkScrollableFrame(page, fg_color="transparent")
-    listing.grid(row=3, column=0, sticky="nsew", padx=(18, 0), pady=(0, 6))  # the scrollbar is the right margin
+    listing = Scroll(page)
+    listing.grid(row=3, column=0, sticky="nsew", padx=18, pady=(0, 6))
     listing.grid_columnconfigure(0, weight=1)
     tiles = {k: _tile(k) for k in ("phone", "web", "computer")}
     drawn = [None]
@@ -102,17 +103,6 @@ def build_devices(app, page):
 
     _chip(old, "Turn off…", turn_off).grid(row=0, column=1, padx=14)
     every = _chip(head, "Remove all…", remove_all, width=110)
-
-    theme = ctk.ThemeManager.theme["CTkScrollbar"]
-    bar, bar_hover = theme["button_color"], theme["button_hover_color"]
-    blank = app.cget("fg_color")
-
-    def fit_scrollbar():  # only drawn when the list is longer than the page
-        long = listing.winfo_reqheight() > listing._parent_canvas.winfo_height() > 1
-        listing.configure(scrollbar_button_color=bar if long else blank,
-                          scrollbar_button_hover_color=bar_hover if long else blank)
-        if not long:
-            listing._parent_canvas.yview_moveto(0)
 
     def add_card(i, d, name, details):
         card = ctk.CTkFrame(listing, fg_color=CARD, corner_radius=20)
@@ -159,7 +149,6 @@ def build_devices(app, page):
     def tick():
         try:
             refresh()
-            fit_scrollbar()  # the page may not have had its size yet when the list was drawn
         finally:
             page.after(2000, tick)
     tick()

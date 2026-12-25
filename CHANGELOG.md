@@ -20,6 +20,7 @@ release, so write it for the people who install the app. Start each section with
 - The whole TailPrint Time sign now shows on the home screen: the fade into the page starts below it.
 - When you scroll down, the top bar now has a solid background, so its title and the clock no longer sit on the logo.
 - The share screen's button, boxes and check mark are now the app's blue.
+- On the share screen, **Print** stays in view in wide windows and with the phone sideways.
 - On the share screen, **Pages** has its own row, so its example is no longer cut off.
 - Works properly in Samsung DeX, landscape and split screen: in a wide window the logo sits beside your servers, and resizing keeps what you were typing.
 - Keyboard and mouse: **F5** or **Ctrl+R** checks your servers again, **Enter** saves a server, and buttons light up under the pointer.
@@ -28,6 +29,13 @@ release, so write it for the people who install the app. Start each section with
 
 - Linux packages are back: `amd64` for PCs, `arm64` and `armhf` for Raspberry Pi. **Nobody has tried them on a real
   Linux computer or Raspberry Pi yet**, so please report what happens.
+
+**The project**
+
+- The donation links are now checked in the tests and release scripts, so they only change with the developer's approval.
+
+**Updating from 1.4.3 or older:** pair each device again, then on the server's **Devices** page click
+**Turn off…** to retire the old shared token. Devices you paired before keep printing until you do.
 
 ## 1.4.5
 

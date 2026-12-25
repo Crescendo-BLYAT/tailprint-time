@@ -5,10 +5,11 @@ import customtkinter as ctk
 import qrcode
 
 from . import devices, firewall, guests, webprint
+from .theme import SUB, WARN, GoButton, header
 from .ui import Scroll
 from .util import IS_WIN
 
-GREY = ("gray35", "gray65")
+GREY = SUB
 HOURS = {"1 hour": 1, "4 hours": 4, "1 day": 24, "1 week": 168}
 PRINTS = ["3", "10", "25", "100"]
 
@@ -20,8 +21,7 @@ def _font(size, bold=False):
 def build_guests(app, page):
     page.grid_columnconfigure(0, weight=1)
     page.grid_rowconfigure(1, weight=1)
-    ctk.CTkLabel(page, text="Guests & web", font=_font(26, True)).grid(row=0, column=0, sticky="w",
-                                                                       padx=24, pady=(20, 8))
+    header(page, "Guests & web", row=0, column=0, pady=(18, 6))
     box = Scroll(page)
     box.grid(row=1, column=0, sticky="nsew", padx=12)
     box.grid_columnconfigure(0, weight=1)
@@ -119,7 +119,7 @@ def build_guests(app, page):
                 row=0, column=0, sticky="w", padx=16, pady=10)
             ctk.CTkButton(card, text="Show code", width=90, command=lambda x=g: show_pass(x)).grid(row=0, column=1,
                                                                                                    padx=4)
-            ctk.CTkButton(card, text="End", width=60, fg_color="gray40", hover_color="#b03030",
+            ctk.CTkButton(card, text="End", width=60, **WARN,
                           command=lambda x=g: revoke(x)).grid(row=0, column=2, padx=(4, 12))
 
     def create():
@@ -133,7 +133,7 @@ def build_guests(app, page):
         show_pass(g)
         refresh()
 
-    ctk.CTkButton(new, text="Create pass", command=create).grid(row=3, column=3, padx=(4, 16), pady=12)
+    GoButton(new, "Create pass", create, width=120, height=36).grid(row=3, column=3, padx=(4, 16), pady=12)
 
     def tick():
         refresh()

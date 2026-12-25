@@ -36,7 +36,9 @@ Inter / system sans. Titles 20-22 sp bold, body 15-17 sp, captions 12-13 sp. Cor
 - Support card: the neon coffee cup.
 
 ## Desktop (CustomTkinter)
-Sidebar layout: logo, app name + role (Server / Client), nav buttons, version at the bottom; pages are simple
-rounded frames; toast line at the bottom; About page with logo buttons. Windows have one fixed size (920×640, drawn
-smaller on a screen it doesn't fit) and never show a scrollbar: a list that outgrows its space uses `ui.Scroll` (mouse
-wheel, touchpad, arrow and Page keys).
+Shared with Attendance Time. `app/tailprint/theme.py` holds it and restyles CustomTkinter's defaults, so plain widgets
+already match. Page #F4F4FB / #000, cards #FFF / #18181D with 22 dp corners. Sidebar: the neon sign, pages with icon
+tiles (the open one is a card with a gradient tile), app name and version at the bottom. Status pages lead with a big
+card, the main action is a cyan-to-blue pill (`GoButton`), other buttons are soft blue (small), quiet grey or warn.
+Windows have one fixed size (920×640, drawn smaller on a screen it doesn't fit) and never show a scrollbar: a list
+that outgrows its space uses `ui.Scroll` (mouse wheel, touchpad, arrow and Page keys).

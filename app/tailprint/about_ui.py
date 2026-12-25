@@ -6,14 +6,14 @@ from PIL import Image
 
 from . import APP_NAME, LINKS, __version__
 from .paths import asset
+from .theme import SUB, header
 
-GREY = ("gray35", "gray65")
+GREY = SUB
 
 
 def build_about(page, subtitle: str):
     page.grid_columnconfigure(0, weight=1)
-    ctk.CTkLabel(page, text="About", font=ctk.CTkFont(size=26, weight="bold")).grid(
-        row=0, column=0, sticky="w", padx=24, pady=(20, 8))
+    header(page, "About", row=0, column=0, pady=(18, 8))
     card = ctk.CTkFrame(page)
     card.grid(row=1, column=0, sticky="ew", padx=24, pady=6)
     card.grid_columnconfigure(1, weight=1)

@@ -5,12 +5,11 @@ import customtkinter as ctk
 from PIL import Image, ImageDraw
 
 from . import APP_NAME, devices
+from .theme import CARD, QUIET, SUB, TEXT, header
 from .ui import Scroll
 
-GREY = ("#70707F", "#9696A6")
-CARD = ("#FFFFFF", "#18181E")
-TEXT = ("#181820", "#F5F5FA")
-CHIP = ("#E7E4EF", "#26262E")
+GREY = SUB
+CHIP = QUIET["fg_color"]
 RED = "#F25C6A"
 
 
@@ -59,9 +58,7 @@ def _chip(parent, text, command=None, width=96):
 def build_devices(app, page):
     page.grid_columnconfigure(0, weight=1)
     page.grid_rowconfigure(3, weight=1)
-    head = ctk.CTkFrame(page, fg_color="transparent")
-    head.grid(row=0, column=0, sticky="ew", padx=24, pady=(20, 2))
-    ctk.CTkLabel(head, text="Devices", font=_font(26, True)).pack(side="left")
+    head = header(page, "Devices", row=0, column=0, pady=(18, 2))
     count = ctk.CTkLabel(head, text="", font=_font(13, True), fg_color=CHIP, corner_radius=12, height=24)
     ctk.CTkLabel(page, text="Remove one and it can't print until you pair it again.",
                  text_color=GREY, justify="left", anchor="w", wraplength=500).grid(row=1, column=0, sticky="w",

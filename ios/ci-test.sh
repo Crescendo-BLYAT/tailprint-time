@@ -5,12 +5,20 @@ cd "$(dirname "$0")"
 export XDG_CONFIG_HOME="$PWD/build/server-config"
 python3 -m venv build/server-venv
 build/server-venv/bin/pip install -q -r ../app/requirements-linux.txt
-sudo lpadmin -p SmokePrinter -E -v socket://127.0.0.1:9 -P ../app/packaging/linux/cups/tailprint.ppd
+# a pretend printer that accepts whatever it's sent (an unreachable one would make the server warn)
+python3 -c '
+import socketserver
+class Sink(socketserver.BaseRequestHandler):
+    def handle(self):
+        while self.request.recv(65536): pass
+socketserver.ThreadingTCPServer(("127.0.0.1", 9100), Sink).serve_forever()' &
+sink=$!
+sudo lpadmin -p SmokePrinter -E -v socket://127.0.0.1:9100 -P ../app/packaging/linux/cups/tailprint.ppd
 server() { (cd ../app && ../ios/build/server-venv/bin/python -m tailprint.server_cli "$@"); }
 server default SmokePrinter
 server run > build/server.log 2>&1 &
 pid=$!
-trap 'kill $pid' EXIT
+trap 'kill $pid $sink' EXIT
 for _ in $(seq 30); do nc -z 127.0.0.1 8631 && break; sleep 1; done
 token="$(python3 -c 'import json,os;print(json.load(open(os.environ["XDG_CONFIG_HOME"]+"/tailprint-time/config.json"))["token"])')"
 export TEST_RUNNER_TP_PAIR="tailprint://pair?name=Laptop&url=127.0.0.1:8631&token=$token"

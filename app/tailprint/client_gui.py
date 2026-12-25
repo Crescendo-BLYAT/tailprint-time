@@ -286,7 +286,11 @@ class ClientApp(ctk.CTk):
                 printer = prefs["printer"] if prefs["printer"] in names else default
                 png = Path(tempfile.gettempdir()) / "tailprint_client_test.png"
                 testpage.make_png(printer or "(default)", png, via=f"{platform.node()} (client)")
-                cl.print_file(s, png, printer=printer)
+                warning = cl.print_file(s, png, printer=printer).get("warning")
+                if warning:
+                    self.activity.add("⚠ " + warning, ok=False)
+                    self.q.put(("toast", warning))
+                    return
                 self.activity.add(f"✔ Test page sent to {printer or 'the default printer'} on {s.name}")
                 self.q.put(("toast", f"Test page sent to {printer or s.name} ✔"))
             except cl.ClientError as e:
@@ -775,14 +779,19 @@ class JobDialog(ctk.CTk):
         files = list(self.files)
 
         def work():
+            warning = ""
             for i, fp in enumerate(files, 1):
                 self.q.put(("status", f"Sending {i}/{len(files)}: {Path(fp).name}…"))
                 try:
-                    cl.print_file(s, fp, **opts)
+                    warning = cl.print_file(s, fp, **opts).get("warning") or warning
                 except cl.ClientError as e:
                     self.activity.add(f"✘ {Path(fp).name}: {e}", ok=False)
                     self.q.put(("done", False, f"✘ {Path(fp).name}: {e}"))
                     return
+            if warning:
+                self.activity.add("⚠ " + warning, ok=False)
+                self.q.put(("done", True, "⚠ " + warning))
+                return
             self.activity.add(f"✔ Sent {len(files)} file(s) to {opts['printer'] or 'the default printer'} on {s.name}")
             self.q.put(("done", True, "✔ Sent"))
         threading.Thread(target=work, daemon=True).start()
@@ -811,8 +820,11 @@ class JobDialog(ctk.CTk):
                                     Path(fp).unlink()
                                 except OSError:
                                     pass
-                        self.after(700, self.destroy)
-                        return
+                        if msg[2].startswith("⚠"):  # leave the warning on screen; don't send it again
+                            self.print_btn.configure(state="disabled")
+                        else:
+                            self.after(700, self.destroy)
+                            return
         except queue.Empty:
             pass
         self.after(200, self.poll)

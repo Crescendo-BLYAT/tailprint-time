@@ -64,7 +64,10 @@ def cmd_print(cfg, a):
         try:
             r = cl.print_file(s, f, a.printer or "", a.copies, a.duplex or "", a.mono, a.paper or "",
                               a.pages or "", a.orientation or "")
-            print(f"✔ {f} -> {r.get('printer', '')}")
+            if r.get("warning"):
+                print(f"⚠ {f}: {r['warning']}")
+            else:
+                print(f"✔ {f} -> {r.get('printer', '')}")
         except cl.ClientError as e:
             failed += 1
             print(f"✘ {f}: {e}", file=sys.stderr)

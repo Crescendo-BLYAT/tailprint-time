@@ -143,7 +143,8 @@ enum API {
         return try JSONDecoder().decode(Printers.self, from: data)
     }
 
-    static func send(_ file: PrintFile, to s: Server, _ o: PrintOptions) async throws {
+    /// Returns the server's warning when the job is queued but the printer has a problem.
+    static func send(_ file: PrintFile, to s: Server, _ o: PrintOptions) async throws -> String? {
         let boundary = "tailprint-\(UUID().uuidString)"
         var body = Data()
         func add(_ text: String) { body.append(Data(text.utf8)) }
@@ -163,5 +164,6 @@ enum API {
         r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         let (data, response) = try await URLSession.shared.upload(for: r, from: body)
         try check(data, response)
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["warning"] as? String
     }
 }

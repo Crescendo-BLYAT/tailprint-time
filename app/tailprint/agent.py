@@ -82,13 +82,17 @@ class Agent:
             server = cfg.find(pr["server"] or None)
             names, default = cl.list_printers(server)
             printer = pr["printer"] if pr["printer"] in names else default
-            cl.print_file(server, job, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
+            r = cl.print_file(server, job, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
                           mono=pr["mono"], paper=pr["paper"], orientation=pr["orientation"])
             job.unlink(missing_ok=True)
             msg = f"Sent to {printer or 'the default printer'} on {server.name}"
             log.info(msg)
-            self.activity.add("✔ " + msg)
-            self.notify("Printed ✔", msg)
+            if r.get("warning"):
+                self.activity.add("⚠ " + r["warning"], ok=False)
+                self.notify("Check the printer", r["warning"])
+            else:
+                self.activity.add("✔ " + msg)
+                self.notify("Printed ✔", msg)
         except Exception as e:
             log.exception("auto send failed")
             self.activity.add(f"✘ Couldn't send: {e}", ok=False)

@@ -43,6 +43,7 @@ Write-Host "==> PyInstaller: Server" -ForegroundColor Cyan
 & $py -m PyInstaller @common --name TailPrintTimeServer --icon "$app\tailprint\assets\icon.ico" `
     --distpath "$app\dist\server" --workpath "$app\build\server" `
     --add-data "$app\vendor;vendor" `
+    --add-data "$here\scripts;scripts" `
     --collect-submodules uvicorn --collect-submodules anyio `
     --hidden-import pystray._win32 --hidden-import python_multipart `
     --hidden-import win32com.client --hidden-import pythoncom `

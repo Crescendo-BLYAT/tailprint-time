@@ -12,6 +12,7 @@ DEFAULTS = {
     "start_with_windows": True,
     "start_minimized": True,
     "notifications": True,
+    "keep_awake": True,            # don't let the computer sleep while the server runs
     "scale": "fit",                # fit | shrink | none
 }
 

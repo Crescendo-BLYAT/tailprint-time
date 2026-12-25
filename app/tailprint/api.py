@@ -18,21 +18,41 @@ log = logging.getLogger("tailprint.api")
 def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
     app = FastAPI(title="TailPrint", docs_url=None, redoc_url=None, openapi_url=None)
 
+    throttle = guests.Throttle()
+
+    def refuse(status, text):
+        return JSONResponse({"detail": text}, status_code=status)
+
     @app.middleware("http")
-    async def ip_guard(request: Request, call_next):
+    async def guard(request: Request, call_next):
+        """Everything here runs before the upload is read, so a stranger can't fill the disk."""
         host = request.client.host if request.client else ""
-        if not netutil.allowed(host, cfg.get("allow_lan")) and not lan_guest(request, host):
-            return JSONResponse({"detail": "Only Tailscale devices are allowed"}, status_code=403)
+        token = request.headers.get("x-token")
+        owner = is_owner(token)
+        guest = None if owner else guests.find(token)
+        if token and not owner and guest is None:
+            if throttle.blocked(host):
+                return refuse(429, "Too many wrong tokens. Wait a few minutes and try again")
+            throttle.fail(host)
+        if not netutil.allowed(host, cfg.get("allow_lan")) and not lan_guest(request, host, guest):
+            return refuse(403, "Only Tailscale devices are allowed")
+        if guest and not guest.lan and not netutil.allowed(host, False):
+            return refuse(403, "This guest pass only works over Tailscale")
+        if request.method == "POST" and not owner:
+            if guest is None:
+                return refuse(401, "Wrong token, or the guest pass has ended")
+            length = request.headers.get("content-length", "")
+            if not length.isdigit() or int(length) > guests.MAX_BYTES + 64 * 1024:  # file + form fields
+                return refuse(413, f"Guests can print files up to {guests.MAX_BYTES // (1024 * 1024)} MB")
         return await call_next(request)
 
-    def lan_guest(request, host):
+    def lan_guest(request, host, guest):
         """A guest pass may open home Wi-Fi to its holder only: the web page, and requests with its token."""
         if not guests.is_home_network(host):
             return False
         if webprint.is_page(request.method, request.url.path):
             return guests.lan_open()
-        g = guests.find(request.headers.get("x-token"))
-        return bool(g and g.lan)
+        return bool(guest and guest.lan)
 
     def is_owner(token):
         return bool(token) and secrets.compare_digest(token.encode(), cfg.get("token").encode())
@@ -76,7 +96,7 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
         try:
             names, default = shared_printers(guest)
         except Exception as e:
-            raise HTTPException(500, f"Couldn't list printers: {e}")
+            raise HTTPException(500, "Couldn't list printers" if guest else f"Couldn't list printers: {e}")
         return {"printers": names, "default": default}
 
     @app.post("/print")
@@ -85,7 +105,7 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
                   paper: str = Form(""), pages: str = Form(""), orientation: str = Form(""),
                   x_token: str = Header(None)):
         guest = auth(x_token)
-        name = Path(file.filename or "job").name
+        name = "".join(c for c in Path(file.filename or "job").name if c.isprintable())[-120:] or "job"
         ext = Path(name).suffix.lower()
         client = request.client.host if request.client else ""
 
@@ -108,6 +128,9 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
             if file.size is None or file.size > guests.MAX_BYTES:
                 record(False, printer, "Too big for a guest")
                 raise HTTPException(413, f"Guests can print files up to {guests.MAX_BYTES // (1024 * 1024)} MB")
+            if not guests.content_matches(file.file, ext):
+                record(False, printer, "Content doesn't match the file type")
+                raise HTTPException(415, f"This doesn't look like a real {ext} file")
             copies = max(1, min(copies, guests.MAX_COPIES))
         names, default = shared_printers(guest)
         target = printer or default
@@ -126,13 +149,12 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
                     shutil.copyfileobj(file.file, f)
                 printing.print_file(src, opts)
             sent = True
-        except printing.PrintError as e:
-            record(False, target, str(e))
-            raise HTTPException(500, str(e))
         except Exception as e:
-            log.exception("print failed")
+            if not isinstance(e, printing.PrintError):
+                log.exception("print failed")
             record(False, target, str(e))
-            raise HTTPException(500, str(e))
+            # a guest doesn't get to read the server's error details
+            raise HTTPException(500, "The server couldn't print this file" if guest else str(e))
         finally:
             if guest and not sent:  # nothing printed: the guest keeps that print
                 guests.change_jobs(guest.id, 1)

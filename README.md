@@ -53,9 +53,9 @@ The server has its own print page, so an iPhone, iPad, Chromebook or borrowed la
 - **Your own devices:** Server → **Guests & web** → **Show code**, or `tailprint-time-server info`. The link contains your token, so don't share it.
 - **Guest passes:** Server → **Guests & web** → **Create pass**, or `tailprint-time-server guest new Ana --hours 4 --prints 10 --wifi`. A visitor scans the code and prints.
 
-A guest pass ends after the time or number of files you chose, or when you end it (`guest revoke Ana`). It reaches one printer, up to 5 copies and 25 MB per file, and only PDFs, pictures and text (no Office files, which could carry macros). It limits files, not pages, so a long PDF counts as one.
+A guest pass ends after the time or number of files you chose, or when you end it (`guest revoke Ana`). It reaches one printer, up to 5 copies and 25 MB per file, and only PDFs, pictures and text (no Office files, which could carry macros). The file's content must match its name. After 20 wrong tokens, an address has to wait a few minutes. It limits files, not pages, so a long PDF counts as one.
 
-A pass "over home Wi-Fi" lets only its holder in from your network; everyone else there is still refused. That connection is plain HTTP, so use it on a Wi-Fi you trust. On Windows you're asked once to open the firewall to your local network. On Linux with ufw, allow port 8631 from your network.
+**Where a guest can print from:** by default only Tailscale. A pass made for home Wi-Fi (`--wifi`, or the switch in the app, which starts on) also works from your local network. A pass "over home Wi-Fi" lets only its holder in from your network; everyone else there is still refused. That connection is plain HTTP, so use it on a Wi-Fi you trust. On Windows you're asked once to open the firewall to your local network. On Linux with ufw, allow port 8631 from your network.
 
 ## Print from any app (system print dialogs)
 | | How | Setup |

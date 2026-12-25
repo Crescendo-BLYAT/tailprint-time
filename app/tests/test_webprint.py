@@ -1,5 +1,8 @@
+import io
+
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from tailprint import api, guests, printers, printing
 from tailprint.config import Config
@@ -111,3 +114,54 @@ def test_damaged_guest_file_lets_nobody_in(server):
 def test_non_ascii_token_is_refused_not_an_error(server):
     _, _, _, client = server
     assert client().get("/session", headers={"X-Token": b"caf\xc3\xa9"}).status_code == 401
+
+
+def test_guest_can_do_nothing_but_print(server):
+    _, _, _, client = server
+    c = client(token=guests.create().token)
+    routes = {r.path for r in c.app.routes if hasattr(r, "methods")}
+    assert routes == {"/", "/web/{name}", "/session", "/printers", "/print"}
+    assert set(c.get("/session").json()) == {"server", "guest", "types", "max_copies", "name", "jobs_left",
+                                             "time_left", "max_bytes"}
+
+
+def test_tailscale_pass_stays_off_wifi_even_when_owner_allows_wifi(server):
+    cfg, _, _, client = server
+    cfg.set(allow_lan=True)
+    assert send(client(WIFI, guests.create().token)).status_code == 403
+    assert send(client(WIFI, cfg.get("token"))).status_code == 200
+
+
+def test_content_must_match_the_name(server):
+    _, _, printed, client = server
+    c = client(token=guests.create().token)
+    for name, data in (("a.pdf", b"%!PS"), ("a.png", b"%!PS"), ("a.txt", b"%!PS"), ("a.txt", b"PK\0\0")):
+        assert send(c, name, data).status_code == 415, name
+    assert send(c, "a.txt", b"hello").status_code == 200
+    png = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(png, "PNG")
+    assert send(c, "a.png", png.getvalue()).status_code == 200
+    assert len(printed) == 2
+
+
+def test_upload_is_refused_before_it_is_read_without_a_token(server):
+    _, jobs, _, client = server
+    assert send(client(token="wrong")).status_code == 401
+    assert jobs.recent() == []
+
+
+def test_guessing_tokens_is_throttled(server):
+    cfg, _, _, client = server
+    for _ in range(guests.MAX_FAILS):
+        assert client(token="guess").get("/session").status_code == 401
+    assert client(token="guess").get("/session").status_code == 429
+    assert client(token=cfg.get("token")).get("/session").status_code == 200
+
+
+def test_guest_does_not_see_server_errors(server, monkeypatch):
+    _, _, _, client = server
+
+    def broken(src, opts):
+        raise RuntimeError("C:\\Users\\mara\\secret")
+    monkeypatch.setattr(printing, "print_file", broken)
+    assert "secret" not in send(client(token=guests.create().token)).text

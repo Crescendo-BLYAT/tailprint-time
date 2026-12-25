@@ -19,6 +19,8 @@ MAX_BYTES = 25 * 1024 * 1024
 TYPES = (".pdf", ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".txt")
 
 _lock = threading.RLock()
+_PICTURES = {"PNG", "JPEG", "MPO", "BMP", "GIF", "TIFF", "WEBP"}
+MAX_FAILS, FAIL_WINDOW = 20, 300     # wrong tokens from one address before it has to wait
 
 
 @dataclass
@@ -106,6 +108,49 @@ def change_jobs(pass_id: str, by: int) -> bool:
 
 def lan_open() -> bool:
     return any(p.lan for p in active())
+
+
+def content_matches(f, ext: str) -> bool:
+    """Is the file really what its name says? The print system goes by content, so a guest's
+    "photo.png" must not turn out to be PostScript or a document."""
+    try:
+        f.seek(0)
+        head = f.read(1024)
+        if ext == ".pdf":
+            return head.startswith(b"%PDF-")
+        if ext == ".txt":
+            f.seek(0)
+            return not head.startswith((b"%!", b"%PDF", b"\x1b", b"\x04")) and b"\0" not in f.read()
+        from PIL import Image
+        f.seek(0)
+        with Image.open(f) as picture:
+            return picture.format in _PICTURES
+    except Exception:
+        return False
+    finally:
+        f.seek(0)
+
+
+class Throttle:
+    """Slows down anyone trying tokens until one fits."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._fails = {}
+
+    def _recent(self, host):
+        cutoff = time.time() - FAIL_WINDOW
+        return [t for t in self._fails.get(host, ()) if t > cutoff]
+
+    def blocked(self, host) -> bool:
+        with self._lock:
+            return len(self._recent(host)) >= MAX_FAILS
+
+    def fail(self, host):
+        with self._lock:
+            if len(self._fails) > 1000:
+                self._fails.clear()
+            self._fails[host] = self._recent(host) + [time.time()]
 
 
 def is_home_network(host: str) -> bool:

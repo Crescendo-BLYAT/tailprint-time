@@ -1,5 +1,6 @@
 package com.crescendo.tailprinttime
 
+import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -143,14 +144,30 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Whether Android has our print service switched on, or null if this phone won't say. Installed
+     * print services are on by default (minSdk 26), and Android only lists the ones turned off.
+     * The old "enabled_print_services" list has been unused since Android 7.
+     */
+    private fun printServiceEnabled(): Boolean? = try {
+        val ours = ComponentName(this, TailPrintService::class.java)
+        (Settings.Secure.getString(contentResolver, "disabled_print_services") ?: "")
+            .split(':')
+            .none { ComponentName.unflattenFromString(it) == ours }
+    } catch (e: SecurityException) {
+        null
+    }
+
     private fun updatePrintSwitch() {
-        val on = try {
-            (Settings.Secure.getString(contentResolver, "enabled_print_services") ?: "").contains(packageName)
-        } catch (e: Exception) {
-            false
+        val on = printServiceEnabled()
+        // no switch rather than one that could be wrong
+        printSwitch.visibility = if (on == null) View.GONE else View.VISIBLE
+        printSwitch.isChecked = on == true
+        printState.text = when (on) {
+            true -> "On · printers show in Chrome, Gallery, Docs…"
+            false -> "Off · tap to turn on"
+            null -> "Tap to check in Android settings"
         }
-        printSwitch.isChecked = on
-        printState.text = if (on) "On · printers show in Chrome, Gallery, Docs…" else "Off · tap to turn on"
     }
 
     // ------------------------------------------------------------------ servers

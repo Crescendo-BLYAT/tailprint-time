@@ -1,0 +1,1 @@
+Devices page with removal, printing in the paper size the app asks for, and a free QR scanner (asks for camera access on first scan). After updating, pair each device again, then use Turn off... on the server's Devices page to retire the old shared token.

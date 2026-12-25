@@ -6,7 +6,7 @@ import sys
 import time
 import urllib.parse
 
-from . import APP_NAME, LINKS, __version__, logs, netutil, printers
+from . import APP_NAME, LINKS, __version__, guests, logs, netutil, printers, webprint
 from .config import Config
 from .jobs import JobLog
 from .service import PrintService
@@ -31,14 +31,48 @@ def cmd_info(cfg, args):
     elif not ts.running:
         print("  ! Tailscale is installed but not connected (sudo tailscale up)")
     print(f"\nPairing link (paste into the client, or scan the QR in the Android app):\n  {link}\n")
+    _print_qr(link)
+    print("Print from any browser (iPhone, iPad, Chromebook...), no app needed. This link includes your token:")
+    print(f"  {webprint.link(cfg, cfg.get('token'), host=host)}")
+    return 0
+
+
+def _print_qr(text):
     try:
         import qrcode
         qr = qrcode.QRCode(border=1)
-        qr.add_data(link)
+        qr.add_data(text)
         qr.make(fit=True)
         qr.print_ascii(invert=True)
     except Exception:
         pass
+
+
+def cmd_guest(cfg, args):
+    if args.action == "list":
+        live = guests.active()
+        if not live:
+            print("No guest passes. Make one with: tailprint-time-server guest new")
+        for g in live:
+            print(f"{g.id}  {g.name:<20} {g.time_left():>10} left, {g.jobs_left} print(s)  "
+                  f"{'Wi-Fi + Tailscale' if g.lan else 'Tailscale'}")
+        return 0
+    if args.action == "revoke":
+        if not args.name or not guests.revoke(args.name):
+            print("Name or id of an existing pass needed (see `guest list`)", file=sys.stderr)
+            return 1
+        print(f"Revoked {args.name}")
+        return 0
+    g = guests.create(args.name or "Guest", args.hours, args.prints, args.printer or "", args.wifi)
+    url = webprint.link(cfg, g.token, lan=g.lan)
+    print(f"Guest pass for {g.name}: {g.jobs_left} print(s), ends in {g.time_left()}.")
+    _print_qr(url)
+    print(f"  {url}\n")
+    if g.lan:
+        print("The guest needs to be on your home Wi-Fi (or your Tailscale). With ufw, also allow the port from "
+              f"your network: sudo ufw allow from 192.168.0.0/16 to any port {cfg.get('port')}")
+    else:
+        print("The guest's device needs Tailscale access to this computer. For home Wi-Fi guests add --wifi.")
     return 0
 
 
@@ -171,6 +205,13 @@ def main(argv=None):
     sp = sub.add_parser("set", help="change a setting: port N | lan on/off | scale fit/shrink/none | awake on/off | debug on/off")
     sp.add_argument("key", choices=["port", "lan", "scale", "awake", "debug"])
     sp.add_argument("value")
+    sp = sub.add_parser("guest", help="let a visitor print for a while, without your token")
+    sp.add_argument("action", choices=["new", "list", "revoke"])
+    sp.add_argument("name", nargs="?", help="who it is for (new), or the pass to revoke")
+    sp.add_argument("--hours", type=float, default=4, help="how long the pass works (default 4)")
+    sp.add_argument("--prints", type=int, default=10, help="how many files may be printed (default 10)")
+    sp.add_argument("--printer", help="printer to use (default: your default printer)")
+    sp.add_argument("--wifi", action="store_true", help="let the guest connect over your home Wi-Fi")
     sub.add_parser("new-token", help="create a new token")
     sub.add_parser("jobs", help="show recent print jobs")
     sub.add_parser("about", help="version, support and links")
@@ -179,7 +220,7 @@ def main(argv=None):
     cfg = Config()
     handlers = {"run": cmd_run, "info": cmd_info, "printers": cmd_printers,
                 "enable": cmd_enable, "disable": lambda c, a: cmd_enable(c, a, False),
-                "default": cmd_default, "about": cmd_about, "set": cmd_set, "new-token": cmd_new_token, "jobs": cmd_jobs}
+                "default": cmd_default, "about": cmd_about, "guest": cmd_guest, "set": cmd_set, "new-token": cmd_new_token, "jobs": cmd_jobs}
     return handlers[args.cmd or "run"](cfg, args)
 
 

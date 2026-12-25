@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>TailPrint Time</title>
+<style>
+:root{--page:#F6F4FB;--card:#fff;--text:#181820;--sub:#70707F;--accent:#00A0E6;--line:#00000018}
+@media(prefers-color-scheme:dark){:root{--page:#000;--card:#18181E;--text:#F5F5FA;--sub:#9696A6;--accent:#3CBEFA;--line:#ffffff20}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font:16px/1.45 Inter,system-ui,sans-serif;padding:0 16px 32px}
+main{max-width:520px;margin:0 auto}
+header{text-align:center;padding:20px 0 8px}
+header img{width:128px;height:128px;border-radius:32px}
+h1{margin:10px 0 0;font-size:22px}
+p{margin:6px 0}
+.sub{color:var(--sub);font-size:14px}
+.card{background:var(--card);border-radius:28px;padding:20px;margin-top:14px}
+[hidden]{display:none!important}
+.drop{display:block;border:2px dashed var(--line);border-radius:22px;padding:26px 12px;text-align:center;cursor:pointer}
+.drop.over,.drop:focus-within{border-color:var(--accent)}
+.drop b{display:block;color:var(--accent);font-size:17px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+ul{list-style:none;margin:12px 0 0;padding:0}
+li{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+li span{flex:1;min-width:0;overflow-wrap:anywhere}
+li small{display:block;color:var(--sub)}
+li.ok small{color:#30D178}li.warn small{color:#d9a400}li.bad small{color:#F25C6A}
+li button{border:0;background:none;color:var(--sub);font-size:20px;cursor:pointer;padding:4px 8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0}
+select,input[type=text],input[type=number],input[type=password]{font:inherit;color:inherit;background:var(--page);border:1px solid var(--line);border-radius:14px;padding:9px 12px;min-width:0}
+.row select,.row input{width:58%}
+.row input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
+.go{width:100%;min-height:64px;margin-top:14px;border:0;border-radius:40px;background:linear-gradient(90deg,#19CDF5,#2E78FF);color:#fff;font:inherit;font-weight:700;font-size:18px;cursor:pointer}
+.go:disabled{opacity:.45;cursor:default}
+footer{text-align:center;margin-top:24px}
+footer a{display:inline-block;background:#fff;border-radius:20px;padding:8px 14px;margin:4px}
+footer img{display:block;height:22px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <img src="/web/logo.png" alt="">
+  <h1>TailPrint Time</h1>
+  <p class="sub" id="where">Connecting…</p>
+</header>
+
+<form class="card" id="signin" hidden>
+  <p id="why">Open the link or scan the code from the print server, or paste your token here.</p>
+  <div class="row"><input type="password" id="key" placeholder="Token" autocomplete="off" style="width:100%"><button class="go" style="width:auto;min-height:44px;margin:0;padding:0 22px">Open</button></div>
+</form>
+
+<div id="app" hidden>
+  <section class="card">
+    <label class="drop" id="drop">
+      <b>＋ Choose files</b>
+      <span class="sub" id="types">or drop or paste them here</span>
+      <input type="file" id="pick" multiple>
+    </label>
+    <ul id="list"></ul>
+  </section>
+  <section class="card">
+    <div class="row" id="printerRow"><label for="printer">Printer</label><select id="printer"></select></div>
+    <div class="row"><label for="copies">Copies</label><input type="number" id="copies" min="1" value="1" inputmode="numeric"></div>
+    <div class="row"><label for="duplex">Sides</label><select id="duplex"><option value="">Single-sided</option><option value="long">Two-sided (long edge)</option><option value="short">Two-sided (short edge)</option></select></div>
+    <div class="row"><label for="paper">Paper</label><select id="paper"><option value="">Printer default</option><option value="a4">A4</option><option value="letter">Letter</option><option value="legal">Legal</option><option value="a5">A5</option><option value="a3">A3</option></select></div>
+    <div class="row"><label for="pages">Pages</label><input type="text" id="pages" placeholder="All, or 1-3,5"></div>
+    <div class="row"><label for="mono">Black &amp; white</label><input type="checkbox" id="mono"></div>
+  </section>
+  <button class="go" id="print" disabled>Print</button>
+</div>
+
+<footer>
+  <p class="sub">Free to use. Buy me a coffee:</p>
+  <a href="https://ko-fi.com/coffeetime_with_crescendo" rel="noreferrer" target="_blank"><img src="/web/kofi.png" alt="Ko-fi"></a>
+  <a href="https://paypal.me/CrescendoCoffeeTime" rel="noreferrer" target="_blank"><img src="/web/paypal.png" alt="PayPal"></a>
+  <a href="https://www.reddit.com/user/Crescendo_BLYAT/" rel="noreferrer" target="_blank"><img src="/web/reddit.png" alt="Reddit u/Crescendo_BLYAT"></a>
+</footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let token = "", session = null, files = [], busy = false;
+
+async function api(path, options = {}) {
+  let r;
+  try { r = await fetch(path, {...options, headers: {"X-Token": token}}); }
+  catch { throw new Error("Can't reach the print server. Is it on, and are you on the same network?"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = new Error(typeof data.detail === "string" ? data.detail : "Error " + r.status);
+    e.status = r.status;
+    throw e;
+  }
+  return data;
+}
+
+function signOut(message) {
+  localStorage.removeItem("tailprint");
+  $("app").hidden = true;
+  $("signin").hidden = false;
+  $("where").textContent = "Not connected";
+  $("why").textContent = message;
+}
+
+async function refresh() {
+  session = await api("/session");
+  $("where").textContent = session.guest
+    ? `Guest pass for ${session.name} · ${session.jobs_left} print(s), ${session.time_left} left`
+    : `Printing on ${session.server}`;
+}
+
+async function open() {
+  try {
+    await refresh();
+    const p = await api("/printers");
+    $("printer").replaceChildren(...p.printers.map(n => new Option(n, n)));
+    $("printerRow").hidden = p.printers.length < 2;
+    $("copies").max = session.max_copies;
+    $("pick").accept = session.types.join(",");
+    $("types").textContent = session.guest ? "PDFs, pictures and text files" : "PDFs, pictures, text and office documents";
+    if (!session.guest) localStorage.setItem("tailprint", token);
+    $("signin").hidden = true;
+    $("app").hidden = false;
+    if (!p.printers.length) throw new Error("No printer is being shared right now.");
+  } catch (e) {
+    if (e.status === 401) signOut(e.message + ".");
+    else $("where").textContent = e.message;
+  }
+}
+
+function draw() {
+  $("list").replaceChildren(...files.map(item => {
+    const li = document.createElement("li"), name = document.createElement("span"), note = document.createElement("small");
+    name.textContent = item.file.name || "pasted picture";
+    note.textContent = item.note;
+    name.append(note);
+    li.className = item.state;
+    li.append(name);
+    if (!busy) {
+      const x = document.createElement("button");
+      x.type = "button";
+      x.textContent = "×";
+      x.setAttribute("aria-label", "Remove " + name.firstChild.textContent);
+      x.onclick = () => { files = files.filter(f => f !== item); draw(); };
+      li.append(x);
+    }
+    return li;
+  }));
+  const waiting = files.filter(f => f.state === "" || f.state === "bad").length;
+  $("print").disabled = busy || !waiting;
+  $("print").textContent = busy ? "Sending…" : waiting > 1 ? `Print ${waiting} files` : "Print";
+}
+
+function add(list) {
+  files = files.filter(f => f.state !== "ok" && f.state !== "warn");
+  for (const file of list) files.push({file, state: "", note: `${Math.max(1, Math.round(file.size / 1024))} KB`});
+  draw();
+}
+
+async function printAll() {
+  busy = true;
+  for (const item of files.filter(f => f.state === "" || f.state === "bad")) {
+    item.state = ""; item.note = "Sending…"; draw();
+    const body = new FormData();
+    body.append("file", item.file, item.file.name || "picture.png");
+    for (const id of ["printer", "copies", "duplex", "paper", "pages"]) body.append(id, $(id).value.trim() || (id === "copies" ? "1" : ""));
+    body.append("mono", $("mono").checked ? "true" : "false");
+    try {
+      const r = await api("/print", {method: "POST", body});
+      item.state = r.warning ? "warn" : "ok";
+      item.note = r.warning || `Sent to ${r.printer}`;
+    } catch (e) {
+      item.state = "bad";
+      item.note = e.message;
+      if (e.status === 401) { busy = false; files = []; draw(); signOut(e.message + "."); return; }
+    }
+    draw();
+  }
+  busy = false;
+  draw();
+  if (session.guest) refresh().catch(e => { if (e.status === 401) $("where").textContent = "That was the last print on this pass"; });
+}
+
+$("pick").onchange = e => { add(e.target.files); e.target.value = ""; };
+$("print").onclick = printAll;
+$("signin").onsubmit = e => { e.preventDefault(); token = $("key").value.trim(); open(); };
+for (const type of ["dragover", "dragleave", "drop"])
+  addEventListener(type, e => {
+    e.preventDefault();
+    $("drop").classList.toggle("over", type === "dragover");
+    if (type === "drop" && !$("app").hidden && !busy) add(e.dataTransfer.files);
+  });
+addEventListener("paste", e => { if (!$("app").hidden && !busy && e.clipboardData.files.length) add(e.clipboardData.files); });
+
+function start() {
+  const given = new URLSearchParams(location.hash.slice(1)).get("k");
+  if (given) history.replaceState(null, "", location.pathname);  // keep the secret out of history and screenshots
+  // a guest's code is kept for this tab only, so reloading still works
+  token = given || sessionStorage.getItem("tailprint") || localStorage.getItem("tailprint") || "";
+  if (token) { sessionStorage.setItem("tailprint", token); open(); }
+  else signOut("Open the link or scan the code from the print server, or paste your token here.");
+}
+addEventListener("hashchange", start);
+start();
+</script>
+</body>
+</html>

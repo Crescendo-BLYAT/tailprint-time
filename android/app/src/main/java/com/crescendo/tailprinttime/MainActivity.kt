@@ -67,6 +67,7 @@ class MainActivity : AppCompatActivity() {
         val titleBox = findViewById<View>(R.id.titleBox)
         val content = findViewById<View>(R.id.content)
         val heroFade = findViewById<View>(R.id.heroFade)
+        val barBg = findViewById<View>(R.id.barBg)
 
         // Pull down to check the servers again. Only a pull that starts with the header fully open and the
         // page at the top counts, so the swipe that opens the header can't also refresh.
@@ -86,6 +87,7 @@ class MainActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = bars.top }
             collapsing.minimumHeight = dp(56) + bars.top
+            barBg.updateLayoutParams { height = dp(56) + bars.top }
             swipe.setProgressViewOffset(false, bars.top - dp(40), bars.top + dp(24))  // below the status bar
             content.updatePadding(bottom = bars.bottom + dp(32))
             insets
@@ -96,6 +98,8 @@ class MainActivity : AppCompatActivity() {
             val range = ab.totalScrollRange.coerceAtLeast(1)
             val frac = (-offset.toFloat() / range).coerceIn(0f, 1f)
             titleBox.alpha = ((frac - 0.55f) / 0.35f).coerceIn(0f, 1f)
+            // solid before the title and the dark status-bar icons show, so neither sits on the logo
+            barBg.alpha = ((frac - 0.45f) / 0.35f).coerceIn(0f, 1f)
             updateBars(frac > 0.8f)
         }
         updateBars(false)

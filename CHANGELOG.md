@@ -10,6 +10,11 @@ release, so write it for the people who install the app. Start each section with
 - The developer name is now shown as **Crescendo_BLYAT**, in the Windows installed-apps list and inside the apps.
 - On Windows, the installed-apps list shows the name as just **TailPrint Time**, without the version number.
 
+**Android**
+
+- When you scroll down, the top bar now has a solid background, so its title and the clock no longer sit on the logo.
+- On the share screen, **Pages** has its own row, so its example is no longer cut off.
+
 ## 1.4.5
 
 **All apps**

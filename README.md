@@ -36,7 +36,7 @@ Installers for every platform are on the [**Releases** page](https://github.com/
 
 | Workflow | Produces |
 |---|---|
-| Build Windows installer | `TailPrintTime-Setup-1.4.1.exe` (choose Server, Client or both) |
+| Build Windows installer | `TailPrintTime-Setup-1.4.2.exe` (choose Server, Client or both) |
 | Build Linux packages | `tailprint-time_1.4.2_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
 | Build macOS installer | `TailPrintTime-1.4.2-apple-silicon.pkg`, `-intel.pkg` |
 | Build Android APK | `app-release.apk` |

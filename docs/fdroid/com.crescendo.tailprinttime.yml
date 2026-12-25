@@ -1,0 +1,25 @@
+# Draft recipe for https://gitlab.com/fdroid/fdroiddata (metadata/com.crescendo.tailprinttime.yml).
+# Not submitted. Before submitting: fill in the version from a release tag that contains the free QR scanner.
+Categories:
+  - System
+License: GPL-3.0-or-later
+AuthorName: Crescendo
+SourceCode: https://github.com/Crescendo-BLYAT/tailprint-time
+IssueTracker: https://github.com/Crescendo-BLYAT/tailprint-time/issues
+Changelog: https://github.com/Crescendo-BLYAT/tailprint-time/blob/HEAD/CHANGELOG.md
+
+RepoType: git
+Repo: https://github.com/Crescendo-BLYAT/tailprint-time.git
+
+Builds:
+  - versionName: X.Y.Z
+    versionCode: 0
+    commit: full-commit-hash-of-the-tag
+    subdir: android/app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: X.Y.Z
+CurrentVersionCode: 0

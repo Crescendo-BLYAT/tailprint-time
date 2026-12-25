@@ -141,7 +141,7 @@ The installer isn't signed by Apple, so macOS blocks it the first time: System S
 
 ## Android
 Package name: `com.crescendo.tailprinttime`. (It's a new app id: uninstall older TailPrint builds and pair again.)
-Install the APK, open TailPrint Time → **Scan QR from computer**. Then in any app: Share → TailPrint Time.
+Install the APK, open TailPrint Time → **Scan QR from computer** (Android asks for the camera the first time; it is only used for this). Then in any app: Share → TailPrint Time.
 
 Pull down on the main screen to check again whether your servers are online.
 

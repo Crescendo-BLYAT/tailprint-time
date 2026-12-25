@@ -45,7 +45,7 @@ function Find-Gh {
 function Select-SigningFile {
     Add-Type -AssemblyName System.Windows.Forms
     $dialog = New-Object System.Windows.Forms.OpenFileDialog
-    $dialog.Title = "Choose android-signing-secrets.txt"
+    $dialog.Title = "Choose tailprint-time-signing-secrets.txt"
     $dialog.Filter = "Signing file (*.txt)|*.txt|All files|*.*"
     if ($dialog.ShowDialog() -ne "OK") { Stop-Release "No signing file chosen." }
     return $dialog.FileName
@@ -135,7 +135,7 @@ if ($tagThere -or (Test-Quietly { & $gh release view $tag --repo $GitHubRepo }))
 
 Step "Signing key"
 # only this one file is ever looked at: the folder may hold keys for other projects
-$default = "X:\My Drive\GitHub signing keys\android-signing-secrets.txt"
+$default = "X:\My Drive\GitHub signing keys\tailprint-time-signing-secrets.txt"
 $signing = $null
 if ($PickKey) {
     $signing = Select-SigningFile

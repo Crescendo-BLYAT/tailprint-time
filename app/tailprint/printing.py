@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .paths import bundle_dir
-from .util import IS_WIN, run
+from .util import IS_MAC, IS_WIN, run
 
 DIRECT_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".xps"}
 IMAGE_CONVERT_EXT = {".webp"}
@@ -112,6 +112,7 @@ def soffice_path():
     return (shutil.which("soffice") or _first_existing([
         Path(env.get("ProgramFiles", "")) / "LibreOffice" / "program" / "soffice.exe",
         Path(env.get("ProgramFiles(x86)", "")) / "LibreOffice" / "program" / "soffice.exe",
+        "/Applications/LibreOffice.app/Contents/MacOS/soffice",
     ]))
 
 
@@ -183,6 +184,8 @@ def _office_to_pdf(src: Path, tmp: Path) -> Path:
             return _libreoffice_to_pdf(src, tmp)
         except PrintError as e:
             if str(e) == "no LibreOffice":
+                if IS_MAC:
+                    raise PrintError("To print Word/Excel/PowerPoint files, install LibreOffice on the server Mac")
                 raise PrintError("To print Word/Excel/PowerPoint files, install LibreOffice on the server "
                                  "(sudo apt install libreoffice-writer libreoffice-calc libreoffice-impress)")
             raise
@@ -225,7 +228,7 @@ def print_file(src: Path, opts: Options):
             else:
                 work = src
             if not shutil.which("lp"):
-                raise PrintError("CUPS isn't installed on the server (sudo apt install cups)")
+                raise PrintError("CUPS isn't available on the server (Linux: sudo apt install cups)")
             run(["lp", "-d", opts.printer, "-n", str(max(1, min(int(opts.copies), 99))), *lp_args, str(work)],
                 timeout=120)
             return

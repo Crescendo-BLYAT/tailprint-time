@@ -1,3 +1,7 @@
+<div align="center">
+<img width="512" height="512" alt="TailPrint Time logo" src="app/tailprint/assets/logo.png" />
+</div>
+
 # TailPrint Time ☕🖨
 
 Print from your phone or any computer to a printer connected to another computer or Raspberry Pi,
@@ -7,15 +11,19 @@ from anywhere, over [Tailscale](https://tailscale.com). Free to use.
 |---|---|---|
 | **Windows** | GUI + tray app | GUI + virtual printer + "Send to" menu |
 | **Linux (amd64) & Raspberry Pi** | GUI **and** command line, systemd service | GUI **and** command line |
+| **macOS** | GUI + menu bar icon, or command line | GUI + command line + Print dialog PDF menu |
 | **Android** | | Share menu → TailPrint Time |
+| **iPhone / iPad** | | Share sheet → TailPrint Time |
 
 ```
 app/        the Windows + Linux apps (Python)
   tailprint/        shared code: server, client, GUIs, command-line tools
   packaging/windows build.ps1 + installer.iss  (Server and Client in one setup.exe)
   packaging/linux   build-deb.sh               (.deb for amd64, arm64, armhf)
+  packaging/macos   build.sh                   (.pkg for Apple silicon and Intel Macs)
 android/    the Android app
 docs/       DESIGN.md: the design language, reuse it for new apps
+ios/        the iPhone and iPad app (SwiftUI)
 .github/workflows/  GitHub builds all of it for you
 ```
 
@@ -26,7 +34,9 @@ Upload this folder to a GitHub repo (keep the hidden `.github` folder), then **A
 |---|---|
 | Build Windows installer | `TailPrintTime-Setup-1.3.1.exe` (choose Server, Client or both) |
 | Build Linux packages | `tailprint-time_1.3.1_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
+| Build macOS installer | `TailPrintTime-1.3.1-apple-silicon.pkg`, `-intel.pkg` |
 | Build Android APK | `app-debug.apk` |
+| Build iOS app | `TailPrintTime.ipa` (unsigned) and a simulator build |
 
 ## Print from any app (system print dialogs)
 | | How | Setup |
@@ -73,9 +83,22 @@ print (Printing page), check Status and Activity. Opening a file with it (right-
 Linux server needs CUPS (`sudo apt install cups`) with your printer added (http://localhost:631).
 Word/Excel/PowerPoint need LibreOffice. With ufw: `sudo ufw allow in on tailscale0 to any port 8631`.
 
+## macOS
+Pick the `.pkg` for your Mac (Apple menu → About This Mac: "Apple M…" is apple-silicon). It installs **TailPrint Time Server** and **TailPrint Time Client** into Applications, plus the `tailprint-time` and `tailprint-time-server` commands.
+The installer isn't signed by Apple, so macOS blocks it the first time: System Settings → Privacy & Security → **Open Anyway**.
+
+- **Server**: open the app, scan the QR from your phone. Closing the window leaves it running in the menu bar. Allow incoming connections if macOS asks. The Mac has to be awake to print.
+- **Client**: add your server, then in Client → *Print menu* click **Add to Print menu** (or `tailprint-time print-menu install`). In any app: File → Print → PDF menu → **Send to TailPrint Time**. It uses the settings on the *Printing* page, not the ones in the Mac print dialog.
+- Word/Excel/PowerPoint on a Mac server need LibreOffice.
+
 ## Android
 Package name: `com.crescendo.tailprinttime`. (It's a new app id: uninstall older TailPrint builds and pair again.)
 Install the APK, open TailPrint Time → **Scan QR from computer**. Then in any app: Share → TailPrint Time.
+
+## iPhone and iPad
+Needs iOS 16 or later and Tailscale on the device. The `.ipa` isn't signed and isn't on the App Store. To install it, sign it with your own Apple ID, for example with [Sideloadly](https://sideloadly.io) on a Windows PC or Mac with the device plugged in. With a free Apple ID it stops working after 7 days and has to be installed again. TestFlight needs a paid Apple Developer account.
+
+Open the app, add your server (scan the QR or paste the pairing link), then print from any app with Share → TailPrint Time. If the Share sheet screen asks for the server again, paste the pairing link there once.
 
 ## Security
 The server only accepts Tailscale addresses (100.64.0.0/10) and needs the token on every request.

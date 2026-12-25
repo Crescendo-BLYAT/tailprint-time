@@ -14,7 +14,7 @@ from . import APP_NAME, SERVER_NAME, __version__, autostart, firewall, netutil, 
 from .paths import asset, data_dir
 from .about_ui import build_about
 from .tray import Tray
-from .util import IS_WIN, notify, open_path
+from .util import IS_MAC, IS_WIN, notify, open_path
 
 GREY = ("gray35", "gray65")
 COLORS = {"running": "#2fa84f", "starting": "#d9a400", "stopped": "#8a8a8a", "error": "#d64545"}
@@ -85,8 +85,11 @@ class App(ctk.CTk):
 
         self.show("status")
         self.protocol("WM_DELETE_WINDOW", self.hide_window)
-        self.tray = Tray(self.cmds.put) if IS_WIN else None   # Linux desktops: no tray (use the systemd service for background)
+        self.tray = Tray(self.cmds.put) if IS_WIN or IS_MAC else None  # Linux: no tray (use the systemd service)
         self.tray_ok = bool(self.tray and self.tray.start())
+        if IS_MAC:  # Dock icon click and Cmd-Q
+            self.createcommand("::tk::mac::ReopenApplication", self.show_window)
+            self.createcommand("::tk::mac::Quit", self.quit_app)
         self.load_printers()
         self.after(300, self.poll)
 
@@ -95,7 +98,7 @@ class App(ctk.CTk):
         try:
             if IS_WIN:
                 self.iconbitmap(str(asset("tray.ico")))
-            else:
+            elif not IS_MAC:  # macOS takes the Dock icon from the app bundle
                 self._icon_img = PhotoImage(file=str(asset("tray.png")))
                 self.iconphoto(True, self._icon_img)
         except Exception:
@@ -124,7 +127,8 @@ class App(ctk.CTk):
         if self.tray_ok:
             self.withdraw()
             if self.cfg.get("notifications"):
-                self.tray.notify(f"{APP_NAME} is still running", "Right-click the tray icon to quit.")
+                self.tray.notify(f"{APP_NAME} is still running", "Click the cup in the menu bar to quit." if IS_MAC else
+                                 "Right-click the tray icon to quit.")
         else:
             self.quit_app()
 
@@ -194,7 +198,7 @@ class App(ctk.CTk):
         ctk.CTkButton(btns, text="Print a test page", command=self.print_test_page).pack(side="left", padx=(0, 8))
         ctk.CTkButton(btns, text="Copy pairing link", fg_color="gray40", hover_color="gray30",
                       command=lambda: self.copy(self._pair_link(), "Pairing link copied")).pack(side="left")
-        if not IS_WIN:
+        if not IS_WIN and not IS_MAC:
             ctk.CTkLabel(p, anchor="w", justify="left", wraplength=640, text_color=GREY,
                          text="Closing this window stops the server. To keep it running in the background, use: "
                               "sudo systemctl enable --now tailprint-time-server@$USER"
@@ -232,7 +236,7 @@ class App(ctk.CTk):
             self.qr_lbl.configure(image=self._qr_img)
 
         if not self.ts.installed:
-            self.ts_hint.configure(text="Tailscale isn't installed on this PC. Install it and sign in, "
+            self.ts_hint.configure(text="Tailscale isn't installed on this computer. Install it and sign in, "
                                         "then use the same account on your phone.")
             self.ts_hint.grid()
             self.ts_btn.grid()
@@ -257,10 +261,13 @@ class App(ctk.CTk):
         ctk.CTkLabel(p, text="Printers", font=f(26, True)).grid(row=0, column=0, sticky="w", padx=24, pady=(20, 2))
         top = ctk.CTkFrame(p, fg_color="transparent")
         top.grid(row=1, column=0, sticky="ew", padx=24, pady=(0, 8))
-        ctk.CTkLabel(top, text="Any printer installed in Windows works: USB, Wi-Fi, network or shared.",
+        ctk.CTkLabel(top, text=f"Any printer installed in {'Windows' if IS_WIN else 'this computer'} works: USB, Wi-Fi, network or shared.",
                      text_color=GREY).pack(side="left")
         ctk.CTkButton(top, text="Add a printer…", width=120, fg_color="gray40", hover_color="gray30",
-                      command=lambda: open_path("ms-settings:printers" if IS_WIN else "http://localhost:631/admin")).pack(side="right", padx=(6, 0))
+                      command=lambda: open_path(
+                          "ms-settings:printers" if IS_WIN else
+                          "x-apple.systempreferences:com.apple.Print-Scan-Settings.extension" if IS_MAC else
+                          "http://localhost:631/admin")).pack(side="right", padx=(6, 0))
         ctk.CTkButton(top, text="Refresh", width=80, command=self.load_printers).pack(side="right")
         self.printer_list = ctk.CTkScrollableFrame(p)
         self.printer_list.grid(row=2, column=0, sticky="nsew", padx=24, pady=(0, 12))
@@ -330,7 +337,7 @@ class App(ctk.CTk):
         p.grid_columnconfigure(0, weight=1)
         p.grid_rowconfigure(1, weight=1)
         ctk.CTkLabel(p, text="Activity", font=f(26, True)).grid(row=0, column=0, sticky="w", padx=24, pady=(20, 8))
-        self.log_box = ctk.CTkTextbox(p, font=ctk.CTkFont(family="Consolas" if IS_WIN else "DejaVu Sans Mono", size=13), wrap="none")
+        self.log_box = ctk.CTkTextbox(p, font=ctk.CTkFont(family="Consolas" if IS_WIN else "Menlo" if IS_MAC else "DejaVu Sans Mono", size=13), wrap="none")
         self.log_box.grid(row=1, column=0, sticky="nsew", padx=24, pady=(0, 16))
         self.log_box.configure(state="disabled")
 
@@ -368,7 +375,8 @@ class App(ctk.CTk):
         self.sw = {}
         for i, (key, label) in enumerate([
                 ("start_with_windows", f"Start TailPrint Time when I {'sign in to Windows' if IS_WIN else 'log in'}"),
-                *([("start_minimized", "Start hidden in the system tray")] if IS_WIN else []),
+                *([("start_minimized", f"Start hidden in the {'menu bar' if IS_MAC else 'system tray'}")]
+                  if IS_WIN or IS_MAC else []),
                 ("notifications", "Show a notification when something prints"),
                 ("allow_lan", "Also allow phones on my home Wi-Fi (not just Tailscale)")]):
             var = ctk.BooleanVar(value=bool(self.cfg.get(key)))

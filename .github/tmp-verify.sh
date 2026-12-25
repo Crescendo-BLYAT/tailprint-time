@@ -20,6 +20,8 @@ open() { adb shell am start -W -n $P/.MainActivity >/dev/null; }
 away() { adb shell am start -W -a android.settings.ACTION_PRINT_SETTINGS >/dev/null; sleep 3; }
 back() { adb shell input keyevent BACK; }
 echo "== fresh install"; open; state
+adb exec-out screencap -p > top.png
+echo "menu buttons: $(grep -c "More options" u.xml)"
 echo "== system print settings screen"; away; adb shell uiautomator dump /sdcard/s.xml >/dev/null; adb shell cat /sdcard/s.xml | grep -oE 'text="[^"]+"'
 echo "== turned off while away, then return"; adb shell settings put secure disabled_print_services $S; back; state
 echo "== enabled list / disabled list"; adb shell settings get secure enabled_print_services; adb shell settings get secure disabled_print_services

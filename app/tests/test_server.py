@@ -1,0 +1,63 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from tailprint import netutil, printers, printing
+from tailprint.api import create_app
+from tailprint.config import Config
+from tailprint.jobs import JobLog
+
+
+@pytest.fixture
+def server(monkeypatch):
+    """The real API with a pretend printer: returns (config, client factory, printed jobs)."""
+    cfg, printed = Config(), []
+    monkeypatch.setattr(printers, "list_printers", lambda force=False: [printers.PrinterInfo("L310")])
+    monkeypatch.setattr(printers, "problem", lambda name: "")
+    monkeypatch.setattr(printing, "print_file", lambda src, opts: printed.append((src.suffix, opts)))
+    app = create_app(cfg, JobLog())
+
+    def client(ip="100.64.0.1", token=None):
+        return TestClient(app, client=(ip, 1234), headers={"X-Token": token or cfg.get("token")})
+    return cfg, client, printed
+
+
+def send(client, name="a.pdf", **data):
+    return client.post("/print", files={"file": (name, b"x")}, data=data)
+
+
+@pytest.mark.parametrize("ip,lan,ok", [
+    ("100.64.0.1", False, True), ("127.0.0.1", False, True), ("fd7a:115c:a1e0::1", False, True),
+    ("192.168.1.5", False, False), ("192.168.1.5", True, True), ("8.8.8.8", True, False), ("junk", True, False)])
+def test_who_may_connect(ip, lan, ok):
+    assert netutil.allowed(ip, lan) is ok
+
+
+def test_outsiders_and_wrong_tokens_are_refused(server):
+    _, client, printed = server
+    assert send(client(ip="8.8.8.8")).status_code == 403
+    assert send(client(token="wrong")).status_code == 401
+    assert not printed
+
+
+def test_print_passes_the_options_on(server):
+    _, client, printed = server
+    reply = send(client(), copies="2", duplex="long", mono="true")
+    assert reply.json()["status"] == "sent" and "warning" not in reply.json()
+    ext, opts = printed[0]
+    assert (ext, opts.printer, opts.copies, opts.duplex, opts.mono) == (".pdf", "L310", 2, "long", True)
+
+
+def test_unsupported_file_and_unknown_printer(server):
+    _, client, printed = server
+    assert send(client(), name="a.exe").status_code == 415
+    assert send(client(), printer="Nope").status_code == 400
+    assert not printed
+
+
+def test_printer_problem_is_a_warning_not_an_error(server, monkeypatch):
+    _, client, printed = server
+    monkeypatch.setattr(printers, "problem", lambda name: "is out of paper")
+    reply = send(client())
+    assert reply.status_code == 200 and reply.json()["status"] == "queued"
+    assert "is out of paper" in reply.json()["warning"]
+    assert len(printed) == 1

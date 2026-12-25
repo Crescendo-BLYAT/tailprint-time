@@ -5,7 +5,9 @@ from tkinter import filedialog
 import customtkinter as ctk
 
 from . import qrsheet
+from .paths import asset
 from .ui import fixed_window
+from .util import IS_WIN
 
 GREY = ("gray35", "gray65")
 
@@ -63,3 +65,5 @@ def open_qr(app, printer: str):
                            "back sides land on the wrong sheets.", text_color=GREY, wraplength=400).grid(
         row=4, column=0, padx=20, pady=(4, 0))
     win.after(100, win.lift)
+    if IS_WIN:      # CustomTkinter puts its own icon on a new window after 200 ms, so ours goes on later
+        win.after(300, lambda: win.iconbitmap(str(asset("icon.ico"))))

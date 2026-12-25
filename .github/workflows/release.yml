@@ -1,12 +1,11 @@
 name: Release
 # Builds every app and publishes a GitHub release with the installers.
-# Runs when a new version at the top of CHANGELOG.md reaches main. "Run workflow" and a tag such as v1.4.0 work too.
+# Nothing runs by itself. It starts only when you publish a release on GitHub's Releases page
+# (tag such as v1.4.2), or press "Run workflow" (releases the top version in CHANGELOG.md).
 on:
+  release:
+    types: [published]
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [CHANGELOG.md]
-    tags: ["v*"]
 
 permissions:
   contents: read
@@ -20,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
-      release: ${{ steps.version.outputs.release }}
     steps:
       - uses: actions/checkout@v4
       - name: Pick the version and check the changelog
@@ -31,52 +29,44 @@ jobs:
           SIGNING_KEY_SET: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           version=$(python3 .github/scripts/release.py version "$TAG")
-          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            # an edit to an old changelog entry is fine; asking for that release again is not
-            if [ "$GITHUB_EVENT_NAME" = push ] && [ -z "$TAG" ]; then
-              echo "v$version is already released, nothing to do." >> "$GITHUB_STEP_SUMMARY"
-              echo "release=false" >> "$GITHUB_OUTPUT"
-              exit 0
+          # Run workflow must not overwrite a release that already has its files. An empty one (a failed run) is filled.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            files=$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
+            if [ "$files" != 0 ]; then
+              echo "::error::v$version is already released. Add a newer version at the top of CHANGELOG.md."
+              exit 1
             fi
-            echo "::error::v$version is already released. Add a newer version at the top of CHANGELOG.md."
-            exit 1
           fi
           if [ "$SIGNING_KEY_SET" != true ]; then
             echo "::error::Not releasing: add the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets (Settings, Secrets and variables, Actions), then run Release again."
             exit 1
           fi
-          echo "release=true" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Releasing v$version" >> "$GITHUB_STEP_SUMMARY"
 
   windows:
     needs: prepare
-    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/build-windows.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
   linux:
     needs: prepare
-    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/build-linux.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
   macos:
     needs: prepare
-    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/build-macos.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
   android:
     needs: prepare
-    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/build-android.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
     secrets: inherit
   ios:
     needs: prepare
-    if: needs.prepare.outputs.release == 'true'
     uses: ./.github/workflows/build-ios.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
@@ -111,5 +101,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 .github/scripts/release.py notes "$VERSION" > notes.md
-          gh release create "v$VERSION" release/* --title "TailPrint Time $VERSION" \
-            --notes-file notes.md --target "$GITHUB_SHA"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            # you published it on the Releases page: add the installers and the changelog notes to it
+            gh release upload "v$VERSION" release/* --clobber
+            gh release edit "v$VERSION" --notes-file notes.md
+          else
+            gh release create "v$VERSION" release/* --title "TailPrint Time $VERSION" \
+              --notes-file notes.md --target "$GITHUB_SHA"
+          fi

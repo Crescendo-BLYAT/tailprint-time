@@ -205,11 +205,8 @@ def when(stamp: float) -> str:
 
 
 def describe(d: Device, names: dict):
-    """-> (title, details) for the list. `names` maps Tailscale addresses to computer names."""
+    """-> (name, detail lines) for the list. `names` maps Tailscale addresses to computer names."""
     address = d.address.removeprefix("::ffff:")
     name = "This computer" if address in ("127.0.0.1", "::1") else names.get(address) or address
-    details = [d.kind, address] if name != address else [d.kind]
-    details += [f"last used {when(d.seen)}", f"added {when(d.added)}"]
-    if d.shared:
-        details.append("old shared token")
-    return name, "  ·  ".join(details)
+    added = f"Added {when(d.added)}" + (f"  ·  {address}" if name != address else "")
+    return name, [f"Last used {when(d.seen)}", added]

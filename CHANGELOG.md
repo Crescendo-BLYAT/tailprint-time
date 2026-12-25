@@ -3,6 +3,18 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## 1.4.1
+
+**Android**
+
+- Share `.txt` and OpenDocument files (`.odt`, `.ods`, `.odp`) to TailPrint Time. Selected text prints too.
+- The share screen is wider, so the **Pages** box and the **Print** button are no longer cut off.
+- The app is now a release build instead of a debug build. It installs over 1.4.0 and keeps your servers.
+
+**All apps**
+
+- The tray and notification icon now matches the printer icon in the taskbar.
+
 ## 1.4.0
 
 First release of TailPrint Time: print over Tailscale to a printer connected to a Windows, Linux, Raspberry Pi or macOS computer.

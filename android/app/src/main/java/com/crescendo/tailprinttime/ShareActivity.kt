@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -18,6 +19,7 @@ import androidx.core.content.IntentCompat
 class ShareActivity : AppCompatActivity() {
 
     private var uris: List<Uri> = emptyList()
+    private var text: String? = null // shared text with no file behind it
     private var servers: List<Server> = emptyList()
     private var printers: List<String> = emptyList()
 
@@ -39,6 +41,8 @@ class ShareActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_share)
+        // a dialog window shrinks to its content, which hid the Pages box and squeezed the Print button
+        window.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
 
         uris = when (intent.action) {
             Intent.ACTION_SEND ->
@@ -47,6 +51,9 @@ class ShareActivity : AppCompatActivity() {
                 IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
             else -> emptyList()
         }
+        if (uris.isEmpty() && intent.action == Intent.ACTION_SEND) {
+            text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.ifBlank { null }
+        }
         servers = Prefs.servers(this)
 
         if (servers.isEmpty()) {
@@ -54,13 +61,16 @@ class ShareActivity : AppCompatActivity() {
             startActivity(Intent(this, MainActivity::class.java))
             finish(); return
         }
-        if (uris.isEmpty()) {
+        if (uris.isEmpty() && text == null) {
             Toast.makeText(this, "Nothing to print", Toast.LENGTH_SHORT).show()
             finish(); return
         }
 
-        findViewById<TextView>(R.id.fileInfo).text =
-            if (uris.size == 1) "1 file ready to print" else "${uris.size} files ready to print"
+        findViewById<TextView>(R.id.fileInfo).text = when {
+            text != null -> "Text ready to print"
+            uris.size == 1 -> "1 file ready to print"
+            else -> "${uris.size} files ready to print"
+        }
         serverSpinner = findViewById(R.id.serverSpinner)
         printerSpinner = findViewById(R.id.printerSpinner)
         duplexSpinner = findViewById(R.id.duplexSpinner)
@@ -122,6 +132,10 @@ class ShareActivity : AppCompatActivity() {
         Thread {
             try {
                 var warning: String? = null
+                text?.let {
+                    runOnUiThread { status.text = "Sending…" }
+                    warning = Api.printText(s, it, opts)
+                }
                 uris.forEachIndexed { i, uri ->
                     runOnUiThread { status.text = "Sending ${i + 1}/${uris.size}…" }
                     warning = Api.print(this, s, uri, opts) ?: warning

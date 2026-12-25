@@ -9,6 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.BufferedSink
 import okio.source
@@ -71,13 +72,11 @@ object Api {
             }
         }
         val mime = ctx.contentResolver.getType(uri) ?: "application/octet-stream"
-        if (!name.contains('.')) {
-            name += when {
-                mime == "application/pdf" -> ".pdf"
-                mime == "image/png" -> ".png"
-                mime.startsWith("image/") -> ".jpg"
-                else -> ""
-            }
+        // the server goes by the extension, and some apps share a file under a name without one
+        val ext = extensionFor(mime)
+        // (a shared "notes.md" is plain text, so it goes as notes.md.txt)
+        if (ext != null && !name.endsWith(ext, ignoreCase = true) && !(mime.startsWith("image/") && name.contains('.'))) {
+            name += ext
         }
 
         val fileBody = object : RequestBody() {
@@ -87,6 +86,32 @@ object Api {
                 ctx.contentResolver.openInputStream(uri)!!.use { sink.writeAll(it.source()) }
             }
         }
+        return send(s, name, fileBody, o)
+    }
+
+    private fun extensionFor(mime: String): String? = when (mime) {
+        "application/pdf" -> ".pdf"
+        "image/png" -> ".png"
+        "text/plain" -> ".txt"
+        "application/msword" -> ".doc"
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> ".docx"
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> ".xlsx"
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> ".pptx"
+        "application/vnd.oasis.opendocument.text" -> ".odt"
+        "application/vnd.oasis.opendocument.spreadsheet" -> ".ods"
+        "application/vnd.oasis.opendocument.presentation" -> ".odp"
+        else -> if (mime.startsWith("image/")) ".jpg" else null
+    }
+
+    /** Sends shared text that isn't a file (a selection, a note) as a .txt file. */
+    fun printText(s: Server, text: String, o: PrintOptions): String? =
+        send(s, "shared-text.txt", text.toRequestBody("text/plain; charset=utf-8".toMediaTypeOrNull()), o)
+
+    /** Sends a ready PDF file (used by the Android print service). */
+    fun printFile(s: Server, file: File, name: String, o: PrintOptions): String? =
+        send(s, name, file.asRequestBody("application/pdf".toMediaTypeOrNull()), o)
+
+    private fun send(s: Server, name: String, body: RequestBody, o: PrintOptions): String? {
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("printer", o.printer)
             .addFormDataPart("copies", o.copies.toString())
@@ -94,25 +119,7 @@ object Api {
             .addFormDataPart("mono", o.mono.toString())
             .addFormDataPart("paper", o.paper)
             .addFormDataPart("pages", o.pages)
-            .addFormDataPart("file", name, fileBody)
-            .build()
-        val req = Request.Builder().url("${base(s)}/print").header("X-Token", s.token).post(form).build()
-        client.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw Exception(errorOf(r))
-            return warningOf(r)
-        }
-    }
-
-    /** Sends a ready PDF file (used by the Android print service). */
-    fun printFile(s: Server, file: File, name: String, o: PrintOptions): String? {
-        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("printer", o.printer)
-            .addFormDataPart("copies", o.copies.toString())
-            .addFormDataPart("duplex", o.duplex)
-            .addFormDataPart("mono", o.mono.toString())
-            .addFormDataPart("paper", o.paper)
-            .addFormDataPart("pages", "")
-            .addFormDataPart("file", name, file.asRequestBody("application/pdf".toMediaTypeOrNull()))
+            .addFormDataPart("file", name, body)
             .build()
         val req = Request.Builder().url("${base(s)}/print").header("X-Token", s.token).post(form).build()
         client.newCall(req).execute().use { r ->

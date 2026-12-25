@@ -36,10 +36,10 @@ Installers for every platform are on the [**Releases** page](https://github.com/
 
 | Workflow | Produces |
 |---|---|
-| Build Windows installer | `TailPrintTime-Setup-1.4.0.exe` (choose Server, Client or both) |
-| Build Linux packages | `tailprint-time_1.4.0_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
-| Build macOS installer | `TailPrintTime-1.4.0-apple-silicon.pkg`, `-intel.pkg` |
-| Build Android APK | `app-debug.apk` |
+| Build Windows installer | `TailPrintTime-Setup-1.4.1.exe` (choose Server, Client or both) |
+| Build Linux packages | `tailprint-time_1.4.1_amd64.deb`, `_arm64.deb`, `_armhf.deb` |
+| Build macOS installer | `TailPrintTime-1.4.1-apple-silicon.pkg`, `-intel.pkg` |
+| Build Android APK | `app-release.apk` |
 | Build iOS app | `TailPrintTime.ipa` (unsigned) and a simulator build |
 
 ## Tests
@@ -89,7 +89,7 @@ Any printer with a Windows driver works.
 
 ## Linux (Ubuntu, Debian, Mint, Raspberry Pi OS...)
 ```bash
-sudo apt install ./tailprint-time_1.4.0_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
+sudo apt install ./tailprint-time_1.4.1_amd64.deb      # Raspberry Pi: _arm64.deb (64-bit OS) or _armhf.deb (32-bit OS)
 ```
 (Needs internet during install: it sets up its own Python environment in /opt/tailprint-time.
  Raspberry Pi OS Lite: `sudo apt install --no-install-recommends ./file.deb` skips the GUI libraries.)
@@ -128,6 +128,8 @@ The installer isn't signed by Apple, so macOS blocks it the first time: System S
 ## Android
 Package name: `com.crescendo.tailprinttime`. (It's a new app id: uninstall older TailPrint builds and pair again.)
 Install the APK, open TailPrint Time → **Scan QR from computer**. Then in any app: Share → TailPrint Time.
+
+You can share PDFs, pictures, Word, Excel and PowerPoint documents, OpenDocument files (`.odt`, `.ods`, `.odp`) and `.txt` files. Text you select and share prints too. Office and OpenDocument files need LibreOffice or Microsoft Office on the server.
 
 ## iPhone and iPad
 Needs iOS 16 or later and Tailscale on the device. The `.ipa` isn't signed and isn't on the App Store. To install it, sign it with your own Apple ID, for example with [Sideloadly](https://sideloadly.io) on a Windows PC or Mac with the device plugged in. With a free Apple ID it stops working after 7 days and has to be installed again. TestFlight needs a paid Apple Developer account.

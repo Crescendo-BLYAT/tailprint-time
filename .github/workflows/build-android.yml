@@ -32,12 +32,23 @@ jobs:
           fi
           printf %s "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/tailprint.jks"
           echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/tailprint.jks" >> "$GITHUB_ENV"
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleRelease --no-daemon
+      - name: Check the APK
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" > badging.txt
+          head -1 badging.txt
+          if grep -q application-debuggable badging.txt; then
+            echo "::error::The APK is debuggable"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: TailPrintTime-APK
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/release/*.apk

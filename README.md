@@ -113,6 +113,8 @@ Run the installer. **Server**: open "TailPrint Time Server", scan the QR from th
 **Client**: open "TailPrint Time Client", add your server (paste its pairing link), choose the default printer and options, and print from any app to the **TailPrint Time** printer. Jobs go straight to your printer (switch on "Ask me before sending" if you want a window each time). Right-click a file → **Send to → TailPrint Time** also works.
 Any printer with a Windows driver works.
 
+The Server and Client windows have a fixed size and no scrollbars; long lists move with the mouse wheel, touchpad or arrow keys.
+
 ### Printing while you're away
 - The server keeps the computer awake while it runs (Settings → *Keep this computer awake*, or `tailprint-time-server set awake off`). Closing a laptop lid or choosing Sleep still puts it to sleep, so set the lid action to "Do nothing" if you close it.
 - To print after a restart without signing in to Windows, turn on **Settings → Print even before anyone signs in**, and in Tailscale turn on [Run unattended](https://tailscale.com/docs/how-to/run-unattended). Word, Excel and PowerPoint files then need LibreOffice, because Microsoft Office doesn't work without a signed-in user.

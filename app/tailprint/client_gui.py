@@ -18,6 +18,7 @@ from . import papers
 from .about_ui import build_about
 from .client_activity import ActivityLog
 from .paths import asset
+from .ui import Scroll, fixed_window, scroll_keys
 from .util import IS_MAC, IS_WIN, open_path
 
 GREY = ("gray35", "gray65")
@@ -103,8 +104,7 @@ class ClientApp(ctk.CTk):
         self._loading_prefs = False
 
         self.title(CLIENT_NAME)
-        self.geometry("900x660")
-        self.minsize(800, 580)
+        fixed_window(self)
         self.after(250, lambda: _set_window_icon(self))
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -143,9 +143,10 @@ class ClientApp(ctk.CTk):
         self._build_activity(self.pages["activity"])
         build_about(self.pages["about"], "Client")
 
-        self.toast_lbl = ctk.CTkLabel(self, text="", anchor="w", text_color=GREY)
+        self.toast_lbl = ctk.CTkLabel(self, text="", anchor="w", justify="left", wraplength=650, text_color=GREY)
         self.toast_lbl.grid(row=1, column=1, sticky="ew", padx=24, pady=(0, 8))
         self.show("status" if self.cfg.servers() else "servers")
+        scroll_keys(self)
         self.render_servers()
         self.load_prefs_ui()
         self.check_servers()
@@ -161,6 +162,7 @@ class ClientApp(ctk.CTk):
 
     # ---------------------------------------------------------------- helpers
     def show(self, key):
+        self.current = key
         self.pages[key].tkraise()
         for k, b in self.nav_btns.items():
             b.configure(fg_color=("gray80", "gray25") if k == key else "transparent")
@@ -207,7 +209,7 @@ class ClientApp(ctk.CTk):
         self.dot.grid(row=0, column=0, rowspan=2, padx=(16, 8), pady=14)
         self.status_lbl = ctk.CTkLabel(card, text="", font=f(16, True), anchor="w")
         self.status_lbl.grid(row=0, column=1, sticky="sw", pady=(12, 0))
-        self.status_sub = ctk.CTkLabel(card, text="", text_color=GREY, anchor="w")
+        self.status_sub = ctk.CTkLabel(card, text="", text_color=GREY, anchor="w", justify="left", wraplength=450)
         self.status_sub.grid(row=1, column=1, sticky="nw", pady=(0, 12))
         ctk.CTkButton(card, text="Refresh", width=90, command=self.check_servers).grid(row=0, column=2, rowspan=2, padx=16)
 
@@ -302,8 +304,9 @@ class ClientApp(ctk.CTk):
     # ---------------------------------------------------------------- servers page
     def _build_servers(self, p):
         self._title(p, "Servers", "The computers that have your printers: a Windows PC, a Linux PC or a Raspberry Pi.")
-        self.server_box = ctk.CTkFrame(p, fg_color="transparent")
-        self.server_box.grid(row=2, column=0, sticky="ew", padx=24)
+        p.grid_rowconfigure(2, weight=1)     # many servers move inside this space; "Add a server" stays put
+        self.server_box = Scroll(p)
+        self.server_box.grid(row=2, column=0, sticky="nsew", padx=(18, 24))
         self.server_box.grid_columnconfigure(0, weight=1)
 
         add = ctk.CTkFrame(p)
@@ -354,7 +357,8 @@ class ClientApp(ctk.CTk):
             ctk.CTkLabel(card, text="●", font=f(20), text_color=color).grid(row=0, column=0, rowspan=2, padx=(16, 8), pady=12)
             ctk.CTkLabel(card, text=s.name, font=f(16, True), anchor="w").grid(row=0, column=1, sticky="sw", pady=(10, 0))
             sub = s.url + ("" if h is None else f"   ·   {h[1]}")
-            ctk.CTkLabel(card, text=sub, text_color=GREY, anchor="w").grid(row=1, column=1, sticky="nw", pady=(0, 10))
+            ctk.CTkLabel(card, text=sub, text_color=GREY, anchor="w", justify="left", wraplength=420).grid(
+                row=1, column=1, sticky="nw", pady=(0, 10))
             ctk.CTkButton(card, text="Test", width=64, command=lambda x=s: self.test_server(x)).grid(row=0, column=2, rowspan=2, padx=4)
             ctk.CTkButton(card, text="Remove", width=76, fg_color="gray40", hover_color="#b03030",
                           command=lambda x=s: self.remove_server(x)).grid(row=0, column=3, rowspan=2, padx=(4, 16))
@@ -614,9 +618,10 @@ class ClientApp(ctk.CTk):
         self._title(p, "Activity")
         p.grid_rowconfigure(2, weight=1)
         self.log_box = ctk.CTkTextbox(p, font=ctk.CTkFont(family="Consolas" if IS_WIN else "Menlo" if IS_MAC else "DejaVu Sans Mono", size=13),
-                                      wrap="none")
+                                      wrap="word", activate_scrollbars=False)
         self.log_box.grid(row=2, column=0, sticky="nsew", padx=24, pady=(0, 16))
         self.log_box.configure(state="disabled")
+        self.log_box.bind("<Button-1>", lambda e: self.log_box.focus_set())  # so the arrow keys scroll it
         ctk.CTkButton(p, text="Open data folder", width=140, fg_color="gray40", hover_color="gray30",
                       command=lambda: open_path(str(__import__("tailprint.paths", fromlist=["data_dir"]).data_dir()))
                       ).grid(row=3, column=0, sticky="w", padx=24, pady=(0, 14))
@@ -688,8 +693,7 @@ class JobDialog(ctk.CTk):
         self.q = queue.Queue()
         self.busy = False
         self.title("TailPrint Time · Print")
-        self.geometry("540x600")
-        self.minsize(520, 560)
+        fixed_window(self, 540, 600)
         self.after(250, lambda: _set_window_icon(self))
         self.grid_columnconfigure(0, weight=1)
 

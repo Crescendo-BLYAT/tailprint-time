@@ -3,6 +3,16 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## 1.4.5
+
+**All apps**
+
+- The Reddit button and help link now open [r/CrescendoTime](https://www.reddit.com/r/CrescendoTime/), where you can ask for help
+  or report a problem.
+
+**Updating from 1.4.3 or older:** pair each device again, then on the server's **Devices** page click
+**Turn off…** to retire the old shared token. Devices you paired before keep printing until you do.
+
 ## 1.4.4
 
 **After updating:** pair each device again, then on the server's **Devices** page click **Turn off…** to retire

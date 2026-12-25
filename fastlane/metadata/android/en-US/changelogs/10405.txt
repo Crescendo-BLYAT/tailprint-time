@@ -1,0 +1,1 @@
+The Reddit button now opens r/CrescendoTime for help and problem reports. Updating from 1.4.3 or older: pair each device again, then use Turn off... on the server's Devices page.

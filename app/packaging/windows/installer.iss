@@ -7,6 +7,7 @@
 #define IconFile "tailprint-printer.ico"
 
 [Setup]
+; RoleKnown in [Code] looks the same id up
 AppId={{6F1B7C52-3D0A-4E8B-9C57-7A1E2B9D4F10}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
@@ -119,6 +120,19 @@ var
   RolePage: TWizardPage;
   ServerButton, ClientButton, BothButton: TNewRadioButton;
 
+// As in Attendance Time, a first install has nothing chosen ahead, so the page is never passed by
+// without reading. An update, or a choice on the command line, starts with what it already says.
+function RoleKnown: Boolean;
+begin
+  Result := (ExpandConstant('{param:TYPE}') <> '') or (ExpandConstant('{param:COMPONENTS}') <> '') or
+    RegKeyExists(HKA, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1B7C52-3D0A-4E8B-9C57-7A1E2B9D4F10}_is1');
+end;
+
+procedure RoleChosen(Sender: TObject);
+begin
+  WizardForm.NextButton.Enabled := True;
+end;
+
 function AddRole(Top: Integer; Title, Explanation: String): TNewRadioButton;
 var
   Text: TNewStaticText;
@@ -129,6 +143,7 @@ begin
   Result.Width := RolePage.SurfaceWidth;
   Result.Height := ScaleY(20);
   Result.Caption := Title;
+  Result.OnClick := @RoleChosen;
 
   Text := TNewStaticText.Create(RolePage);
   Text.Parent := RolePage.Surface;
@@ -155,9 +170,14 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if CurPageID = RolePage.ID then
+  // a silent setup never waits for an answer
+  if (CurPageID = RolePage.ID) and not WizardSilent then
   begin
-    if not WizardIsComponentSelected('client') then
+    if ServerButton.Checked or ClientButton.Checked or BothButton.Checked then
+      exit;   // came back to the page: keep what was picked
+    if not RoleKnown then
+      WizardForm.NextButton.Enabled := False
+    else if not WizardIsComponentSelected('client') then
       ServerButton.Checked := True
     else if not WizardIsComponentSelected('server') then
       ClientButton.Checked := True

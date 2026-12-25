@@ -18,7 +18,10 @@ release, so write it for the people who install the app. Start each section with
 **Android**
 
 - When you scroll down, the top bar now has a solid background, so its title and the clock no longer sit on the logo.
+- The share screen's button, boxes and check mark are now the app's blue.
 - On the share screen, **Pages** has its own row, so its example is no longer cut off.
+- Works properly in Samsung DeX, landscape and split screen: in a wide window the logo sits beside your servers, and resizing keeps what you were typing.
+- Keyboard and mouse: **F5** or **Ctrl+R** checks your servers again, **Enter** saves a server, and buttons light up under the pointer.
 
 **Linux and Raspberry Pi**
 

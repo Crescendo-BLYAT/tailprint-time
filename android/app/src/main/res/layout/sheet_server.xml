@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- scrolls, so Save stays reachable in a short window -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -64,6 +69,7 @@
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/fToken"
+            android:imeOptions="actionDone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:inputType="textNoSuggestions"
@@ -111,3 +117,4 @@
             xmlns:app="http://schemas.android.com/apk/res-auto" />
     </LinearLayout>
 </LinearLayout>
+</androidx.core.widget.NestedScrollView>

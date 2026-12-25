@@ -53,6 +53,7 @@
             android:id="@+id/collapsing"
             android:layout_width="match_parent"
             android:layout_height="360dp"
+            app:contentScrim="@color/page_bg"
             app:layout_scrollFlags="scroll|exitUntilCollapsed"
             app:statusBarScrim="@color/page_bg"
             app:titleEnabled="false">

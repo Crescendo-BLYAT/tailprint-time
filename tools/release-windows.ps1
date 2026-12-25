@@ -6,16 +6,19 @@
  Output: dist\release\<version>\
    TailPrintTime-Setup-<version>.exe   the Windows installer
    TailPrintTime-<version>.apk         the Android app, signed with the permanent key
+   tailprint-time_<version>_<arch>.deb Linux (amd64) and Raspberry Pi (arm64, armhf), built in WSL
    release-notes.md                    the CHANGELOG.md text for the GitHub release
 
  The version is the top entry of CHANGELOG.md. The signing file is the one you keep outside this folder
  (never copy it into the repository). Instead of -SigningFile you can set TAILPRINT_SIGNING_FILE.
- Needs: Python (py), JDK 17, the Android SDK, a Gradle 8 that has been used once on this computer, Inno Setup 6.
+ Needs: Python (py), JDK 17, the Android SDK, a Gradle 8 that has been used once on this computer, Inno Setup 6,
+ WSL with Ubuntu (for the .deb files; -SkipLinux leaves them out).
 #>
 param(
     [string]$SigningFile = $env:TAILPRINT_SIGNING_FILE,
     [switch]$SkipApk,
-    [switch]$SkipWindows
+    [switch]$SkipWindows,
+    [switch]$SkipLinux
 )
 $ErrorActionPreference = "Stop"
 # SHA-256 of the permanent signing certificate (public). An APK signed with anything else can't update the app.
@@ -46,6 +49,10 @@ if ($LASTEXITCODE -ne 0 -or -not $version) { throw "Could not read the version f
 $out = "$repo\dist\release\$version"
 Write-Host "==> TailPrint Time $version" -ForegroundColor Cyan
 
+# a changed donation link stops the build (CONTRIBUTING.md)
+& py -3 "$repo\.github\scripts\check_links.py"
+if ($LASTEXITCODE -ne 0) { throw "The donation links are not the approved ones (see above)." }
+
 # check everything the APK needs before spending time on the Windows build
 if (-not $SkipApk) {
     if (-not $SigningFile -or -not (Test-Path -LiteralPath $SigningFile)) {
@@ -59,6 +66,12 @@ if (-not $SkipApk) {
     $gradle = Get-ChildItem "$env:USERPROFILE\.gradle\wrapper\dists\gradle-8.*\*\gradle-8.*\bin\gradle.bat" -ErrorAction SilentlyContinue |
         Sort-Object { [version]($_.Directory.Parent.Name -replace '^gradle-' -replace '-.*') } | Select-Object -Last 1
     if (-not $gradle) { throw "No Gradle 8 found under $env:USERPROFILE\.gradle\wrapper\dists." }
+}
+
+if (-not $SkipLinux) {
+    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { throw "WSL not found. Install Ubuntu in WSL, or use -SkipLinux." }
+    & wsl.exe -e dpkg-deb --version | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "The default WSL distribution can't build .deb files. Make Ubuntu the default, or use -SkipLinux." }
 }
 
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -101,6 +114,27 @@ try {
             throw "The APK is not signed with the permanent key, so it was not copied. Check the signing file."
         }
         Copy-Item $apk "$out\TailPrintTime-$version.apk" -Force
+    }
+
+    if (-not $SkipLinux) {
+        Write-Host "==> Linux packages (WSL)" -ForegroundColor Cyan
+        Remove-Item "$out\*.deb" -ErrorAction SilentlyContinue
+        # a copy of the script with Unix line ends, whatever git did on checkout
+        $script = Join-Path ([IO.Path]::GetTempPath()) ("tailprint-" + [guid]::NewGuid() + ".sh")
+        try {
+            [IO.File]::WriteAllText($script, ([IO.File]::ReadAllText("$repo\tools\build-deb-wsl.sh") -replace "`r"))
+            $paths = foreach ($p in $script, "$repo\app", $out) {
+                $linux = & wsl.exe -e wslpath -a ($p -replace '\\', '/')
+                if ($LASTEXITCODE -ne 0 -or -not $linux) { throw "WSL can't reach $p" }
+                $linux
+            }
+            & wsl.exe -e bash $paths[0] $paths[1] $paths[2]
+            if ($LASTEXITCODE -ne 0) { throw "The Linux build failed (see above)." }
+        }
+        finally { Remove-Item $script -ErrorAction SilentlyContinue }
+        foreach ($arch in "amd64", "arm64", "armhf") {
+            if (-not (Test-Path "$out\tailprint-time_${version}_$arch.deb")) { throw "The $arch .deb is missing." }
+        }
     }
 
     Start-Process py -ArgumentList "-3", "`"$helper`"", "notes", $version -NoNewWindow -Wait `

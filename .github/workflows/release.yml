@@ -28,6 +28,7 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           SIGNING_KEY_SET: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
+          python3 .github/scripts/check_links.py
           version=$(python3 .github/scripts/release.py version "$TAG")
           # Run workflow must not overwrite a release that already has its files. An empty one (a failed run) is filled.
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then

@@ -1,8 +1,8 @@
 <#
  The whole release in one go. Double-click Release.cmd in the repository folder.
 
- It updates main, builds the Windows installer and the signed APK (tools\release-windows.ps1), shows what will be
- published, and after you type YES creates the GitHub release with its tag, notes and both files.
+ It updates main, builds the Windows installer, the signed APK and the Linux packages (tools\release-windows.ps1), shows what will be
+ published, and after you type YES creates the GitHub release with its tag, notes and files.
  No GitHub Actions are started.
 
    Release.cmd              the normal run
@@ -161,12 +161,14 @@ Write-Host "OK: $signing"
 if ($LASTEXITCODE -ne 0) { Stop-Release "The build failed (see above). Nothing was published." }
 
 $out = "$repo\dist\release\$version"
-$files = "$out\TailPrintTime-Setup-$version.exe", "$out\TailPrintTime-$version.apk"
+$files = @("$out\TailPrintTime-Setup-$version.exe", "$out\TailPrintTime-$version.apk") +
+    @("amd64", "arm64", "armhf" | ForEach-Object { "$out\tailprint-time_${version}_$_.deb" })
 foreach ($f in $files) { if (-not (Test-Path $f)) { Stop-Release "Missing file: $f" } }
 
 Step "This will be published"
 Write-Host "Release : TailPrint Time $version  (tag $tag, commit $($commit.Substring(0, 7)))"
 Get-Item $files | ForEach-Object { Write-Host ("File    : {0}  ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB)) }
+Write-Host "Donate  : $(& py -3 "$repo\.github\scripts\check_links.py")"
 Write-Host "Notes   :`n"
 Get-Content "$out\release-notes.md" -Encoding UTF8 | ForEach-Object { Write-Host "  $_" }
 

@@ -101,3 +101,32 @@ def test_nothing_changes_unless_asked(tmp_path, monkeypatch):
     src = make_pdf(tmp_path / "a.pdf", [0, None])
     printing.print_file(src, printing.Options(printer="L310"))
     assert str(src) in map(str, sent[0])
+
+
+def make_annotated(path, subtype, form):
+    """One page whose only ink is an annotation: a black box, as a note or as a filled form field."""
+    box = b"0 g 0 0 200 100 re f"
+    objects = [
+        b"<</Type/Catalog/Pages 2 0 R%s>>" % (b"/AcroForm<</Fields[4 0 R]>>" if form else b""),
+        b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Annots[4 0 R]>>",
+        b"<</Type/Annot/Subtype/%s/FT/Tx/T(a)/F 4/Rect[100 600 300 700]/AP<</N 5 0 R>>>>" % subtype,
+        b"<</Type/XObject/Subtype/Form/BBox[0 0 200 100]/Length %d>>stream\n%s\nendstream" % (len(box), box),
+    ]
+    out, offsets = bytearray(b"%PDF-1.6\n"), []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    xref = len(out)
+    out += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % xref
+    path.write_bytes(bytes(out))
+    return path
+
+
+@pytest.mark.parametrize("subtype,form", [(b"Stamp", False), (b"Widget", True)])
+@pytest.mark.parametrize("how", [dict(per_sheet=2), dict(per_sheet=4), dict(skip_blank=True), dict(pages="1")])
+def test_notes_and_filled_fields_stay_on_the_page(tmp_path, subtype, form, how):
+    src = make_annotated(tmp_path / "a.pdf", subtype, form)
+    papersaver.prepare(src, tmp_path / "out.pdf", **how)
+    assert inked(tmp_path / "out.pdf", 0)  # inked() renders without the form, as a plain viewer would

@@ -96,6 +96,7 @@ def _impose(src, keep, per_sheet, paper):
 def prepare(source: Path, out: Path, *, per_sheet=1, skip_blank=False, pages="", paper="", duplex=""):
     """Writes the pages to print to `out`. Returns (duplex to print them with, sides before, sides after)."""
     import pypdfium2 as pdfium
+    import pypdfium2.raw as pdfium_c
 
     try:
         src = pdfium.PdfDocument(source)
@@ -113,12 +114,13 @@ def prepare(source: Path, out: Path, *, per_sheet=1, skip_blank=False, pages="",
             keep = [i for i in chosen if not blank[i]]
             if not keep:
                 raise Problem("Every page is blank, so nothing was printed")
+        # Notes and form fields live beside the page, and neither way of building the new document takes
+        # the form along: draw them onto the page, or they'd be left behind.
+        for i in set(keep):
+            # not page.flatten(): it refuses a PDF that has no form, even one with notes to keep
+            if pdfium_c.FPDFPage_Flatten(src[i], pdfium_c.FLAT_PRINT) == pdfium_c.FLATTEN_FAIL:
+                raise Problem("Paper saver couldn't draw this PDF's notes onto the page")
         if per_sheet > 1:
-            # notes and form fields live beside the page: draw them onto it, or they'd be left behind
-            for i in set(keep):
-                page = src[i]
-                page.flatten(flag=1)  # as printed
-                page.gen_content()
             result, turned = _impose(src, keep, per_sheet, paper)
             if turned and duplex:
                 # "long edge" means turning the sheet like a book page, as it's read

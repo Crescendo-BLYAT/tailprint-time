@@ -157,6 +157,38 @@ def windows_problem(info: dict) -> str:
     return ""
 
 
+def _windows_info(name: str, tag: str = "") -> dict:
+    """What Windows says about a printer and its queue. With `tag`, also whether a document of that
+    name is still in the queue ("mine")."""
+    quoted = name.replace("'", "''")
+    script = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
+              f"$n = '{quoted}'; $p = Get-CimInstance Win32_Printer | Where-Object {{ $_.Name -eq $n }}; "
+              "$q = @(Get-PrintJob -PrinterName $n -ErrorAction SilentlyContinue); "
+              f"$mine = @($q | Where-Object {{ '{tag}' -and $_.DocumentName -like '*{tag}*' }}).Count; "
+              "$j = @($q | ForEach-Object { [string]$_.JobStatus }); "
+              "$j += [string](Get-Printer -Name $n -ErrorAction SilentlyContinue).PrinterStatus; "
+              "@{offline=[bool]$p.WorkOffline; status=$p.PrinterStatus; error=$p.DetectedErrorState; jobs=$j; "
+              "mine=$mine} | ConvertTo-Json -Compress")
+    out = run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], timeout=20)
+    return json.loads(out)
+
+
+def job_state(name: str, tag: str, spooled=()):
+    """-> ("printing" | "problem" | "done", what's wrong). Only what the print system itself says: "done"
+    means the job has left the queue, not that anyone saw paper come out. Raises if it can't be asked."""
+    if IS_WIN:
+        info = _windows_info(name, re.sub(r"[^A-Za-z0-9-]", "", tag))
+        queued, wrong = bool(info.get("mine")), windows_problem(info)
+    else:
+        waiting = run(["lpstat", "-W", "not-completed", "-o", name], timeout=10)
+        ids = {line.split()[0] for line in waiting.splitlines() if line.strip()}
+        queued = any(i in ids for i in spooled)
+        wrong = cups_problem(run(["lpstat", "-l", "-p", name], timeout=10))
+    if wrong:
+        return "problem", wrong
+    return ("printing" if queued else "done"), ""
+
+
 def problem(name: str, wait: float = 3.0) -> str:
     """What's wrong with the printer, e.g. "is out of paper", or "" if nothing is known to be.
     Waits a moment first: a switched-off printer is often only noticed once a job reaches it."""
@@ -164,16 +196,7 @@ def problem(name: str, wait: float = 3.0) -> str:
         time.sleep(wait)
         if not IS_WIN:
             return cups_problem(run(["lpstat", "-l", "-p", name], timeout=10))
-        quoted = name.replace("'", "''")
-        script = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
-                  f"$n = '{quoted}'; $p = Get-CimInstance Win32_Printer | Where-Object {{ $_.Name -eq $n }}; "
-                  "$j = @(Get-PrintJob -PrinterName $n -ErrorAction SilentlyContinue | "
-                  "ForEach-Object { [string]$_.JobStatus }); "
-                  "$j += [string](Get-Printer -Name $n -ErrorAction SilentlyContinue).PrinterStatus; "
-                  "@{offline=[bool]$p.WorkOffline; status=$p.PrinterStatus; error=$p.DetectedErrorState; jobs=$j} "
-                  "| ConvertTo-Json -Compress")
-        out = run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script], timeout=20)
-        return windows_problem(json.loads(out))
+        return windows_problem(_windows_info(name))
     except Exception:
         return ""  # never turn a job that was accepted into a failure
 

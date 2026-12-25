@@ -1,7 +1,9 @@
 package com.crescendo.tailprinttime
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -13,8 +15,10 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
+import java.io.File
 
 class ShareActivity : AppCompatActivity() {
 
@@ -23,8 +27,9 @@ class ShareActivity : AppCompatActivity() {
     private var servers: List<Server> = emptyList()
     private var printers: List<String> = emptyList()
 
-    private val duplexLabels = listOf("Single-sided", "Two-sided (long edge)", "Two-sided (short edge)")
-    private val duplexValues = listOf("", "long", "short")
+    private val duplexLabels = listOf("Single-sided", "Two-sided (long edge)", "Two-sided (short edge)",
+        "By hand (long edge)", "By hand (short edge)")
+    private val duplexValues = listOf("", "long", "short", "hand-long", "hand-short")
     private val paperLabels = listOf("Printer default") + Papers.all.map { it.label }
     private val paperValues = listOf("") + Papers.all.map { it.name }
 
@@ -37,6 +42,10 @@ class ShareActivity : AppCompatActivity() {
     private lateinit var mono: CheckBox
     private lateinit var status: TextView
     private lateinit var printBtn: Button
+    private lateinit var hold: CheckBox
+    private val flips = ArrayList<Reply>() // two-sided by hand: still to be turned over
+
+    private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +89,10 @@ class ShareActivity : AppCompatActivity() {
         mono = findViewById(R.id.mono)
         status = findViewById(R.id.status)
         printBtn = findViewById(R.id.print)
+        hold = findViewById(R.id.hold)
+        if (Build.VERSION.SDK_INT >= 33 && !Notify.allowed(this) && Prefs.firstNotifyAsk(this)) {
+            askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
 
         duplexSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, duplexLabels)
         paperSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, paperLabels)
@@ -125,28 +138,44 @@ class ShareActivity : AppCompatActivity() {
             duplex = duplexValues[duplexSpinner.selectedItemPosition],
             mono = mono.isChecked,
             paper = paperValues[paperSpinner.selectedItemPosition],
-            pages = pages.text.toString().trim()
+            pages = pages.text.toString().trim(),
+            hold = hold.isChecked
         )
         printBtn.isEnabled = false
 
         Thread {
+            var warning: String? = null
+            var held = false
+            var waiting = false
             try {
-                var warning: String? = null
+                val files = mutableListOf<Triple<File, String, String>>()
                 text?.let {
-                    runOnUiThread { status.text = "Sending…" }
-                    warning = Api.printText(s, it, opts)
+                    val f = File.createTempFile("text-", ".tmp", cacheDir).apply { writeText(it) }
+                    files += Triple(f, "shared-text.txt", "text/plain")
                 }
-                uris.forEachIndexed { i, uri ->
-                    runOnUiThread { status.text = "Sending ${i + 1}/${uris.size}…" }
-                    warning = Api.print(this, s, uri, opts) ?: warning
+                uris.forEach { files += Api.take(this, it, cacheDir) }
+                files.forEachIndexed { i, (file, name, mime) ->
+                    runOnUiThread { status.text = "Sending ${i + 1}/${files.size}…" }
+                    val r = Sender.send(this, s, file, name, mime, opts)
+                    file.delete()
+                    when (r.status) {
+                        "flip" -> flips.add(r)
+                        "held" -> held = true
+                        "waiting" -> waiting = true
+                    }
+                    warning = r.warning ?: warning
                 }
                 runOnUiThread {
                     val w = warning
-                    if (w != null) {
-                        status.text = "⚠️ $w" // stays on screen; the job is queued, so printing again would double it
-                    } else {
-                        Toast.makeText(this, "Sent to printer ✅", Toast.LENGTH_SHORT).show()
-                        finish()
+                    when {
+                        flips.isNotEmpty() -> askToTurn(s)
+                        // stays on screen; the job is queued or saved, so printing again would double it
+                        w != null -> status.text = if (waiting) "⏳ $w" else "⚠️ $w"
+                        else -> {
+                            Toast.makeText(this, if (held) "Held. Scan the printer's QR to print it" else "Sent to printer ✅",
+                                Toast.LENGTH_LONG).show()
+                            finish()
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -156,5 +185,36 @@ class ShareActivity : AppCompatActivity() {
                 }
             }
         }.start()
+    }
+
+    /** The fronts are printed: say what to do with the stack, and print the backs on Continue. */
+    private fun askToTurn(s: Server) {
+        val job = flips.first()
+        status.text = "${job.file}: ${job.instructions}"
+        printBtn.text = "Continue (print the other side)"
+        printBtn.isEnabled = true
+        printBtn.setOnClickListener {
+            printBtn.isEnabled = false
+            status.text = "Printing the other side…"
+            Thread {
+                try {
+                    val r = Api.flipContinue(s, job.id)
+                    Work.follow(this, s.url, r)
+                    runOnUiThread {
+                        flips.removeAt(0)
+                        when {
+                            flips.isNotEmpty() -> askToTurn(s)
+                            r.warning != null -> status.text = "⚠️ ${r.warning}"
+                            else -> finish()
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        status.text = "❌ ${e.message}"
+                        printBtn.isEnabled = true
+                    }
+                }
+            }.start()
+        }
     }
 }

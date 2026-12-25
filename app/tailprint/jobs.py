@@ -15,6 +15,7 @@ class Job:
     ok: bool
     message: str = ""
     client: str = ""
+    kind: str = ""          # "held": waiting for its sender at the printer
 
 
 class JobLog:

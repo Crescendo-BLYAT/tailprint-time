@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import client as cl
-from . import logs, papers, spool
+from . import logs, papers, sending, spool
 from .client_activity import ActivityLog
 from .paths import asset
 
@@ -87,14 +87,26 @@ class Agent:
             cfg = cl.ClientConfig()
             pr = cfg.prefs()
             server = cfg.find(pr["server"] or None)
-            names, default = cl.list_printers(server)
-            printer = pr["printer"] if pr["printer"] in names else default
-            r = cl.print_file(server, job, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
-                          mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(job), orientation=pr["orientation"])
+            try:
+                names, default = cl.list_printers(server)
+                printer = pr["printer"] if pr["printer"] in names else default
+            except cl.Unreachable:
+                printer = pr["printer"]
+            r = self._deliver(server, job, printer, pr)
             job.unlink(missing_ok=True)
             msg = f"Sent to {printer or 'the default printer'} on {server.name}"
-            log.info(msg)
-            if r.get("warning"):
+            log.info("%s: %s", server.name, r["status"])
+            if r["status"] == "waiting":
+                self.activity.add("⏳ " + r["warning"], ok=False)
+                self.notify("Saved for later", r["warning"])
+            elif r["status"] == "held":
+                self.activity.add(f"✔ Held on {server.name} until you scan the QR code on the printer")
+                self.notify("Held on the server", "Scan the QR code on the printer to print it.")
+            elif r["status"] == "flip":
+                self.activity.add("✔ First side sent. " + r["instructions"])
+                self.notify("Turn the paper over", "Then press Continue on the Waiting page.")
+                self._open_client("--waiting")
+            elif r.get("warning"):
                 self.activity.add("⚠ " + r["warning"], ok=False)
                 self.notify("Check the printer", r["warning"])
             else:
@@ -105,6 +117,20 @@ class Agent:
             self.activity.add(f"✘ Couldn't send: {e}", ok=False)
             self.notify("TailPrint Time: print failed", str(e))
             self.spawn(job)                       # let the user fix it in the dialog
+
+    def _deliver(self, server, job, printer, pr) -> dict:
+        # if the server is off, names can't be asked: it uses its default printer then
+        return sending.send(server, job, printer=printer, copies=pr["copies"], duplex=pr["duplex"], mono=pr["mono"],
+                            paper=pr["paper"] or papers.from_pdf(job), orientation=pr["orientation"], hold=pr["hold"])
+
+    def follow_up(self):
+        """Sends what was kept while a server was off, and says when a print is ready."""
+        while not self.stop_event.wait(10):
+            try:
+                for title, message, _ok in sending.tick():
+                    self.notify(title, message[:250])
+            except Exception:
+                log.exception("follow up")
 
     def cleanup(self, days=3):
         cutoff = time.time() - days * 86400
@@ -156,6 +182,7 @@ class Agent:
 
     def run(self):
         threading.Thread(target=self.watch, daemon=True).start()
+        threading.Thread(target=self.follow_up, daemon=True).start()
         if pystray is None:
             while not self.stop_event.wait(1):
                 pass
@@ -172,11 +199,11 @@ class Agent:
         self.notify = lambda t, m: self.icon.notify(m, t)
         self.icon.run()
 
-    def _open_client(self):
+    def _open_client(self, *args):
         if getattr(sys, "frozen", False):
-            subprocess.Popen([sys.executable], close_fds=True)
+            subprocess.Popen([sys.executable, *args], close_fds=True)
         else:
-            subprocess.Popen([sys.executable, "-m", "tailprint.client_gui_main"], close_fds=True)
+            subprocess.Popen([sys.executable, "-m", "tailprint.client_gui_main", *args], close_fds=True)
 
     def quit(self):
         self.stop_event.set()

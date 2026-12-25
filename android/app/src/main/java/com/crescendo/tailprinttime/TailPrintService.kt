@@ -62,7 +62,7 @@ class TailPrintService : PrintService() {
                 ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
                     tmp.outputStream().use { out -> input.copyTo(out) }
                 }
-                val warning = Api.printFile(server, tmp, "$title.pdf", opts)
+                val warning = Sender.send(this, server, tmp, "$title.pdf", "application/pdf", opts).warning
                 main.post {
                     if (warning != null) Toast.makeText(this, warning, Toast.LENGTH_LONG).show()
                     printJob.complete()

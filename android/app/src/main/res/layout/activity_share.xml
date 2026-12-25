@@ -40,6 +40,9 @@
         <CheckBox android:id="@+id/mono" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginTop="4dp" android:text="Black &amp; white" />
 
+        <CheckBox android:id="@+id/hold" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Hold until I scan the printer's QR" />
+
         <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" />
 

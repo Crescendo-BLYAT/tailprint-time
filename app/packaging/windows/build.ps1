@@ -37,7 +37,8 @@ if (-not (Test-Path "vendor\SumatraPDF.exe")) {
 Remove-Item build, dist -Recurse -Force -ErrorAction SilentlyContinue
 $common = @("--noconfirm", "--clean", "--windowed", "--paths", $app,
             "--add-data", "$app\tailprint\assets;tailprint\assets",
-            "--collect-all", "customtkinter", "--specpath", "$app\build")
+            "--collect-all", "customtkinter",
+            "--collect-all", "pypdfium2", "--collect-all", "pypdfium2_raw", "--specpath", "$app\build")
 
 Write-Host "==> PyInstaller: Server" -ForegroundColor Cyan
 & $py -m PyInstaller @common --name TailPrintTimeServer --icon "$app\tailprint\assets\icon.ico" `

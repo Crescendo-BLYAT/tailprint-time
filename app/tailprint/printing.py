@@ -9,7 +9,7 @@ import re
 import shutil
 import tempfile
 import threading
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import papers
@@ -41,6 +41,8 @@ class Options:
     pages: str = ""
     orientation: str = ""   # "", "portrait", "landscape"
     scale: str = "fit"      # fit | shrink | none
+    by_hand: bool = False   # two-sided by turning the stack over (see flip.py)
+    spooled: list = field(default_factory=list)   # CUPS request ids of what was sent
 
     def sumatra_settings(self, paper: str = "") -> str:
         """`paper`: the option papers.resolve() gave for this printer."""
@@ -56,6 +58,8 @@ class Options:
             parts.append("duplexlong")
         elif self.duplex == "short":
             parts.append("duplexshort")
+        elif self.duplex == "one":      # one pass of two-sided by hand: whatever the driver's default is
+            parts.append("simplex")
         if self.mono:
             parts.append("monochrome")
         if paper:
@@ -77,6 +81,8 @@ class Options:
               "none": ["-o", "print-scaling=none"]}.get(self.scale, ["-o", "fit-to-page"])
         if self.duplex in ("long", "short"):
             a += ["-o", f"sides=two-sided-{self.duplex}-edge"]
+        elif self.duplex == "one":
+            a += ["-o", "sides=one-sided"]
         if self.mono:
             a += ["-o", "print-color-mode=monochrome"]
         if paper:
@@ -242,8 +248,9 @@ def print_file(src: Path, opts: Options) -> str:
                 work = src
             if not shutil.which("lp"):
                 raise PrintError("CUPS isn't available on the server (Linux: sudo apt install cups)")
-            run(["lp", "-d", opts.printer, "-n", str(max(1, min(int(opts.copies), 99))), *lp_args, str(work)],
-                timeout=120)
+            said = run(["lp", "-d", opts.printer, "-n", str(max(1, min(int(opts.copies), 99))), *lp_args, str(work)],
+                       timeout=120)
+            opts.spooled += re.findall(r"request id is (\S+)", said or "")
             return note
         work = src
         if ext in TEXT_EXT:

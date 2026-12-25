@@ -4,7 +4,7 @@ import sys
 
 from . import APP_NAME, LINKS, __version__
 from . import client as cl
-from . import papers
+from . import papers, sending
 
 
 def _paper(value: str) -> str:
@@ -71,9 +71,14 @@ def cmd_print(cfg, a):
     failed = 0
     for f in a.files:
         try:
-            r = cl.print_file(s, f, a.printer or "", a.copies, a.duplex or "", a.mono, a.paper or "",
-                              a.pages or "", a.orientation or "")
-            if r.get("warning"):
+            duplex = f"hand-{a.duplex or 'long'}" if a.by_hand else a.duplex or ""
+            r = sending.send(s, f, a.printer or "", a.copies, duplex, a.mono, a.paper or "",
+                             a.pages or "", a.orientation or "", a.hold)
+            if r["status"] == "held":
+                print(f"⏸ {f}: held on {s.name}. Scan the QR on the printer, or: tailprint-time release CODE")
+            elif r["status"] == "flip":
+                print(f"↻ {f}: {r['instructions']}\n  Then run: tailprint-time continue {r['id']}")
+            elif r.get("warning"):
                 print(f"⚠ {f}: {r['warning']}")
             else:
                 print(f"✔ {f} -> {r.get('printer', '')}")
@@ -81,6 +86,40 @@ def cmd_print(cfg, a):
             failed += 1
             print(f"✘ {f}: {e}", file=sys.stderr)
     return 1 if failed else 0
+
+
+def cmd_waiting(cfg, a):
+    for title, message, _ok in sending.tick():     # also sends what was kept while a server was off
+        print(f"{title}: {message}")
+    for j in sending.outbox():
+        print(f"{j['id']}  not sent yet     {j['file']} -> {j['server']}  {j['error']}")
+    s = cfg.find(a.server)
+    for j in cl.waiting_jobs(s):
+        what = "held" if j["stage"] == "held" else "turn paper over"
+        print(f"{j['id']}  {what:<15}  {j['file']} -> {j['printer']} on {s.name}")
+
+
+def cmd_release(cfg, a):
+    reply = sending.release(cfg, cfg.find(a.server), a.code)
+    for r in reply["jobs"]:
+        print(f"✔ {r['file']} -> {reply['printer']}")
+        if r["status"] == "flip":
+            print(f"  {r['instructions']}\n  Then run: tailprint-time continue {r['id']}")
+    if not reply["jobs"]:
+        print(f"Nothing of yours is held for {reply['printer']}")
+
+
+def cmd_continue(cfg, a):
+    r = sending.flip_continue(cfg.find(a.server), a.id)
+    print(r.get("warning") or f"✔ Back side sent to {r['printer']}")
+
+
+def cmd_cancel(cfg, a):
+    if any(j["id"] == a.id for j in sending.outbox()):
+        sending.drop(a.id)
+    else:
+        cl.cancel(cfg.find(a.server), a.id)
+    print("Cancelled")
 
 
 def cmd_cups(cfg, a):
@@ -161,12 +200,24 @@ def main(argv=None):
     sp.add_argument("--paper", type=_paper, help="paper size: a4, letter, legal, f4, ... or WIDTHxHEIGHTmm")
     sp.add_argument("--pages", help="page range, e.g. 1-3,5")
     sp.add_argument("--orientation", choices=["portrait", "landscape"])
+    sp.add_argument("--by-hand", action="store_true",
+                    help="two-sided for a printer that can't: print one side, turn the stack, then `continue`")
+    sp.add_argument("--hold", action="store_true", help="print only once you scan the QR code on the printer")
+
+    sp = sub.add_parser("waiting", help="list jobs that wait (and send those kept while a server was off)")
+    sp.add_argument("-s", "--server")
+    sp = sub.add_parser("release", help="print your held jobs, using the code under the printer's QR")
+    sp.add_argument("code"); sp.add_argument("-s", "--server")
+    for name, hlp in (("continue", "print the back side of a two-sided-by-hand job"), ("cancel", "drop a waiting job")):
+        sp = sub.add_parser(name, help=hlp)
+        sp.add_argument("id", help="from `waiting`"); sp.add_argument("-s", "--server")
 
     a = ap.parse_args(argv)
     cfg = cl.ClientConfig()
     handlers = {"pair": cmd_pair, "add": cmd_add, "servers": cmd_servers, "remove": cmd_remove,
                 "default": cmd_default, "about": cmd_about, "cups": cmd_cups, "printers": cmd_printers, "print": cmd_print, "ping": cmd_ping,
-                "print-menu": cmd_print_menu}
+                "print-menu": cmd_print_menu, "waiting": cmd_waiting, "release": cmd_release,
+                "continue": cmd_continue, "cancel": cmd_cancel}
     try:
         return handlers[a.cmd](cfg, a) or 0
     except cl.ClientError as e:

@@ -139,6 +139,9 @@ def cmd_set(cfg, args):
             print("scale must be fit, shrink or none", file=sys.stderr)
             return 1
         cfg.set(scale=val)
+    elif key in ("reverse-backs", "normal-backs"):
+        others = [n for n in cfg.get("flip_reverse") if n != val]
+        cfg.set(flip_reverse=others + ([val] if key == "reverse-backs" else []))
     elif key == "awake":
         cfg.set(keep_awake=val.lower() in ("on", "yes", "true", "1"))
     elif key == "debug":
@@ -195,6 +198,29 @@ def cmd_jobs(cfg, args):
     return 0
 
 
+def cmd_qr(cfg, args):
+    from . import qrsheet, waiting
+    try:
+        names = _printer_names()
+    except Exception as e:
+        print(f"Couldn't list printers: {e}", file=sys.stderr)
+        return 1
+    if args.name not in names:
+        print(f"No printer named '{args.name}'. Known: {', '.join(names) or '(none)'}", file=sys.stderr)
+        return 1
+    if args.save:
+        qrsheet.make(args.name).save(args.save)
+        print(f"Saved {args.save}")
+    if args.print_it:
+        qrsheet.print_sheet(args.name)
+        print(f"QR sheet sent to {args.name}")
+    if not (args.save or args.print_it):
+        _print_qr(waiting.release_link(args.name))
+        code = waiting.release_code(args.name)
+        print(f"Code: {code[:4]}-{code[4:]}   (--print prints a sheet for the printer, --save FILE.png saves it)")
+    return 0
+
+
 def cmd_run(cfg, args):
     logs.apply(cfg.get("debug_log"), "tailprint.log")
     jobs = JobLog()
@@ -233,9 +259,15 @@ def main(argv=None):
                       ("default", "set the default printer")):
         sp = sub.add_parser(name, help=hlp)
         sp.add_argument("name", help="printer name (see `printers`)")
-    sp = sub.add_parser("set", help="change a setting: port N | lan on/off | scale fit/shrink/none | awake on/off | debug on/off")
-    sp.add_argument("key", choices=["port", "lan", "scale", "awake", "debug"])
+    sp = sub.add_parser("set", help="change a setting: port N | lan on/off | scale fit/shrink/none | awake on/off | debug on/off | "
+                                    "reverse-backs/normal-backs PRINTER (two-sided by hand)")
+    sp.add_argument("key", choices=["port", "lan", "scale", "awake", "debug", "reverse-backs",
+                                   "normal-backs"])
     sp.add_argument("value")
+    sp = sub.add_parser("qr", help="the QR code that releases held jobs at a printer")
+    sp.add_argument("name", help="printer name (see `printers`)")
+    sp.add_argument("--save", metavar="FILE.png")
+    sp.add_argument("--print", dest="print_it", action="store_true")
     sp = sub.add_parser("devices", help="list paired devices, or remove one")
     sp.add_argument("action", nargs="?", choices=["list", "remove"], default="list")
     sp.add_argument("id", nargs="?", help="device id from the list, 'old' (the old shared token) or 'all'")
@@ -254,7 +286,7 @@ def main(argv=None):
     cfg = Config()
     handlers = {"run": cmd_run, "info": cmd_info, "printers": cmd_printers,
                 "enable": cmd_enable, "disable": lambda c, a: cmd_enable(c, a, False),
-                "default": cmd_default, "about": cmd_about, "guest": cmd_guest, "set": cmd_set, "devices": cmd_devices, "new-token": cmd_new_token, "jobs": cmd_jobs}
+                "default": cmd_default, "about": cmd_about, "guest": cmd_guest, "set": cmd_set, "devices": cmd_devices, "qr": cmd_qr, "new-token": cmd_new_token, "jobs": cmd_jobs}
     return handlers[args.cmd or "run"](cfg, args)
 
 

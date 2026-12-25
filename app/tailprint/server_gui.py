@@ -16,6 +16,7 @@ from .paths import asset, data_dir
 from .about_ui import build_about
 from .device_ui import build_devices
 from .guest_ui import build_guests
+from .qr_ui import open_qr
 from .tray import Tray
 from .ui import Scroll, fixed_window, scroll_keys
 from .util import IS_MAC, IS_WIN, notify, open_path
@@ -308,16 +309,18 @@ class App(ctk.CTk):
             info.grid(row=0, column=0, sticky="w", padx=12, pady=10)
             title = pr.name + ("   (virtual)" if pr.virtual else "")
             ctk.CTkLabel(info, text=title, font=f(15, True), anchor="w", justify="left",
-                         wraplength=330).pack(anchor="w")
+                         wraplength=270).pack(anchor="w")
             ctk.CTkLabel(info, text=f"{pr.driver or 'Unknown driver'}  ·  {pr.port}  ·  {pr.status}",
-                         text_color=GREY, anchor="w", justify="left", wraplength=330).pack(anchor="w")
+                         text_color=GREY, anchor="w", justify="left", wraplength=270).pack(anchor="w")
             var = ctk.BooleanVar(value=self.cfg.printer_enabled(pr.name, pr.virtual))
             ctk.CTkSwitch(row, text="On phone", variable=var, width=100,
                           command=lambda n=pr.name, v=var: self.set_enabled(n, v.get())).grid(row=0, column=1, padx=8)
             ctk.CTkRadioButton(row, text="Default", variable=self.default_var, value=pr.name, width=80,
                                command=lambda n=pr.name: self.set_default(n)).grid(row=0, column=2, padx=8)
             ctk.CTkButton(row, text="Test", width=56, fg_color="gray40", hover_color="gray30",
-                          command=lambda n=pr.name: self.print_test_page(n)).grid(row=0, column=3, padx=(0, 12))
+                          command=lambda n=pr.name: self.print_test_page(n)).grid(row=0, column=3, padx=(0, 6))
+            ctk.CTkButton(row, text="QR", width=44, fg_color="gray40", hover_color="gray30",
+                          command=lambda n=pr.name: open_qr(self, n)).grid(row=0, column=4, padx=(0, 12))
 
     def set_enabled(self, name, value):
         m = dict(self.cfg.get("printer_enabled"))
@@ -357,7 +360,7 @@ class App(ctk.CTk):
         self._jobs_version = self.jobs.version
         lines = []
         for j in self.jobs.recent():
-            mark = "✘" if not j.ok else "⚠" if j.message else "✔"
+            mark = "✘" if not j.ok else "⏸" if j.kind == "held" else "⚠" if j.message else "✔"
             extra = f"  ({j.message})" if j.message else ""
             lines.append(f"{mark} {j.time}  {j.file}  →  {j.printer}  ×{j.copies}{extra}")
         self.log_box.configure(state="normal")
@@ -478,7 +481,9 @@ class App(ctk.CTk):
         elif kind == "job":
             job = cmd[1]
             if self.cfg.get("notifications"):
-                title, text = (("Check the printer", f"{job.file}: {job.message}") if job.ok and job.message
+                title, text = (("Held for pickup", f"{job.file} waits for its sender at {job.printer}")
+                               if job.kind == "held"
+                               else ("Check the printer", f"{job.file}: {job.message}") if job.ok and job.message
                                else ("Printed ✔", f"{job.file} → {job.printer}") if job.ok
                                else ("Print failed", f"{job.file}: {job.message}"))
                 if self.tray_ok:

@@ -103,6 +103,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnScan).setOnClickListener { scanQr() }
         findViewById<View>(R.id.btnAdd).setOnClickListener { showServerSheet(null) }
         addCard.setOnClickListener { showServerSheet(null) }
+        findViewById<View>(R.id.cardWaiting).setOnClickListener {
+            startActivity(Intent(this, WaitingActivity::class.java))
+        }
         findViewById<View>(R.id.rowPrintSettings).setOnClickListener { openPrintSettings() }
         findViewById<View>(R.id.cardPrintService).setOnClickListener { openPrintSettings() }
         findViewById<View>(R.id.btnKofi).setOnClickListener { openUrl("https://ko-fi.com/coffeetime_with_crescendo") }
@@ -132,6 +135,7 @@ class MainActivity : AppCompatActivity() {
         renderServers()
         refreshHealth()
         updatePrintSwitch()
+        if (Sender.kept(this).isNotEmpty()) Work.sendLater(this)
     }
 
     // ------------------------------------------------------------------ chrome
@@ -324,6 +328,10 @@ class MainActivity : AppCompatActivity() {
     private fun applyPairing(uri: Uri) {
         if (uri.scheme != "tailprint") {
             snack("That's not a TailPrint Time QR code")
+            return
+        }
+        if (uri.host == "release") { // the QR on a printer, scanned with the pairing scanner
+            startActivity(Intent(Intent.ACTION_VIEW, uri, this, WaitingActivity::class.java))
             return
         }
         val url = uri.getQueryParameter("url")

@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import client as cl
-from . import logs, spool
+from . import logs, papers, spool
 from .client_activity import ActivityLog
 from .paths import asset
 
@@ -90,7 +90,7 @@ class Agent:
             names, default = cl.list_printers(server)
             printer = pr["printer"] if pr["printer"] in names else default
             r = cl.print_file(server, job, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
-                          mono=pr["mono"], paper=pr["paper"], orientation=pr["orientation"])
+                          mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(job), orientation=pr["orientation"])
             job.unlink(missing_ok=True)
             msg = f"Sent to {printer or 'the default printer'} on {server.name}"
             log.info(msg)

@@ -25,8 +25,8 @@ class ShareActivity : AppCompatActivity() {
 
     private val duplexLabels = listOf("Single-sided", "Two-sided (long edge)", "Two-sided (short edge)")
     private val duplexValues = listOf("", "long", "short")
-    private val paperLabels = listOf("Printer default", "A4", "Letter", "Legal", "A5", "A3")
-    private val paperValues = listOf("", "a4", "letter", "legal", "a5", "a3")
+    private val paperLabels = listOf("Printer default") + Papers.all.map { it.label }
+    private val paperValues = listOf("") + Papers.all.map { it.name }
 
     private lateinit var serverSpinner: Spinner
     private lateinit var printerSpinner: Spinner

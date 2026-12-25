@@ -4,6 +4,15 @@ import sys
 
 from . import APP_NAME, LINKS, __version__
 from . import client as cl
+from . import papers
+
+
+def _paper(value: str) -> str:
+    value = value.strip().lower()
+    if not papers.size_of(value):
+        raise argparse.ArgumentTypeError(f"unknown paper size '{value}' (use WIDTHxHEIGHTmm or one of: "
+                                         f"{', '.join(papers.SIZES_MM)})")
+    return value
 
 
 def cmd_pair(cfg, a):
@@ -149,7 +158,7 @@ def main(argv=None):
     sp.add_argument("-n", "--copies", type=int, default=1)
     sp.add_argument("--duplex", choices=["long", "short"], help="two-sided printing")
     sp.add_argument("--mono", action="store_true", help="black & white")
-    sp.add_argument("--paper", choices=["a3", "a4", "a5", "a6", "letter", "legal"], help="paper size")
+    sp.add_argument("--paper", type=_paper, help="paper size: a4, letter, legal, f4, ... or WIDTHxHEIGHTmm")
     sp.add_argument("--pages", help="page range, e.g. 1-3,5")
     sp.add_argument("--orientation", choices=["portrait", "landscape"])
 

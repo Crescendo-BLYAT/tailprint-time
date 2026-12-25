@@ -1,0 +1,19 @@
+# Changes to the donation links, or to what guards them, need the developer's review (CONTRIBUTING.md).
+/.github/FUNDING.yml @Crescendo-BLYAT
+/.github/CODEOWNERS @Crescendo-BLYAT
+/.github/scripts/check_links.py @Crescendo-BLYAT
+/.github/workflows/release.yml @Crescendo-BLYAT
+/app/tests/test_donation_links.py @Crescendo-BLYAT
+/tools/release-windows.ps1 @Crescendo-BLYAT
+/tools/publish-release.ps1 @Crescendo-BLYAT
+/Release.cmd @Crescendo-BLYAT
+/CONTRIBUTING.md @Crescendo-BLYAT
+/README.md @Crescendo-BLYAT
+/app/tailprint/__init__.py @Crescendo-BLYAT
+/app/tailprint/about_ui.py @Crescendo-BLYAT
+/app/tailprint/assets/web.html @Crescendo-BLYAT
+/android/app/src/main/java/com/crescendo/tailprinttime/MainActivity.kt @Crescendo-BLYAT
+/ios/App/HomeView.swift @Crescendo-BLYAT
+/app/packaging/windows/installer.iss @Crescendo-BLYAT
+/app/packaging/linux/debian/control.in @Crescendo-BLYAT
+/app/packaging/linux/tailprint-time-server@.service @Crescendo-BLYAT

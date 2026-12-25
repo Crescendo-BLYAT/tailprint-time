@@ -167,6 +167,7 @@ foreach ($f in $files) { if (-not (Test-Path $f)) { Stop-Release "Missing file: 
 Step "This will be published"
 Write-Host "Release : TailPrint Time $version  (tag $tag, commit $($commit.Substring(0, 7)))"
 Get-Item $files | ForEach-Object { Write-Host ("File    : {0}  ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB)) }
+Write-Host "Donate  : $(& py -3 "$repo\.github\scripts\check_links.py")"
 Write-Host "Notes   :`n"
 Get-Content "$out\release-notes.md" -Encoding UTF8 | ForEach-Object { Write-Host "  $_" }
 

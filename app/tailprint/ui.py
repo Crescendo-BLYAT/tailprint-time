@@ -40,6 +40,7 @@ class Scroll(ctk.CTkScrollableFrame):
 
     def __init__(self, master, **kw):
         kw.setdefault("fg_color", "transparent")
+        kw.setdefault("corner_radius", 0)   # or the list is inset by the cards' radius and lines up with nothing
         super().__init__(master, **kw)
         self._scrollbar.grid_forget()   # forget, not remove: CustomTkinter would put it back on rescaling
 

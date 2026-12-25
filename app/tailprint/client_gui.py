@@ -12,17 +12,18 @@ from tkinter import PhotoImage
 import customtkinter as ctk
 from PIL import Image
 
-from . import APP_NAME, CLIENT_NAME, __version__
+from . import CLIENT_NAME
 from . import client as cl
 from . import papers
 from .about_ui import build_about
 from .client_activity import ActivityLog
 from .paths import asset
+from .theme import GOOD, QUIET, SUB, WARN, GoButton, Sidebar, header, hero, section, tile
 from .ui import Scroll, fixed_window, scroll_keys
 from .util import IS_MAC, IS_WIN, open_path
 
-GREY = ("gray35", "gray65")
-COLORS = {"ok": "#2fa84f", "warn": "#d9a400", "off": "#8a8a8a", "bad": "#d64545"}
+GREY = SUB
+COLORS = {"ok": GOOD, "warn": "#D9A400", "off": SUB, "bad": ("#B0430C", "#FFA06B")}
 DUPLEX = {"Single-sided": "", "Two-sided (long edge)": "long", "Two-sided (short edge)": "short"}
 PAPER = {"Printer default": "", **{text: name for name, text, *_ in papers.PAPERS}}
 ORIENT = {"Automatic": "", "Portrait": "portrait", "Landscape": "landscape"}
@@ -91,7 +92,7 @@ class OptionsPanel(ctk.CTkFrame):
 class ClientApp(ctk.CTk):
     NAV = [("status", "Status"), ("servers", "Servers"), ("printing", "Printing"),
            ("system", "Virtual printer" if IS_WIN else "Print menu" if IS_MAC else "System printers"),
-           ("activity", "Activity"), ("about", "About ☕")]
+           ("activity", "Activity"), ("about", "About")]
 
     def __init__(self):
         super().__init__()
@@ -109,22 +110,9 @@ class ClientApp(ctk.CTk):
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        side = ctk.CTkFrame(self, width=210, corner_radius=0)
-        side.grid(row=0, column=0, rowspan=2, sticky="nsew")
-        side.grid_propagate(False)
-        logo = Image.open(asset("logo.png"))
-        self._logo = ctk.CTkImage(light_image=logo, dark_image=logo, size=(150, 150))
-        ctk.CTkLabel(side, text="", image=self._logo).pack(padx=18, pady=(20, 4))
-        ctk.CTkLabel(side, text=APP_NAME, font=f(18, True)).pack(padx=18)
-        ctk.CTkLabel(side, text="Client", text_color=GREY).pack(padx=18, pady=(0, 14))
-        self.nav_btns = {}
-        for key, label in self.NAV:
-            b = ctk.CTkButton(side, text=label, anchor="w", height=38, fg_color="transparent",
-                              text_color=("gray10", "gray90"), hover_color=("gray80", "gray25"),
-                              command=lambda k=key: self.show(k))
-            b.pack(fill="x", padx=10, pady=2)
-            self.nav_btns[key] = b
-        ctk.CTkLabel(side, text=f"v{__version__}", text_color=GREY).pack(side="bottom", pady=12)
+        self.side = Sidebar(self, "Client", self.NAV, self.show)
+        self.side.grid(row=0, column=0, rowspan=2, sticky="nsew")
+        self.nav_btns = self.side.buttons
 
         content = ctk.CTkFrame(self, fg_color="transparent")
         content.grid(row=0, column=1, sticky="nsew")
@@ -164,8 +152,7 @@ class ClientApp(ctk.CTk):
     def show(self, key):
         self.current = key
         self.pages[key].tkraise()
-        for k, b in self.nav_btns.items():
-            b.configure(fg_color=("gray80", "gray25") if k == key else "transparent")
+        self.side.select(key)
         if key == "activity":
             self.render_activity()
 
@@ -175,7 +162,7 @@ class ClientApp(ctk.CTk):
 
     def _title(self, p, text, sub=None):
         p.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(p, text=text, font=f(26, True)).grid(row=0, column=0, sticky="w", padx=24, pady=(20, 2 if sub else 8))
+        header(p, text, row=0, column=0, pady=(18, 2 if sub else 8))
         if sub:
             ctk.CTkLabel(p, text=sub, text_color=GREY, anchor="w", justify="left", wraplength=620).grid(
                 row=1, column=0, sticky="w", padx=24, pady=(0, 8))
@@ -201,65 +188,61 @@ class ClientApp(ctk.CTk):
 
     # ---------------------------------------------------------------- status page
     def _build_status(self, p):
-        self._title(p, "Status")
+        p.grid_columnconfigure(0, weight=1)
+        head = header(p, "Status", row=0, column=0, pady=(18, 4))
+        ctk.CTkButton(head, text="Refresh", width=100, height=38, corner_radius=19, font=f(14, True),
+                      command=self.check_servers, **QUIET).pack(side="right")
+        self.status_lbl, self.status_sub, self.dot = hero(p, "server", row=1, column=0, pady=(4, 8))
+
+        section(p, "Printing", row=2, column=0, pady=(2, 4))
         card = ctk.CTkFrame(p)
-        card.grid(row=2, column=0, sticky="ew", padx=24, pady=6)
+        card.grid(row=3, column=0, sticky="ew", padx=24)
         card.grid_columnconfigure(1, weight=1)
-        self.dot = ctk.CTkLabel(card, text="●", font=f(24))
-        self.dot.grid(row=0, column=0, rowspan=2, padx=(16, 8), pady=14)
-        self.status_lbl = ctk.CTkLabel(card, text="", font=f(16, True), anchor="w")
-        self.status_lbl.grid(row=0, column=1, sticky="sw", pady=(12, 0))
-        self.status_sub = ctk.CTkLabel(card, text="", text_color=GREY, anchor="w", justify="left", wraplength=450)
-        self.status_sub.grid(row=1, column=1, sticky="nw", pady=(0, 12))
-        ctk.CTkButton(card, text="Refresh", width=90, command=self.check_servers).grid(row=0, column=2, rowspan=2, padx=16)
+        self._tiles = (tile("printer"), tile("file", kind="green"))
 
-        card2 = ctk.CTkFrame(p)
-        card2.grid(row=3, column=0, sticky="ew", padx=24, pady=6)
-        card2.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(card2, text="Jobs are sent to", text_color=GREY, anchor="w").grid(
-            row=0, column=0, sticky="w", padx=16, pady=(12, 0))
-        self.dest_lbl = ctk.CTkLabel(card2, text="", font=f(16, True), anchor="w")
-        self.dest_lbl.grid(row=1, column=0, sticky="w", padx=16, pady=(0, 12))
-        ctk.CTkButton(card2, text="Change", width=90, fg_color="gray40", hover_color="gray30",
-                      command=lambda: self.show("printing")).grid(row=0, column=1, rowspan=2, padx=16)
+        def line(row, image, caption, button, page):
+            ctk.CTkLabel(card, text="", image=image).grid(row=row, column=0, rowspan=2, padx=(18, 16), pady=12)
+            ctk.CTkLabel(card, text=caption, text_color=GREY, anchor="w", font=f(13), height=18).grid(
+                row=row, column=1, sticky="sw")
+            value = ctk.CTkLabel(card, text="", font=f(16, True), anchor="w", justify="left", wraplength=420,
+                                 height=22)
+            value.grid(row=row + 1, column=1, sticky="nw")
+            ctk.CTkButton(card, text=button, width=90, height=32, command=lambda: self.show(page)).grid(
+                row=row, column=2, rowspan=2, padx=18)
+            return value
 
-        card3 = ctk.CTkFrame(p)
-        card3.grid(row=4, column=0, sticky="ew", padx=24, pady=6)
-        card3.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(card3, text="Virtual printer" if IS_WIN else "Print menu" if IS_MAC else "System printers",
-                     text_color=GREY,
-                     anchor="w").grid(row=0, column=0, sticky="w", padx=16, pady=(12, 0))
-        self.sys_lbl = ctk.CTkLabel(card3, text="Checking…", font=f(16, True), anchor="w")
-        self.sys_lbl.grid(row=1, column=0, sticky="w", padx=16, pady=(0, 12))
-        ctk.CTkButton(card3, text="Set up", width=90, fg_color="gray40", hover_color="gray30",
-                      command=lambda: self.show("system")).grid(row=0, column=1, rowspan=2, padx=16)
+        self.dest_lbl = line(0, self._tiles[0], "Jobs are sent to", "Change", "printing")
+        self.sys_lbl = line(2, self._tiles[1],
+                            "Virtual printer" if IS_WIN else "Print menu" if IS_MAC else "System printers",
+                            "Set up", "system")
+        self.sys_lbl.configure(text="Checking…")
 
-        ctk.CTkButton(p, text="Print a test page", width=170, command=self.print_test_page).grid(
-            row=5, column=0, sticky="w", padx=24, pady=14)
+        p.grid_rowconfigure(4, weight=1)     # keeps the button at the bottom
+        GoButton(p, "Print a test page", self.print_test_page).grid(row=5, column=0, sticky="w", padx=24, pady=(6, 2))
 
     def _refresh_status(self):
         servers = self.cfg.servers()
         if not servers:
-            self.dot.configure(text_color=COLORS["off"])
+            self.dot.configure(text_color=COLORS["off"], text="●  Off")
             self.status_lbl.configure(text="No server yet")
             self.status_sub.configure(text="Add one in the Servers tab (copy the pairing link from the server).")
         elif not self.health:
-            self.dot.configure(text_color=COLORS["warn"])
+            self.dot.configure(text_color=COLORS["warn"], text="●  …")
             self.status_lbl.configure(text="Checking…")
             self.status_sub.configure(text="")
         else:
             ok = [n for n, h in self.health.items() if h[0]]
             bad = [n for n, h in self.health.items() if not h[0]]
             if ok and not bad:
-                self.dot.configure(text_color=COLORS["ok"])
+                self.dot.configure(text_color=COLORS["ok"], text="●  On")
                 self.status_lbl.configure(text="Connected")
                 self.status_sub.configure(text="  ·  ".join(f"{n}: {self.health[n][1]}" for n in ok))
             elif ok:
-                self.dot.configure(text_color=COLORS["warn"])
+                self.dot.configure(text_color=COLORS["warn"], text="●  Partly")
                 self.status_lbl.configure(text="Partly connected")
                 self.status_sub.configure(text=f"Can't reach: {', '.join(bad)} (is Tailscale on?)")
             else:
-                self.dot.configure(text_color=COLORS["bad"])
+                self.dot.configure(text_color=COLORS["bad"], text="●  Off")
                 self.status_lbl.configure(text="Can't reach your server")
                 self.status_sub.configure(text=self.health[bad[0]][1])
         # destination
@@ -306,7 +289,7 @@ class ClientApp(ctk.CTk):
         self._title(p, "Servers", "The computers that have your printers: a Windows PC, a Linux PC or a Raspberry Pi.")
         p.grid_rowconfigure(2, weight=1)     # many servers move inside this space; "Add a server" stays put
         self.server_box = Scroll(p)
-        self.server_box.grid(row=2, column=0, sticky="nsew", padx=(18, 24))
+        self.server_box.grid(row=2, column=0, sticky="nsew", padx=24)
         self.server_box.grid_columnconfigure(0, weight=1)
 
         add = ctk.CTkFrame(p)
@@ -320,7 +303,6 @@ class ClientApp(ctk.CTk):
         self.link_entry.grid(row=2, column=0, sticky="ew", padx=(16, 8), pady=10)
         ctk.CTkButton(add, text="Add", width=80, command=self.add_from_link).grid(row=2, column=1, padx=(0, 16))
         self.manual_btn = ctk.CTkButton(add, text="＋ Enter details by hand", anchor="w", fg_color="transparent",
-                                        text_color=("#1f6aa5", "#6fb1e8"), hover_color=("gray85", "gray25"),
                                         command=self.toggle_manual)
         self.manual_btn.grid(row=3, column=0, sticky="w", padx=10, pady=(0, 10))
         self.manual = ctk.CTkFrame(add, fg_color="transparent")
@@ -360,7 +342,7 @@ class ClientApp(ctk.CTk):
             ctk.CTkLabel(card, text=sub, text_color=GREY, anchor="w", justify="left", wraplength=420).grid(
                 row=1, column=1, sticky="nw", pady=(0, 10))
             ctk.CTkButton(card, text="Test", width=64, command=lambda x=s: self.test_server(x)).grid(row=0, column=2, rowspan=2, padx=4)
-            ctk.CTkButton(card, text="Remove", width=76, fg_color="gray40", hover_color="#b03030",
+            ctk.CTkButton(card, text="Remove", width=76, **WARN,
                           command=lambda x=s: self.remove_server(x)).grid(row=0, column=3, rowspan=2, padx=(4, 16))
 
     def add_from_link(self):
@@ -423,7 +405,7 @@ class ClientApp(ctk.CTk):
         opts.grid(row=3, column=0, sticky="ew", padx=24, pady=6)
         opts.grid_columnconfigure(0, weight=1)
         self.p_opts = OptionsPanel(opts, on_change=self.save_prefs)
-        self.p_opts.grid(row=0, column=0, sticky="ew")
+        self.p_opts.grid(row=0, column=0, sticky="ew", padx=8, pady=8)
 
         ask = ctk.CTkFrame(p)
         ask.grid(row=4, column=0, sticky="ew", padx=24, pady=6)
@@ -504,7 +486,7 @@ class ClientApp(ctk.CTk):
                                  ("Send a test page", self._vp_test, "gray40"),
                                  ("Start helper", self._vp_start_agent, "gray40"),
                                  ("Remove printer…", self._vp_remove, "gray40")):
-            kw = {"fg_color": color, "hover_color": "gray30"} if color else {}
+            kw = QUIET if color else {}
             ctk.CTkButton(row, text=text, command=cmd, **kw).pack(side="left", padx=4)
         ctk.CTkLabel(p, anchor="w", text_color=GREY, wraplength=620, justify="left",
                      text="Installing needs administrator approval (a Windows prompt appears). "
@@ -560,7 +542,7 @@ class ClientApp(ctk.CTk):
         row = ctk.CTkFrame(p, fg_color="transparent")
         row.grid(row=3, column=0, sticky="w", padx=20, pady=8)
         ctk.CTkButton(row, text="Add to Print menu", command=lambda: self._print_menu(True)).pack(side="left", padx=4)
-        ctk.CTkButton(row, text="Remove", fg_color="gray40", hover_color="gray30",
+        ctk.CTkButton(row, text="Remove", **QUIET,
                       command=lambda: self._print_menu(False)).pack(side="left", padx=4)
         self.after(100, self._print_menu_refresh)
 
@@ -622,7 +604,7 @@ class ClientApp(ctk.CTk):
         self.log_box.grid(row=2, column=0, sticky="nsew", padx=24, pady=(0, 16))
         self.log_box.configure(state="disabled")
         self.log_box.bind("<Button-1>", lambda e: self.log_box.focus_set())  # so the arrow keys scroll it
-        ctk.CTkButton(p, text="Open data folder", width=140, fg_color="gray40", hover_color="gray30",
+        ctk.CTkButton(p, text="Open data folder", width=140, **QUIET,
                       command=lambda: open_path(str(__import__("tailprint.paths", fromlist=["data_dir"]).data_dir()))
                       ).grid(row=3, column=0, sticky="w", padx=24, pady=(0, 14))
 
@@ -693,9 +675,10 @@ class JobDialog(ctk.CTk):
         self.q = queue.Queue()
         self.busy = False
         self.title("TailPrint Time · Print")
-        fixed_window(self, 540, 600)
+        fixed_window(self, 540, 540)
         self.after(250, lambda: _set_window_icon(self))
         self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(3, weight=1)     # keeps the buttons at the bottom
 
         logo = Image.open(asset("tray.png"))
         self._logo = ctk.CTkImage(light_image=logo, dark_image=logo, size=(56, 56))
@@ -724,7 +707,7 @@ class JobDialog(ctk.CTk):
         opts.grid(row=2, column=0, sticky="ew", padx=20, pady=8)
         opts.grid_columnconfigure(0, weight=1)
         self.opts = OptionsPanel(opts)
-        self.opts.grid(row=0, column=0, sticky="ew")
+        self.opts.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 0))
         self.pages = ctk.CTkEntry(opts, placeholder_text="Pages: all (e.g. 1-3,5)")
         self.pages.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 14))
 
@@ -733,10 +716,10 @@ class JobDialog(ctk.CTk):
         btns = ctk.CTkFrame(self, fg_color="transparent")
         btns.grid(row=4, column=0, sticky="ew", padx=20, pady=14)
         btns.grid_columnconfigure(1, weight=1)
-        ctk.CTkButton(btns, text="Cancel", width=100, fg_color="gray40", hover_color="gray30",
+        ctk.CTkButton(btns, text="Cancel", width=100, **QUIET,
                       command=self.destroy).grid(row=0, column=0)
-        self.print_btn = ctk.CTkButton(btns, text="Print", height=40, font=f(15, True), command=self.do_print)
-        self.print_btn.grid(row=0, column=1, sticky="ew", padx=(12, 0))
+        self.print_btn = GoButton(btns, "Print", self.do_print, width=380)
+        self.print_btn.grid(row=0, column=1, sticky="e", padx=(12, 0))
 
         pr = self.cfg.prefs()
         self.opts.load(pr)
@@ -792,7 +775,7 @@ class JobDialog(ctk.CTk):
         opts.update(printer=self.printer_menu.get() if self.printer_menu.get() != "-" else "",
                     pages=self.pages.get().strip())
         self.busy = True
-        self.print_btn.configure(state="disabled")
+        self.print_btn.enable(False)
         files = list(self.files)
 
         def work():
@@ -831,7 +814,7 @@ class JobDialog(ctk.CTk):
                         self.status.configure(text="" if names else f"{sname} has no printers enabled")
                 elif msg[0] == "done":
                     self.busy = False
-                    self.print_btn.configure(state="normal")
+                    self.print_btn.enable(True)
                     self.status.configure(text=msg[2])
                     if msg[1]:
                         if self.delete_after:
@@ -841,7 +824,7 @@ class JobDialog(ctk.CTk):
                                 except OSError:
                                     pass
                         if msg[2].startswith("⚠"):  # leave the warning on screen; don't send it again
-                            self.print_btn.configure(state="disabled")
+                            self.print_btn.enable(False)
                         else:
                             self.after(700, self.destroy)
                             return

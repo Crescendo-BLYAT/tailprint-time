@@ -33,6 +33,8 @@ fun showSnack(root: View, message: String, @DrawableRes icon: Int = 0, length: I
         mark(icon)
         gravity = android.view.Gravity.CENTER_VERTICAL
     }
+    // above the menu along the bottom of a tall window, not on top of it
+    root.rootView.findViewById<View>(R.id.dock)?.takeIf { it.isShown }?.let { bar.anchorView = it }
     bar.show()
 }
 

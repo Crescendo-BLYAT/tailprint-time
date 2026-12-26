@@ -338,7 +338,7 @@
                         android:layout_height="16dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_plus"
-                        android:tint="@color/accent" />
+                        app:tint="@color/accent" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -419,7 +419,7 @@
                         android:layout_height="18dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_chevron"
-                        android:tint="@color/accent" />
+                        app:tint="@color/accent" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -541,7 +541,7 @@
                             android:layout_height="18dp"
                             android:contentDescription="@null"
                             android:src="@drawable/ic_chevron"
-                            android:tint="@color/accent" />
+                            app:tint="@color/accent" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

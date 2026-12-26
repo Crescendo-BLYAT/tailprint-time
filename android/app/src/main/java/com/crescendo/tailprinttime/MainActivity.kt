@@ -147,7 +147,7 @@ class MainActivity : AppCompatActivity() {
         addCard.setOnClickListener { showServerSheet(null) }
         for (id in listOf(R.id.cardWaiting, R.id.sideWaiting, R.id.dockWaiting)) {
             findViewById<View>(id).setOnClickListener {
-                val open = Intent(this, WaitingActivity::class.java)
+                val open = Intent(this, WaitingActivity::class.java).putExtra(WaitingActivity.FROM_HOME, true)
                 // from the menu it is a change of page, not a new screen sliding in
                 if (id != R.id.cardWaiting) open.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
                 startActivity(open)

@@ -79,7 +79,7 @@ object Api {
                 return JSONObject(r.body!!.string())
             }
         } catch (e: java.io.IOException) {
-            throw Unreachable("Can't reach ${s.name}. Is Tailscale on?", !neverSent(e))
+            throw Unreachable("Can't reach ${short(s.name)}. Is Tailscale on?", !neverSent(e))
         }
     }
 
@@ -184,7 +184,7 @@ object Api {
         val json = call(client, s, "/print") { post(form) }
         val r = reply(json)
         if ((o.nup > 1 || o.skipBlank) && !json.has("sheets_saved")) {
-            return r.copy(warning = ("${s.name} runs an older TailPrint Time, so the paper saver wasn't used. " +
+            return r.copy(warning = ("${short(s.name)} runs an older TailPrint Time, so the paper saver wasn't used. " +
                 "Update it there. ${r.warning.orEmpty()}").trim())
         }
         return r

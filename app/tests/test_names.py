@@ -32,3 +32,12 @@ def test_an_error_names_a_long_server_in_short(monkeypatch):
     with pytest.raises(client.Unreachable) as error:
         client.list_printers(client.Server(name, "100.64.0.2:8631", "t"))
     assert clip(name) in str(error.value) and name not in str(error.value)
+
+
+def test_a_tooltip_stays_on_the_screen():
+    from tailprint.ui import tip_place
+
+    screen = (0, 0, 1920, 1040)
+    assert tip_place(100, 100, 460, 50, screen) == (112, 118)
+    assert tip_place(1900, 1030, 460, 50, screen) == (1460, 968)        # moved left, and above the pointer
+    assert tip_place(-1900, 100, 460, 50, (-1920, 0, 0, 1040)) == (-1888, 118)     # a screen to the left

@@ -26,7 +26,7 @@ ready notices have not been tried on a real printer yet.
 **Windows and Linux apps**
 
 - Fixed: the Client or Server window could stop responding at random and had to be ended in Task Manager.
-- Long printer, server, device, guest and file names now end in “…” and no longer stretch or push the window around.
+- Long printer, server, device, guest and file names now end in “…” and no longer stretch or push the window around. Point at a cut name to see all of it.
 - A new look for the Server and Client windows: a sidebar with icons, big status cards and rounder buttons.
 
 **Android app**
@@ -35,6 +35,7 @@ ready notices have not been tried on a real printer yet.
   rearranges as you resize the window.
 - Fixed: on some phones the home screen kept flipping between the big logo and the small title bar while scrolling.
 - The logo fades softly into the page again, from just under the printer, with no grey band or dark line.
+- Long printer, server and file names end in “…” instead of spreading over several lines.
 
 ## 1.4.6
 

@@ -33,7 +33,7 @@ object Sender {
             keep(c, s, file, Kept(id, s.url, s.name, name, mime, o, System.currentTimeMillis(), e.maybeSent, ""))
             Work.sendLater(c)
             Reply("waiting", id, name, o.printer,
-                "${s.name} can't be reached. The job is saved on this phone and goes out when it's back.", null)
+                "${short(s.name)} can't be reached. The job is saved on this phone and goes out when it's back.", null)
         }
     }
 
@@ -41,9 +41,9 @@ object Sender {
                         maybeSent: Boolean): Reply {
         val known = Api.features(s)
         // an older server would ignore the switch and print at once
-        if (o.hold && "hold" !in known) throw Exception("Update TailPrint Time on ${s.name} first: it can't hold jobs yet")
+        if (o.hold && "hold" !in known) throw Exception("Update TailPrint Time on ${short(s.name)} first: it can't hold jobs yet")
         if (o.duplex.startsWith("hand-") && "flip" !in known) {
-            throw Exception("Update TailPrint Time on ${s.name} first: it can't print two-sided by hand yet")
+            throw Exception("Update TailPrint Time on ${short(s.name)} first: it can't print two-sided by hand yet")
         }
         if (maybeSent && "once" !in known) {
             throw Exception("The connection broke while sending. Check the printer, then send it again if it didn't print")
@@ -98,7 +98,7 @@ object Sender {
             val dir = File(box(c), k.id)
             val server = Prefs.servers(c).firstOrNull { it.url == k.url }
             try {
-                if (server == null) throw Exception("${k.serverName} isn't in your server list any more")
+                if (server == null) throw Exception("${short(k.serverName)} isn't in your server list any more")
                 val r = deliver(server, File(dir, "file"), k.name, k.mime, k.options, k.id, k.maybeSent)
                 drop(c, k.id)
                 if (r.saved > 0) Prefs.addSheetsSaved(c, r.saved)

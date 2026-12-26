@@ -78,9 +78,12 @@ class WaitingActivity : AppCompatActivity() {
             insets
         }
         // one readable column, also in DeX or landscape
-        root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
-            val side = maxOf(pad, (right - left - dp(if (shape == BigScreen.NO) 600 else 720)) / 2)
-            if (content.paddingLeft != side) content.post { content.updatePadding(left = side, right = side) }
+        // set before anything is drawn, or the page shows full width first and then jumps narrower
+        root.viewTreeObserver.addOnPreDrawListener {
+            val side = maxOf(pad, (root.width - dp(if (shape == BigScreen.NO) 600 else 720)) / 2)
+            (content.paddingLeft == side).also { fits ->
+                if (!fits) content.updatePadding(left = side, right = side)  // and skip this frame
+            }
         }
 
         findViewById<View>(R.id.btnScanPrinter).setOnClickListener {
@@ -149,7 +152,7 @@ class WaitingActivity : AppCompatActivity() {
         val printer = uri.getQueryParameter("printer") ?: "this printer"
         MaterialAlertDialogBuilder(this)
             .setTitle("Print your held jobs?")
-            .setMessage("They come out on $printer now.")
+            .setMessage("They come out on ${short(printer)} now.")
             .setPositiveButton("Print") { _, _ -> release(uri) }
             .setNegativeButton("Cancel", null)
             .show()
@@ -171,8 +174,8 @@ class WaitingActivity : AppCompatActivity() {
             for (s in servers) {
                 try {
                     val (printer, jobs) = Api.release(s, code)
-                    message = if (jobs.isEmpty()) "Nothing of yours is held for $printer"
-                    else "Printing ${jobs.size} held job(s) on $printer"
+                    message = if (jobs.isEmpty()) "Nothing of yours is held for ${short(printer)}"
+                    else "Printing ${jobs.size} held job(s) on ${short(printer)}"
                     icon = if (jobs.isEmpty()) 0 else R.drawable.ic_mark_sent
                     for (job in jobs) {
                         job.warning?.let {
@@ -236,7 +239,7 @@ class WaitingActivity : AppCompatActivity() {
     private fun render() {
         list.removeAllViews()
         for (k in Sender.kept(this)) {
-            card(k.name, k.error.ifEmpty { "Not sent yet: waiting for ${k.serverName}" }, null) {
+            card(k.name, k.error.ifEmpty { "Not sent yet: waiting for ${short(k.serverName)}" }, null) {
                 Sender.drop(this, k.id)
                 render()
             }
@@ -245,7 +248,7 @@ class WaitingActivity : AppCompatActivity() {
             val flip = job.stage == "flip"
             card(
                 job.file,
-                if (flip) job.instructions else "Held on ${s.name} for ${job.printer} until you scan its QR code",
+                if (flip) job.instructions else "Held on ${short(s.name)} for ${short(job.printer)} until you scan its QR code",
                 if (!flip) null else ({
                     run("Back side sent", R.drawable.ic_mark_sent) {
                         val r = Api.flipContinue(s, job.id)
@@ -265,7 +268,7 @@ class WaitingActivity : AppCompatActivity() {
 
     private fun card(title: String, text: String, onContinue: (() -> Unit)?, onCancel: () -> Unit) {
         val v = layoutInflater.inflate(R.layout.item_waiting, list, false)
-        v.findViewById<TextView>(R.id.waitingName).text = title
+        v.findViewById<TextView>(R.id.waitingName).text = ownLine(this, title)
         v.findViewById<TextView>(R.id.waitingText).text = text
         val go = v.findViewById<Button>(R.id.waitingContinue)
         go.visibility = if (onContinue == null) View.GONE else View.VISIBLE

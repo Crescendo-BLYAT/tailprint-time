@@ -19,7 +19,7 @@ from .about_ui import build_about
 from .client_activity import ActivityLog
 from .paths import asset
 from .theme import GOOD, QUIET, SUB, WARN, GoButton, Sidebar, header, hero, section, tile
-from .ui import NameMenu, Scroll, fixed_window, scroll_keys, short
+from .ui import NameMenu, Scroll, fixed_window, scroll_keys, short, tip, tip_if_cut
 from .update_ui import UpdateBanner
 from .util import IS_MAC, IS_WIN, clip, notify, open_path
 
@@ -228,6 +228,8 @@ class ClientApp(ctk.CTk):
         ctk.CTkButton(head, text="Refresh", width=100, height=38, corner_radius=19, font=f(14, True),
                       command=self.check_servers, **QUIET).pack(side="right")
         self.status_lbl, self.status_sub, self.dot = hero(p, "server", row=2, column=0, pady=(4, 8))
+        self._sub_full = ""      # the line with its names whole, when any of them is cut
+        tip(self.status_sub, lambda: self._sub_full)
 
         section(p, "Printing", row=3, column=0, pady=(2, 4))
         card = ctk.CTkFrame(p)
@@ -247,6 +249,8 @@ class ClientApp(ctk.CTk):
             return value
 
         self.dest_lbl = line(0, self._tiles[0], "Jobs are sent to", "Change", "printing")
+        self._dest_full = ""
+        tip(self.dest_lbl, lambda: self._dest_full)
         self.sys_lbl = line(2, self._tiles[1],
                             "Virtual printer" if IS_WIN else "Print menu" if IS_MAC else "System printers",
                             "Set up", "system")
@@ -259,6 +263,7 @@ class ClientApp(ctk.CTk):
 
     def _refresh_status(self):
         servers = self.cfg.servers()
+        self._sub_full = ""
         if not servers:
             self.dot.configure(text_color=COLORS["off"], text="●  Off")
             self.status_lbl.configure(text="No server yet")
@@ -273,11 +278,19 @@ class ClientApp(ctk.CTk):
             if ok and not bad:
                 self.dot.configure(text_color=COLORS["ok"], text="●  On")
                 self.status_lbl.configure(text="Connected")
-                self.status_sub.configure(text="  ·  ".join(f"{clip(n, 24)}: {self.health[n][1]}" for n in ok))
+                def line(name):
+                    return "  ·  ".join(f"{name(n)}: {self.health[n][1]}" for n in ok)
+
+                text = line(lambda n: clip(n, 24))
+                self._sub_full = line(str) if text != line(str) else ""
+                self.status_sub.configure(text=text)
             elif ok:
                 self.dot.configure(text_color=COLORS["warn"], text="●  Partly")
                 self.status_lbl.configure(text="Partly connected")
-                self.status_sub.configure(text=f"Can't reach: {', '.join(clip(n, 24) for n in bad)} (is Tailscale on?)")
+                cut = ", ".join(clip(n, 24) for n in bad)
+                whole = ", ".join(bad)
+                self._sub_full = f"Can't reach: {whole} (is Tailscale on?)" if cut != whole else ""
+                self.status_sub.configure(text=f"Can't reach: {cut} (is Tailscale on?)")
             else:
                 self.dot.configure(text_color=COLORS["bad"], text="●  Off")
                 self.status_lbl.configure(text="Can't reach your server")
@@ -290,8 +303,11 @@ class ClientApp(ctk.CTk):
             s = self.cfg.find(pr["server"] or None)
             h = self.health.get(s.name)
             printer = pr["printer"] or (h[3] if h and h[3] else "default printer")
-            self.dest_lbl.configure(text=f"{short(printer, 210, 16, True)}  on  {short(s.name, 160, 16, True)}")
+            text = f"{short(printer, 210, 16, True)}  on  {short(s.name, 160, 16, True)}"
+            self._dest_full = f"{printer}  on  {s.name}" if "…" in text else ""
+            self.dest_lbl.configure(text=text)
         except cl.ClientError:
+            self._dest_full = ""
             self.dest_lbl.configure(text="(add a server first)")
 
     def print_test_page(self):
@@ -376,8 +392,10 @@ class ClientApp(ctk.CTk):
             h = self.health.get(s.name)
             color = COLORS["off"] if h is None else (COLORS["ok"] if h[0] else COLORS["bad"])
             ctk.CTkLabel(card, text="●", font=f(20), text_color=color).grid(row=0, column=0, rowspan=2, padx=(16, 8), pady=12)
-            ctk.CTkLabel(card, text=short(s.name, 390, 16, True), font=f(16, True),
-                         anchor="w").grid(row=0, column=1, sticky="sw", pady=(10, 0))
+            shown = short(s.name, 390, 16, True)
+            label = ctk.CTkLabel(card, text=shown, font=f(16, True), anchor="w")
+            label.grid(row=0, column=1, sticky="sw", pady=(10, 0))
+            tip_if_cut(label, s.name, shown)
             sub = s.url + ("" if h is None else f"   ·   {h[1]}")
             ctk.CTkLabel(card, text=sub, text_color=GREY, anchor="w", justify="left", wraplength=420).grid(
                 row=1, column=1, sticky="nw", pady=(0, 10))
@@ -552,28 +570,36 @@ class ClientApp(ctk.CTk):
         self._wait_stamp = stamp
         for w in self.wait_box.winfo_children():
             w.destroy()
-        rows = [(j["file"], j["error"] or f"Not sent yet: waiting for {clip(j['server'])}", None,
+        # name, the line under it, that line with its names whole, continue, cancel
+        rows = [(j["file"], j["error"] or f"Not sent yet: waiting for {clip(j['server'])}",
+                 j["error"] or f"Not sent yet: waiting for {j['server']}", None,
                  lambda i=j["id"]: self._cancel_kept(i)) for j in kept]
         for s, j in self._waiting:
             if j["stage"] == "flip":
-                text = j.get("instructions", "")
+                text = whole = j.get("instructions", "")
                 go = lambda s=s, j=j: self._work(lambda: sending.flip_continue(s, j["id"]), "Back side sent ✔")
             else:
                 # on the old shared token this can be the phone's job, so don't just say cancel
-                text = f"Held on {clip(s.name)} for {clip(j['printer'])}. Scan the printer's QR with the phone that sent it, or cancel it."
+                held = "Held on {} for {}. Scan the printer's QR with the phone that sent it, or cancel it."
+                text = held.format(clip(s.name), clip(j["printer"]))
+                whole = held.format(s.name, j["printer"])
                 go = None
-            rows.append((j["file"], text, go,
+            rows.append((j["file"], text, whole, go,
                          lambda s=s, j=j: self._work(lambda: cl.cancel(s, j["id"]), "Cancelled ✔")))
         if not rows:
             ctk.CTkLabel(self.wait_box, text="Nothing is waiting.", text_color=GREY).grid(pady=16, sticky="w")
-        for i, (name, text, go, drop) in enumerate(rows):
+        for i, (name, text, whole, go, drop) in enumerate(rows):
             card = ctk.CTkFrame(self.wait_box)
             card.grid(row=i, column=0, sticky="ew", pady=5)
             card.grid_columnconfigure(0, weight=1)
-            ctk.CTkLabel(card, text=short(name, 370, 15, True), font=f(15, True), anchor="w").grid(
-                row=0, column=0, sticky="w", padx=16, pady=(10, 0))
-            ctk.CTkLabel(card, text=text, text_color=GREY, anchor="w", justify="left", wraplength=380).grid(
-                row=1, column=0, sticky="w", padx=16, pady=(0, 10))
+            shown = short(name, 370, 15, True)
+            label = ctk.CTkLabel(card, text=shown, font=f(15, True), anchor="w")
+            label.grid(row=0, column=0, sticky="w", padx=16, pady=(10, 0))
+            tip_if_cut(label, name, shown)
+            under = ctk.CTkLabel(card, text=text, text_color=GREY, anchor="w", justify="left", wraplength=380)
+            under.grid(row=1, column=0, sticky="w", padx=16, pady=(0, 10))
+            if whole != text:
+                tip(under, whole)
             if go:
                 ctk.CTkButton(card, text="Continue", width=90, command=go).grid(row=0, column=1, rowspan=2, padx=4)
             ctk.CTkButton(card, text="Cancel", width=76, **WARN, command=drop).grid(
@@ -793,7 +819,7 @@ class ClientApp(ctk.CTk):
                               size=22)
                 elif kind == "sys_queues":
                     qs = msg[1]
-                    text = ("Added to Linux apps:\n" + "\n".join(f"  • {clip(q, 60)}" for q, _ in qs)) if qs else \
+                    text = ("Added to Linux apps:\n" + "\n".join(f"  • {clip(q)}" for q, _ in qs)) if qs else \
                         "None added yet. Run the first command below."
                     self.sys_list.configure(text=text)
                     marks.put(self.sys_lbl, f"{len(qs)} printer(s) added" if qs else "None added yet", size=22)
@@ -835,8 +861,11 @@ class JobDialog(ctk.CTk):
         box = ctk.CTkFrame(head, fg_color="transparent")
         box.pack(side="left", fill="x", expand=True)
         ctk.CTkLabel(box, text="Print", font=f(22, True), anchor="w").pack(anchor="w")
-        ctk.CTkLabel(box, text=shown if self.files else "No file", text_color=GREY, anchor="w", wraplength=380,
-                     justify="left").pack(anchor="w")
+        label = ctk.CTkLabel(box, text=shown if self.files else "No file", text_color=GREY, anchor="w", wraplength=380,
+                             justify="left")
+        label.pack(anchor="w")
+        if "…" in shown or more:
+            tip(label, "\n".join(names))
 
         where = ctk.CTkFrame(self)
         where.grid(row=1, column=0, sticky="ew", padx=20, pady=8)

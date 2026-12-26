@@ -1,4 +1,6 @@
 """Window behaviour shared by the Server and Client: one fixed size, and no scrollbars anywhere."""
+import tkinter
+
 import customtkinter as ctk
 
 from .util import IS_WIN, ellipsize
@@ -35,9 +37,83 @@ def fixed_window(win, width=WIDTH, height=HEIGHT):
     win.resizable(False, False)
 
 
+def _screen_area(x, y):
+    """(left, top, right, bottom) of the screen that has this point, without the taskbar."""
+    if not IS_WIN:
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class Info(ctypes.Structure):
+        _fields_ = [("size", wintypes.DWORD), ("monitor", wintypes.RECT), ("work", wintypes.RECT),
+                    ("flags", wintypes.DWORD)]
+
+    user32 = ctypes.windll.user32
+    user32.MonitorFromPoint.restype = ctypes.c_void_p
+    user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    info = Info(size=ctypes.sizeof(Info))
+    if not user32.GetMonitorInfoW(user32.MonitorFromPoint(wintypes.POINT(x, y), 2), ctypes.byref(info)):
+        return None
+    return info.work.left, info.work.top, info.work.right, info.work.bottom
+
+
+def tip_place(x, y, width, height, area):
+    """Where the tooltip goes for a pointer at x, y: below and to the right, but never off the screen."""
+    left, top, right, bottom = area
+    at_x = max(left, min(x + 12, right - width))
+    at_y = y + 18 if y + 18 + height <= bottom else max(top, y - 12 - height)
+    return at_x, at_y
+
+
+def _fitted(text, width, measure) -> str:
+    return ellipsize(text, min(width, 30 * measure("0")), measure)     # never more than 30 characters' width
+
+
 def short(text, width, size=14, bold=False) -> str:
     """A name for a label `width` units wide, on one line. Call it from the window's own thread only."""
-    return ellipsize(text, width, ctk.CTkFont(size=size, weight="bold" if bold else "normal").measure)
+    return _fitted(text, width, ctk.CTkFont(size=size, weight="bold" if bold else "normal").measure)
+
+
+def tip(widget, full):
+    """Pointing at a cut name shows all of it. `full` is the text, or a function for one that changes;
+    nothing shows while it is empty. Returns a function that takes the tooltip away."""
+    box = []
+
+    def hide(_event=None):
+        while box:
+            box.pop().destroy()
+
+    def show(event):
+        hide()
+        text = full() if callable(full) else full
+        if not text:
+            return
+        dark = ctk.get_appearance_mode() == "Dark"
+        win = tkinter.Toplevel(widget)
+        win.wm_overrideredirect(True)
+        win.attributes("-topmost", True)
+        # a plain Tk label isn't scaled with the display like the rest of the window, so do it here
+        scale = ctk.ScalingTracker.get_widget_scaling(widget)
+        font = (ctk.CTkFont().cget("family"), -round(13 * scale))
+        tkinter.Label(win, text=text, font=font, wraplength=round(360 * scale), justify="left",
+                      padx=round(8 * scale), pady=round(5 * scale),
+                      bg="#2A2A32" if dark else "#FFFFFF", fg="#F5F5F8" if dark else "#14141C",
+                      highlightthickness=1, highlightbackground="#3A3A44" if dark else "#D0D1DC").pack()
+        win.update_idletasks()      # for its size
+        area = _screen_area(event.x_root, event.y_root) or (0, 0, win.winfo_screenwidth(), win.winfo_screenheight())
+        at_x, at_y = tip_place(event.x_root, event.y_root, win.winfo_reqwidth(), win.winfo_reqheight(), area)
+        win.wm_geometry(f"+{at_x}+{at_y}")
+        box.append(win)
+
+    widget.bind("<Enter>", show, add="+")
+    widget.bind("<Leave>", hide, add="+")
+    widget.bind("<Destroy>", hide, add="+")
+    return hide
+
+
+def tip_if_cut(widget, full, shown):
+    if shown.endswith("…") and shown != full:
+        tip(widget, full)
 
 
 class NameMenu(ctk.CTkOptionMenu):
@@ -47,13 +123,18 @@ class NameMenu(ctk.CTkOptionMenu):
         kw.setdefault("dynamic_resizing", False)     # or a long name pushes the page wider than the window
         super().__init__(master, **kw)
         self.bind("<Configure>", lambda e: self._fit(), add="+")
+        self._hide_tip = tip(self, lambda: self._current_value if self._text_label.cget("text") != self._current_value else "")
         self._fit()
 
     def _fit(self):
         width = self.winfo_width()
         width = self._reverse_widget_scaling(width) if width > 1 else self._desired_width
         room = width - self._current_height - self._corner_radius - 8      # the arrow and the left edge
-        self._text_label.configure(text=ellipsize(self._current_value, room, self._font.measure))
+        self._text_label.configure(text=_fitted(self._current_value, room, self._font.measure))
+
+    def _open_dropdown_menu(self):
+        self._hide_tip()        # or it stays on top of the list it is next to
+        super()._open_dropdown_menu()
 
     def set(self, value):
         super().set(value)

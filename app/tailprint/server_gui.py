@@ -20,7 +20,7 @@ from .qr_ui import open_qr
 from .theme import GOOD, QUIET, SOFT, SUB, WARN, GoButton, Sidebar, header, hero, section
 from .tray import Tray
 from .update_ui import UpdateBanner
-from .ui import Scroll, fixed_window, scroll_keys, short
+from .ui import Scroll, fixed_window, scroll_keys, short, tip, tip_if_cut
 from .util import IS_MAC, IS_WIN, clip, notify, open_path
 
 GREY = SUB
@@ -154,6 +154,8 @@ class App(ctk.CTk):
                                         font=f(14, True), command=self.toggle_server, **WARN)
         self.toggle_btn.pack(side="right")
         self.status_lbl, self.status_sub, self.dot = hero(p, "printer", row=2, column=0, pady=(4, 8))
+        self._sub_full = ""
+        tip(self.status_sub, lambda: self._sub_full)
 
         section(p, "Connect your phone", row=3, column=0, pady=(2, 4))
         conn = ctk.CTkFrame(p)
@@ -213,7 +215,10 @@ class App(ctk.CTk):
     def _refresh_status(self):
         st = self.service.state
         port = self.cfg.get("port")
-        title, line = {"running": ("Running", f"{short(platform.node(), 180)} is ready to print · port {port}"),
+        name = platform.node()
+        shown = short(name, 180)
+        self._sub_full = f"{name} is ready to print · port {port}" if st == "running" and shown != name else ""
+        title, line = {"running": ("Running", f"{shown} is ready to print · port {port}"),
                        "starting": ("Starting…", f"Port {port}"),
                        "stopped": ("Stopped", "Nothing can print until you start it"),
                        "error": ("Problem", str(self.service.error))}[st]
@@ -299,8 +304,10 @@ class App(ctk.CTk):
             info.grid(row=0, column=0, sticky="w", padx=12, pady=10)
             tag = "   (virtual)" if pr.virtual else ""
             driver = pr.driver or "Unknown driver"
-            ctk.CTkLabel(info, text=short(pr.name, 270 - (80 if tag else 0), 15, True) + tag, font=f(15, True),
-                         anchor="w").pack(anchor="w")
+            shown = short(pr.name, 270 - (80 if tag else 0), 15, True)
+            title = ctk.CTkLabel(info, text=shown + tag, font=f(15, True), anchor="w")
+            title.pack(anchor="w")
+            tip_if_cut(title, pr.name, shown)
             # the status matters most, so the driver and port give way to it
             ctk.CTkLabel(info, text=f"{short(driver + '  ·  ' + pr.port, 190)}  ·  {pr.status}",
                          text_color=GREY, anchor="w", justify="left", wraplength=270).pack(anchor="w")

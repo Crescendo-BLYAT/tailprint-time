@@ -6,7 +6,7 @@ import qrcode
 
 from . import devices, firewall, guests, webprint
 from .theme import SUB, WARN, GoButton, header
-from .ui import Scroll, short
+from .ui import Scroll, short, tip_if_cut
 from .util import IS_WIN, clip
 
 GREY = SUB
@@ -96,7 +96,7 @@ def build_guests(app, page):
     def show_pass(g):
         how = "on your Wi-Fi" if g.lan else "with Tailscale access"
         show(webprint.link(app.cfg, g.token, lan=g.lan, host=app._host()),
-             f"{clip(g.name, 32)}: scan with the camera, {how}.\n{g.jobs_left} print(s), {g.time_left()} left.")
+             f"{clip(g.name)}: scan with the camera, {how}.\n{g.jobs_left} print(s), {g.time_left()} left.")
 
     def revoke(g):
         guests.revoke(g.id)
@@ -115,9 +115,10 @@ def build_guests(app, page):
             card = ctk.CTkFrame(listing)
             card.grid(row=i, column=0, sticky="ew", pady=4)
             card.grid_columnconfigure(0, weight=1)
-            ctk.CTkLabel(card, text=f"{short(g.name, 240)}   ·   {g.jobs_left} print(s), {g.time_left()} left",
-                         anchor="w").grid(
-                row=0, column=0, sticky="w", padx=16, pady=10)
+            shown = short(g.name, 240)
+            label = ctk.CTkLabel(card, text=f"{shown}   ·   {g.jobs_left} print(s), {g.time_left()} left", anchor="w")
+            label.grid(row=0, column=0, sticky="w", padx=16, pady=10)
+            tip_if_cut(label, g.name, shown)
             ctk.CTkButton(card, text="Show code", width=90, command=lambda x=g: show_pass(x)).grid(row=0, column=1,
                                                                                                    padx=4)
             ctk.CTkButton(card, text="End", width=60, **WARN,

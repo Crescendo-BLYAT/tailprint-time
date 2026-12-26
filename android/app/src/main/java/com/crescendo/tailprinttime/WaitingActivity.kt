@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -14,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -45,16 +47,33 @@ class WaitingActivity : AppCompatActivity() {
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !night
 
+        // big windows keep the home page's menu; a resize rebuilds this screen, so once is enough
+        val config = resources.configuration
+        val scale = BigScreen.scale(config.screenWidthDp, config.screenHeightDp)
+        findViewById<ScaleFrame>(R.id.waitingScale).factor = scale
+        val shape = BigScreen.of((config.screenWidthDp / scale).toInt(), (config.screenHeightDp / scale).toInt())
+        BigMenu.show(this, shape, (config.screenHeightDp / scale).toInt())
+        BigMenu.select(this, waiting = true)
+        for (id in listOf(R.id.sideHome, R.id.dockHome)) {
+            findViewById<View>(id).setOnClickListener { goHome() }
+        }
+
         val pad = dp(20)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+        val frame = findViewById<View>(R.id.waitingFrame)
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            root.updatePadding(left = bars.left, top = bars.top, right = bars.right)
-            content.updatePadding(bottom = bars.bottom + dp(32))
+            frame.updatePadding(left = bars.left, right = bars.right)
+            root.updatePadding(top = bars.top)
+            content.updatePadding(bottom = bars.bottom + dp(if (shape == BigScreen.DOCK) 104 else 32))
+            findViewById<View>(R.id.sidebar).updatePadding(top = bars.top + dp(12), bottom = bars.bottom + dp(12))
+            findViewById<View>(R.id.dock).updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = bars.bottom + dp(16)
+            }
             insets
         }
         // one readable column, also in DeX or landscape
         root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
-            val side = maxOf(pad, (right - left - dp(600)) / 2)
+            val side = maxOf(pad, (right - left - dp(if (shape == BigScreen.NO) 600 else 720)) / 2)
             if (content.paddingLeft != side) content.post { content.updatePadding(left = side, right = side) }
         }
 
@@ -84,6 +103,17 @@ class WaitingActivity : AppCompatActivity() {
         render()
         reload()
         if (Sender.kept(this).isNotEmpty()) Work.sendLater(this)
+    }
+
+    /** The menu's Home: back to the home page, also when a printer's QR code opened this one. */
+    private fun goHome() {
+        startActivity(
+            Intent(this, MainActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION
+            )
+        )
+        finish()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

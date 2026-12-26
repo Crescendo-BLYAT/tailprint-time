@@ -146,7 +146,12 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnAdd).setOnClickListener { showServerSheet(null) }
         addCard.setOnClickListener { showServerSheet(null) }
         for (id in listOf(R.id.cardWaiting, R.id.sideWaiting, R.id.dockWaiting)) {
-            findViewById<View>(id).setOnClickListener { startActivity(Intent(this, WaitingActivity::class.java)) }
+            findViewById<View>(id).setOnClickListener {
+                val open = Intent(this, WaitingActivity::class.java)
+                // from the menu it is a change of page, not a new screen sliding in
+                if (id != R.id.cardWaiting) open.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                startActivity(open)
+            }
         }
         for (id in listOf(R.id.sideHome, R.id.dockHome)) {
             findViewById<View>(id).setOnClickListener {
@@ -162,7 +167,7 @@ class MainActivity : AppCompatActivity() {
 
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         findViewById<TextView>(R.id.footer).text = "Made by Crescendo_BLYAT · v$version"
-        findViewById<TextView>(R.id.sideFooter).text = "Made by\nCrescendo_BLYAT · v$version"
+        BigMenu.select(this, waiting = false)
 
         // Moving between the phone and DeX, or switching dark mode, rebuilds the screen: put the sheet back
         val typed = savedInstanceState?.getBundle("sheet")
@@ -242,11 +247,16 @@ class MainActivity : AppCompatActivity() {
         val size = listOf(config.screenWidthDp, config.screenHeightDp, barsTop)
         if (size == arranged) return
         arranged = size
-        val width = dp(config.screenWidthDp)
-        shape = BigScreen.of(config.screenWidthDp, config.screenHeightDp)
+        // very big windows are drawn larger, so from here on the sizes are what the layout gets
+        val scale = BigScreen.scale(config.screenWidthDp, config.screenHeightDp)
+        findViewById<ScaleFrame>(R.id.mainScale).factor = scale
+        val widthDp = (config.screenWidthDp / scale).toInt()
+        val heightDp = (config.screenHeightDp / scale).toInt()
+        val width = dp(widthDp)
+        shape = BigScreen.of(widthDp, heightDp)
         val side = shape == BigScreen.SIDE
-        wide = side || (shape == BigScreen.NO && config.screenWidthDp >= 720)
-        arrange(config)
+        wide = side || (shape == BigScreen.NO && widthDp >= 720)
+        arrange(widthDp, heightDp)
 
         val pane = findViewById<View>(R.id.logoPane)
         pane.visibility = if (wide && !side) View.VISIBLE else View.GONE
@@ -263,7 +273,7 @@ class MainActivity : AppCompatActivity() {
         val clear = barsTop + dp(8)
         // leave room for the page on short windows, and for both halves of it under a tablet's sign
         val part = if (shape == BigScreen.DOCK) 0.42f else 0.6f
-        val maxHeight = (dp(config.screenHeightDp) * part).toInt()
+        val maxHeight = (dp(heightDp) * part).toInt()
         val logo = minOf(squareWidth, maxHeight, ((maxHeight - clear) / (1 - LOGO_TOP)).toInt())
             .coerceAtLeast(dp(120))
         val shift = (clear - (logo * LOGO_TOP).toInt()).coerceAtLeast(0)
@@ -295,20 +305,16 @@ class MainActivity : AppCompatActivity() {
     private fun bottomRoom() = barsBottom + dp(if (shape == BigScreen.DOCK) 104 else 32)
 
     /** Moves the page's parts to where this size of window wants them. Sizes come from the window alone. */
-    private fun arrange(config: Configuration) {
+    private fun arrange(widthDp: Int, heightDp: Int) {
         val side = shape == BigScreen.SIDE
         val big = shape != BigScreen.NO
-        val pageWidth = config.screenWidthDp - if (side) 260 else 0
+        val pageWidth = widthDp - if (side) 260 else 0
         val two = big && pageWidth >= 600
         // the scan button and the flat update banner need more room than two columns of cards
         val flat = big && pageWidth >= 640
-        columnMax = if (two) 1040 else 600
+        columnMax = if (two) 1200 else 600
 
-        findViewById<View>(R.id.sidebar).visibility = if (side) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.dock).visibility = if (shape == BigScreen.DOCK) View.VISIBLE else View.GONE
-        // the sign shrinks on a low window so the menu under it stays whole
-        val sign = dp((config.screenHeightDp - 250).coerceIn(140, 228))
-        findViewById<View>(R.id.sideSign).updateLayoutParams { width = sign; height = sign }
+        BigMenu.show(this, shape, heightDp)
         findViewById<View>(R.id.cardWaiting).visibility = if (big) View.GONE else View.VISIBLE
         findViewById<View>(R.id.footer).visibility = if (side) View.GONE else View.VISIBLE
 

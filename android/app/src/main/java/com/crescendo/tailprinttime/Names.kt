@@ -2,6 +2,7 @@ package com.crescendo.tailprinttime
 
 import android.content.Context
 import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
@@ -36,5 +37,11 @@ fun names(c: Context, list: List<String>): ArrayAdapter<String> =
             (super.getDropDownView(position, convertView, parent) as TextView).apply {
                 isSingleLine = false
                 ellipsize = null
+                // the standard row is one line high, which would cut the rest of a long name off
+                val dp = resources.displayMetrics.density
+                layoutParams?.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                minHeight = (48 * dp).toInt()
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(paddingLeft, (8 * dp).toInt(), paddingRight, (8 * dp).toInt())
             }
     }

@@ -228,6 +228,8 @@ class ClientApp(ctk.CTk):
         ctk.CTkButton(head, text="Refresh", width=100, height=38, corner_radius=19, font=f(14, True),
                       command=self.check_servers, **QUIET).pack(side="right")
         self.status_lbl, self.status_sub, self.dot = hero(p, "server", row=2, column=0, pady=(4, 8))
+        self._sub_full = ""      # the line with its names whole, when any of them is cut
+        tip(self.status_sub, lambda: self._sub_full)
 
         section(p, "Printing", row=3, column=0, pady=(2, 4))
         card = ctk.CTkFrame(p)
@@ -261,6 +263,7 @@ class ClientApp(ctk.CTk):
 
     def _refresh_status(self):
         servers = self.cfg.servers()
+        self._sub_full = ""
         if not servers:
             self.dot.configure(text_color=COLORS["off"], text="●  Off")
             self.status_lbl.configure(text="No server yet")
@@ -275,11 +278,19 @@ class ClientApp(ctk.CTk):
             if ok and not bad:
                 self.dot.configure(text_color=COLORS["ok"], text="●  On")
                 self.status_lbl.configure(text="Connected")
-                self.status_sub.configure(text="  ·  ".join(f"{clip(n, 24)}: {self.health[n][1]}" for n in ok))
+                def line(name):
+                    return "  ·  ".join(f"{name(n)}: {self.health[n][1]}" for n in ok)
+
+                text = line(lambda n: clip(n, 24))
+                self._sub_full = line(str) if text != line(str) else ""
+                self.status_sub.configure(text=text)
             elif ok:
                 self.dot.configure(text_color=COLORS["warn"], text="●  Partly")
                 self.status_lbl.configure(text="Partly connected")
-                self.status_sub.configure(text=f"Can't reach: {', '.join(clip(n, 24) for n in bad)} (is Tailscale on?)")
+                cut = ", ".join(clip(n, 24) for n in bad)
+                whole = ", ".join(bad)
+                self._sub_full = f"Can't reach: {whole} (is Tailscale on?)" if cut != whole else ""
+                self.status_sub.configure(text=f"Can't reach: {cut} (is Tailscale on?)")
             else:
                 self.dot.configure(text_color=COLORS["bad"], text="●  Off")
                 self.status_lbl.configure(text="Can't reach your server")
@@ -559,21 +570,25 @@ class ClientApp(ctk.CTk):
         self._wait_stamp = stamp
         for w in self.wait_box.winfo_children():
             w.destroy()
-        rows = [(j["file"], j["error"] or f"Not sent yet: waiting for {clip(j['server'])}", None,
+        # name, the line under it, that line with its names whole, continue, cancel
+        rows = [(j["file"], j["error"] or f"Not sent yet: waiting for {clip(j['server'])}",
+                 j["error"] or f"Not sent yet: waiting for {j['server']}", None,
                  lambda i=j["id"]: self._cancel_kept(i)) for j in kept]
         for s, j in self._waiting:
             if j["stage"] == "flip":
-                text = j.get("instructions", "")
+                text = whole = j.get("instructions", "")
                 go = lambda s=s, j=j: self._work(lambda: sending.flip_continue(s, j["id"]), "Back side sent ✔")
             else:
                 # on the old shared token this can be the phone's job, so don't just say cancel
-                text = f"Held on {clip(s.name)} for {clip(j['printer'])}. Scan the printer's QR with the phone that sent it, or cancel it."
+                held = "Held on {} for {}. Scan the printer's QR with the phone that sent it, or cancel it."
+                text = held.format(clip(s.name), clip(j["printer"]))
+                whole = held.format(s.name, j["printer"])
                 go = None
-            rows.append((j["file"], text, go,
+            rows.append((j["file"], text, whole, go,
                          lambda s=s, j=j: self._work(lambda: cl.cancel(s, j["id"]), "Cancelled ✔")))
         if not rows:
             ctk.CTkLabel(self.wait_box, text="Nothing is waiting.", text_color=GREY).grid(pady=16, sticky="w")
-        for i, (name, text, go, drop) in enumerate(rows):
+        for i, (name, text, whole, go, drop) in enumerate(rows):
             card = ctk.CTkFrame(self.wait_box)
             card.grid(row=i, column=0, sticky="ew", pady=5)
             card.grid_columnconfigure(0, weight=1)
@@ -581,8 +596,10 @@ class ClientApp(ctk.CTk):
             label = ctk.CTkLabel(card, text=shown, font=f(15, True), anchor="w")
             label.grid(row=0, column=0, sticky="w", padx=16, pady=(10, 0))
             tip_if_cut(label, name, shown)
-            ctk.CTkLabel(card, text=text, text_color=GREY, anchor="w", justify="left", wraplength=380).grid(
-                row=1, column=0, sticky="w", padx=16, pady=(0, 10))
+            under = ctk.CTkLabel(card, text=text, text_color=GREY, anchor="w", justify="left", wraplength=380)
+            under.grid(row=1, column=0, sticky="w", padx=16, pady=(0, 10))
+            if whole != text:
+                tip(under, whole)
             if go:
                 ctk.CTkButton(card, text="Continue", width=90, command=go).grid(row=0, column=1, rowspan=2, padx=4)
             ctk.CTkButton(card, text="Cancel", width=76, **WARN, command=drop).grid(

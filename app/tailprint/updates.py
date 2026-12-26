@@ -42,8 +42,8 @@ def check(current: str = __version__, now: float = None) -> str:
     """Like known(), asking GitHub first if the last answer is a day old. Failing is silent: the next call retries."""
     now = time.time() if now is None else now
     try:
-        fresh = 0 <= now - float(_state().get("checked", 0)) < DAY
-    except (TypeError, ValueError):
+        fresh = 0 <= now - float(_state()["checked"]) < DAY
+    except (KeyError, TypeError, ValueError):     # never asked, or the file is damaged
         fresh = False
     if not fresh:
         try:

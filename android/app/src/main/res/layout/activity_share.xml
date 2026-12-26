@@ -4,44 +4,84 @@
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <!-- the options scroll; Hold, the status and Print stay in view in a short window (DeX, landscape) -->
+    <!-- the grab handle and title; on a phone, dragging them down closes the window -->
+    <LinearLayout android:id="@+id/header"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingHorizontal="16dp">
+
+        <View android:id="@+id/grab" android:layout_width="40dp" android:layout_height="4dp"
+            android:layout_gravity="center_horizontal" android:layout_marginTop="8dp"
+            android:background="@drawable/bg_grab" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal"
+            android:paddingHorizontal="6dp" android:paddingTop="10dp" android:paddingBottom="2dp">
+            <ImageView android:layout_width="40dp" android:layout_height="40dp"
+                android:importantForAccessibility="no" android:src="@drawable/title_printer" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="12dp" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:accessibilityHeading="true" android:text="Print" android:textColor="@color/text_primary"
+                    android:textSize="21sp" android:textStyle="bold" />
+                <TextView android:id="@+id/fileInfo" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- the options scroll; the status and Print stay in view in a short window -->
     <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_weight="1">
 
-    <!-- one column upright; ShareActivity.arrange() puts the two side by side when the screen is short -->
+    <!-- one column on a phone; ShareActivity.arrange() puts two side by side when wide or short -->
     <LinearLayout android:id="@+id/columns"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingTop="24dp">
+        android:baselineAligned="false" android:orientation="vertical"
+        android:paddingHorizontal="16dp" android:paddingBottom="2dp">
 
     <LinearLayout android:id="@+id/colMain"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <TextView android:id="@+id/fileInfo" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textSize="18sp" android:textStyle="bold" />
-
-        <TextView android:id="@+id/sendLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:text="Send to" />
-        <Spinner android:id="@+id/serverSpinner" android:layout_width="match_parent" android:layout_height="48dp" />
-
-        <TextView android:id="@+id/printerLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="Printer" />
-        <Spinner android:id="@+id/printerSpinner" android:layout_width="match_parent" android:layout_height="48dp" />
-
-        <LinearLayout android:id="@+id/copiesRow" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Copies" />
-            <EditText android:id="@+id/copies" android:layout_width="48dp" android:layout_height="wrap_content"
-                android:layout_marginStart="16dp" android:inputType="number" android:maxLength="2" android:text="1" />
-        </LinearLayout>
-
-        <!-- its own row: beside Copies the hint was cut off -->
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:gravity="center_vertical" android:orientation="horizontal">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pages" />
-            <EditText android:id="@+id/pages" android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:layout_marginStart="12dp"
-                android:hint="all (e.g. 1-3,5)" android:inputType="text" android:singleLine="true" />
+        <LinearLayout style="@style/Popup.Card">
+            <LinearLayout android:id="@+id/serverRow" style="@style/Popup.Row" android:minHeight="66dp"
+                android:background="?attr/selectableItemBackground" android:focusable="true">
+                <FrameLayout android:id="@+id/serverTile" android:layout_width="46dp" android:layout_height="46dp"
+                    android:background="@drawable/bg_mark_tile">
+                    <ImageView android:id="@+id/serverIcon" android:layout_width="34dp" android:layout_height="34dp"
+                        android:layout_gravity="center" android:importantForAccessibility="no" />
+                </FrameLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="12dp" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Send to" android:textColor="@color/text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/serverValue" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:ellipsize="end" android:singleLine="true"
+                        android:textColor="@color/text_primary" android:textSize="17sp" android:textStyle="bold" />
+                </LinearLayout>
+                <ImageView android:id="@+id/serverChevron" style="@style/Popup.Chevron" app:tint="@color/text_secondary" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/serverList" style="@style/Popup.List" />
+            <View style="@style/Popup.Divider" />
+            <LinearLayout android:id="@+id/printerRow" style="@style/Popup.Row" android:minHeight="66dp"
+                android:background="?attr/selectableItemBackground" android:focusable="true">
+                <FrameLayout android:id="@+id/printerTile" android:layout_width="46dp" android:layout_height="46dp"
+                    android:background="@drawable/bg_mark_tile">
+                    <ImageView android:id="@+id/printerIcon" android:layout_width="34dp" android:layout_height="34dp"
+                        android:layout_gravity="center" android:importantForAccessibility="no" />
+                </FrameLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:layout_marginStart="12dp" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Printer" android:textColor="@color/text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/printerValue" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:ellipsize="end" android:singleLine="true"
+                        android:textColor="@color/text_primary" android:textSize="17sp" android:textStyle="bold" />
+                </LinearLayout>
+                <ImageView android:id="@+id/printerChevron" style="@style/Popup.Chevron" app:tint="@color/text_secondary" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/printerList" style="@style/Popup.List" />
         </LinearLayout>
     </LinearLayout>
 
@@ -49,24 +89,66 @@
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <TextView android:id="@+id/sidesLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="Sides" />
-        <Spinner android:id="@+id/duplexSpinner" android:layout_width="match_parent" android:layout_height="48dp" />
+        <LinearLayout style="@style/Popup.Card">
 
-        <TextView android:id="@+id/paperLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="Paper size" />
-        <Spinner android:id="@+id/paperSpinner" android:layout_width="match_parent" android:layout_height="48dp" />
+            <LinearLayout style="@style/Popup.Row">
+                <TextView style="@style/Popup.Label" android:text="Copies" />
+                <TextView android:id="@+id/fewer" style="@style/Popup.Step" android:text="−"
+                    android:contentDescription="One copy fewer" />
+                <EditText android:id="@+id/copies" android:layout_width="46dp" android:layout_height="44dp"
+                    android:background="@null" android:gravity="center" android:importantForAutofill="no"
+                    android:inputType="number" android:maxLength="2" android:text="1"
+                    android:contentDescription="Copies" android:textColor="@color/text_primary"
+                    android:textSize="18sp" android:textStyle="bold" android:selectAllOnFocus="true" />
+                <TextView android:id="@+id/more" style="@style/Popup.Step" android:text="+"
+                    android:contentDescription="One copy more" />
+            </LinearLayout>
+            <View style="@style/Popup.Divider" />
+            <LinearLayout style="@style/Popup.Row">
+                <TextView style="@style/Popup.Label" android:text="Pages" />
+                <EditText android:id="@+id/pages" android:layout_width="180dp" android:layout_height="40dp"
+                    android:background="@drawable/bg_field" android:paddingHorizontal="14dp"
+                    android:hint="All, or e.g. 1-3, 5" android:importantForAutofill="no" android:inputType="text"
+                    android:singleLine="true" android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_secondary" android:textSize="14sp" />
+            </LinearLayout>
+            <View style="@style/Popup.Divider" />
+            <LinearLayout android:id="@+id/sidesRow" style="@style/Popup.Row"
+                android:background="?attr/selectableItemBackground" android:focusable="true">
+                <TextView style="@style/Popup.Label" android:text="Sides" />
+                <TextView android:id="@+id/sidesValue" style="@style/Popup.Value" />
+                <ImageView android:id="@+id/sidesChevron" style="@style/Popup.Chevron" app:tint="@color/accent" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/sidesList" style="@style/Popup.List" />
+            <View style="@style/Popup.Divider" />
+            <LinearLayout android:id="@+id/paperRow" style="@style/Popup.Row"
+                android:background="?attr/selectableItemBackground" android:focusable="true">
+                <TextView style="@style/Popup.Label" android:text="Paper size" />
+                <TextView android:id="@+id/paperValue" style="@style/Popup.Value" />
+                <ImageView android:id="@+id/paperChevron" style="@style/Popup.Chevron" app:tint="@color/accent" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/paperList" style="@style/Popup.List" />
+            <View style="@style/Popup.Divider" />
+            <LinearLayout style="@style/Popup.Row">
+                <TextView style="@style/Popup.Label" android:text="Pages per sheet" />
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:background="@drawable/bg_field" android:orientation="horizontal" android:padding="3dp">
+                    <TextView android:id="@+id/nup1" style="@style/Popup.Segment" android:text="1" />
+                    <TextView android:id="@+id/nup2" style="@style/Popup.Segment" android:text="2" />
+                    <TextView android:id="@+id/nup4" style="@style/Popup.Segment" android:text="4" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
 
-        <TextView android:id="@+id/nupLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="Pages per sheet" />
-        <Spinner android:id="@+id/nupSpinner" android:layout_width="match_parent" android:layout_height="48dp" />
-
-        <LinearLayout android:id="@+id/checks" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical" android:baselineAligned="false">
-        <CheckBox android:id="@+id/mono" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" android:text="Black &amp; white" />
-        <CheckBox android:id="@+id/skipBlank" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Skip blank pages" />
+        <LinearLayout android:id="@+id/checks" style="@style/Popup.Card">
+            <androidx.appcompat.widget.SwitchCompat android:id="@+id/mono" style="@style/Popup.Switch"
+                android:text="Black &amp; white" />
+            <View style="@style/Popup.Divider" />
+            <androidx.appcompat.widget.SwitchCompat android:id="@+id/skipBlank" style="@style/Popup.Switch"
+                android:text="Skip blank pages" />
+            <View style="@style/Popup.Divider" />
+            <androidx.appcompat.widget.SwitchCompat android:id="@+id/hold" style="@style/Popup.Switch"
+                android:text="Hold until I scan the printer’s QR" />
         </LinearLayout>
     </LinearLayout>
     </LinearLayout>
@@ -74,16 +156,19 @@
 
     <LinearLayout android:id="@+id/bottom"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingBottom="16dp">
-
-        <CheckBox android:id="@+id/hold" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Hold until I scan the printer's QR" />
+        android:baselineAligned="false" android:gravity="center_vertical"
+        android:orientation="vertical" android:paddingHorizontal="16dp"
+        android:paddingTop="8dp" android:paddingBottom="16dp">
 
         <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" android:gravity="center_vertical" />
+            android:gravity="center_vertical" android:paddingHorizontal="6dp" android:paddingBottom="8dp"
+            android:textColor="@color/text_primary" />
 
-        <Button android:id="@+id/print" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" android:text="Print" app:icon="@drawable/ic_printer"
-            app:iconGravity="textEnd" app:iconSize="18dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/print"
+            android:layout_width="match_parent" android:layout_height="60dp"
+            android:background="@drawable/bg_primary_pill" android:insetTop="0dp" android:insetBottom="0dp"
+            android:text="Print" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="18sp"
+            android:textStyle="bold" app:backgroundTint="@null" app:icon="@drawable/ic_printer"
+            app:iconGravity="textStart" app:iconPadding="10dp" app:iconSize="24dp" app:iconTint="#FFFFFF" />
     </LinearLayout>
 </LinearLayout>

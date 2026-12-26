@@ -1,6 +1,14 @@
 package com.crescendo.tailprinttime
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.graphics.Typeface
+import android.view.MotionEvent
+import android.widget.Button
+import android.widget.ImageView
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
@@ -10,12 +18,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.view.Gravity
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,21 +40,20 @@ class ShareActivity : AppCompatActivity() {
     private val paperLabels = listOf("Printer default") + Papers.all.map { it.label }
     private val paperValues = listOf("") + Papers.all.map { it.name }
 
-    private val nupLabels = listOf("1 page", "2 pages", "4 pages")
     private val nupValues = listOf(1, 2, 4)
 
-    private lateinit var nupSpinner: Spinner
-    private lateinit var skipBlank: CheckBox
-    private lateinit var serverSpinner: Spinner
-    private lateinit var printerSpinner: Spinner
-    private lateinit var duplexSpinner: Spinner
-    private lateinit var paperSpinner: Spinner
+    private lateinit var serverPick: Chooser
+    private lateinit var printerPick: Chooser
+    private lateinit var sidesPick: Chooser
+    private lateinit var paperPick: Chooser
+    private var nup = nupValues.first()
+    private lateinit var skipBlank: SwitchCompat
     private lateinit var copies: EditText
     private lateinit var pages: EditText
-    private lateinit var mono: CheckBox
+    private lateinit var mono: SwitchCompat
     private lateinit var status: TextView
     private lateinit var printBtn: Button
-    private lateinit var hold: CheckBox
+    private lateinit var hold: SwitchCompat
     private val flips = ArrayList<Reply>() // two-sided by hand: still to be turned over
 
     private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -89,34 +91,77 @@ class ShareActivity : AppCompatActivity() {
             uris.size == 1 -> "1 file ready to print"
             else -> "${uris.size} files ready to print"
         }
-        serverSpinner = findViewById(R.id.serverSpinner)
-        printerSpinner = findViewById(R.id.printerSpinner)
-        duplexSpinner = findViewById(R.id.duplexSpinner)
-        paperSpinner = findViewById(R.id.paperSpinner)
         copies = findViewById(R.id.copies)
         pages = findViewById(R.id.pages)
         mono = findViewById(R.id.mono)
         status = findViewById(R.id.status)
         printBtn = findViewById(R.id.print)
-        nupSpinner = findViewById(R.id.nupSpinner)
         skipBlank = findViewById(R.id.skipBlank)
-        nupSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, nupLabels)
         hold = findViewById(R.id.hold)
         if (Build.VERSION.SDK_INT >= 33 && !Notify.allowed(this) && Prefs.firstNotifyAsk(this)) {
             askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        duplexSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, duplexLabels)
-        paperSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, paperLabels)
-        serverSpinner.adapter = names(this, servers.map { it.name.ifBlank { it.url } })
-        serverSpinner.setSelection(Prefs.lastServer(this).coerceIn(0, servers.size - 1))
-        serverSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) = loadPrinters(pos)
-            override fun onNothingSelected(p: AdapterView<*>?) {}
-        }
+        serverPick = chooser(R.id.serverRow, R.id.serverValue, R.id.serverChevron, R.id.serverList) { loadPrinters(it) }
+        printerPick = chooser(R.id.printerRow, R.id.printerValue, R.id.printerChevron, R.id.printerList)
+        sidesPick = chooser(R.id.sidesRow, R.id.sidesValue, R.id.sidesChevron, R.id.sidesList)
+        paperPick = chooser(R.id.paperRow, R.id.paperValue, R.id.paperChevron, R.id.paperList)
+        sidesPick.set(duplexLabels)
+        paperPick.set(paperLabels)
+        printerPick.set(emptyList())
+        findViewById<ImageView>(R.id.printerIcon).setImageResource(R.drawable.title_printer)
+        serverPick.set(servers.map { it.name.ifBlank { it.url } }, Prefs.lastServer(this))
+        setUpCopies()
+        setUpNup()
+        setUpDragToClose()
         printBtn.setOnClickListener { doPrint() }
         status.doAfterTextChanged { showStatus() }
         arrange()
+        loadPrinters(serverPick.selected)
+    }
+
+    private fun chooser(row: Int, value: Int, chevron: Int, list: Int, onPick: (Int) -> Unit = {}) =
+        Chooser(findViewById(row), findViewById(value), findViewById(chevron), findViewById(list),
+            // one list open at a time
+            onOpen = { opened -> listOf(serverPick, printerPick, sidesPick, paperPick).filter { it !== opened }.forEach { it.close() } },
+            onPick = onPick)
+
+    private fun setUpCopies() {
+        fun step(by: Int) {
+            val now = copies.text.toString().toIntOrNull() ?: 1
+            copies.setText((now + by).coerceIn(1, 99).toString())
+        }
+        findViewById<View>(R.id.fewer).setOnClickListener { step(-1) }
+        findViewById<View>(R.id.more).setOnClickListener { step(1) }
+    }
+
+    private fun setUpNup() {
+        val segments = listOf(R.id.nup1, R.id.nup2, R.id.nup4).map { findViewById<TextView>(it) }
+        fun choose(value: Int) {
+            nup = value
+            segments.zip(nupValues).forEach { (view, v) ->
+                view.isSelected = v == value
+                view.setTextColor(if (v == value) Color.WHITE else ContextCompat.getColor(this, R.color.text_secondary))
+                view.setTypeface(null, if (v == value) Typeface.BOLD else Typeface.NORMAL)
+                view.contentDescription = if (v == 1) "1 page per sheet" else "$v pages per sheet"
+            }
+        }
+        segments.zip(nupValues).forEach { (view, v) -> view.setOnClickListener { choose(v) } }
+        choose(nup)
+    }
+
+    /** The handle on the phone's sheet: drag it (or the title) down to close. */
+    @SuppressLint("ClickableViewAccessibility") // tapping outside and Back close it too
+    private fun setUpDragToClose() {
+        var from = 0f
+        findViewById<View>(R.id.header).setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> from = e.rawY
+                MotionEvent.ACTION_UP ->
+                    if (!twoColumns() && e.rawY - from > 80 * resources.displayMetrics.density) finish()
+            }
+            true
+        }
     }
 
     /** A phone held sideways (or any screen this low and wide). */
@@ -130,69 +175,61 @@ class ShareActivity : AppCompatActivity() {
         isShort() || BigScreen.of(resources.configuration.screenWidthDp, resources.configuration.screenHeightDp) != BigScreen.NO &&
             resources.configuration.screenWidthDp >= 720
 
-    /** Upright phone: one column, Hold above Print. Otherwise two columns, Hold beside Print. */
+    /**
+     * Upright phone: one column in a sheet along the bottom. Otherwise two columns in the middle of the
+     * screen, the switches under the server and Print under the other options.
+     */
     private fun arrange() {
         val short = isShort()
         val two = twoColumns()
         fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-        // sideways, the title takes room the choices need; hidden here so it comes back when turned upright
-        findViewById<View>(androidx.appcompat.R.id.title)?.visibility = if (short) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.grab).visibility = if (two) View.GONE else View.VISIBLE
         val columns = findViewById<LinearLayout>(R.id.columns)
         columns.orientation = if (two) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        columns.setPadding(dp(24), dp(if (short) 8 else 24), dp(24), 0)
-        for (id in listOf(R.id.colMain, R.id.colMore)) {
-            val col = findViewById<View>(id)
+        val main = findViewById<LinearLayout>(R.id.colMain)
+        val more = findViewById<LinearLayout>(R.id.colMore)
+        for (col in listOf(main, more)) {
             col.layoutParams = LinearLayout.LayoutParams(
                 if (two) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT, if (two) 1f else 0f
-            ).apply { if (two && id == R.id.colMore) marginStart = dp(24) }
+            ).apply { if (two && col === more) marginStart = dp(14) }
         }
-        // tighter gaps when short: (view, upright, short)
-        for ((id, tall, low) in listOf(
-            Triple(R.id.sendLabel, 16, 4), Triple(R.id.printerLabel, 8, 2), Triple(R.id.copiesRow, 8, 0),
-            Triple(R.id.sidesLabel, 8, 0), Triple(R.id.paperLabel, 8, 2), Triple(R.id.nupLabel, 8, 2),
-            Triple(R.id.skipBlank, 0, 4)
-        )) {
-            val v = findViewById<View>(id)
-            v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply { topMargin = dp(if (short) low else tall) }
+        val checks = findViewById<View>(R.id.checks)
+        val home = if (two) main else more
+        if (checks.parent !== home) {
+            (checks.parent as ViewGroup).removeView(checks)
+            home.addView(checks)
         }
-        findViewById<LinearLayout>(R.id.checks).orientation =
-            if (short) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
 
         val bottom = findViewById<LinearLayout>(R.id.bottom)
-        bottom.setPadding(dp(24), 0, dp(24), dp(if (short) 4 else 16))
-        (hold.parent as ViewGroup).removeView(hold)
-        (printBtn.parent as ViewGroup).removeView(printBtn)
-        (status.parent as ViewGroup).removeView(status)
-        bottom.removeAllViews()
+        bottom.orientation = if (two) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        bottom.setPadding(dp(16), dp(if (short) 4 else 8), dp(16), dp(if (short) 8 else 16))
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
         val full = LinearLayout.LayoutParams.MATCH_PARENT
-        fun params(w: Int, weight: Float = 0f, top: Int = 0) =
-            LinearLayout.LayoutParams(w, wrap, weight).apply { topMargin = dp(top) }
-        if (two) {
-            bottom.addView(status, params(full))
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            row.addView(hold, params(0, 1f))
-            row.addView(printBtn, params(0, 1f).apply { marginStart = dp(24) })
-            bottom.addView(row, params(full))
-        } else {
-            bottom.addView(hold, params(wrap))
-            bottom.addView(status, params(full, top = 4))
-            bottom.addView(printBtn, params(full, top = 4))
-        }
+        status.layoutParams = LinearLayout.LayoutParams(if (two) 0 else full, wrap, if (two) 1f else 0f)
+        status.setPadding(dp(6), 0, dp(6), if (two) 0 else dp(8))
+        printBtn.layoutParams = LinearLayout.LayoutParams(if (two) 0 else full, dp(if (short) 48 else 60),
+            if (two) 1f else 0f).apply { if (two) marginStart = dp(14) }
         showStatus()
     }
 
-    /** Sideways, an empty status line would take a line the choices need. */
+    /** Empty, the status takes no line; beside Print it keeps its half so the button stays put. */
     private fun showStatus() {
-        status.visibility = if (isShort() && status.text.isEmpty()) View.GONE else View.VISIBLE
+        status.visibility = when {
+            status.text.isNotEmpty() -> View.VISIBLE
+            twoColumns() -> View.INVISIBLE
+            else -> View.GONE
+        }
     }
 
-    /** Nearly the window's width on a phone; a normal dialog, not a banner, in DeX or landscape. */
+    /** A sheet along the bottom of an upright phone; a window in the middle otherwise. */
     private fun sizeWindow() {
         val metrics = resources.displayMetrics
-        val most = if (twoColumns()) 720 else 480
-        val width = minOf((metrics.widthPixels * 0.92f).toInt(), (most * metrics.density).toInt())
+        val two = twoColumns()
+        window.setBackgroundDrawableResource(if (two) R.drawable.bg_popup else R.drawable.bg_sheet)
+        window.setGravity(if (two) Gravity.CENTER else Gravity.BOTTOM)
+        val width = if (two) minOf((metrics.widthPixels * 0.92f).toInt(), (720 * metrics.density).toInt())
+        else minOf(metrics.widthPixels, (520 * metrics.density).toInt())
         window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
@@ -205,41 +242,46 @@ class ShareActivity : AppCompatActivity() {
 
     private fun loadPrinters(pos: Int) {
         val s = servers[pos]
-        printBtn.isEnabled = false
+        // short names get the server's picture from the home page
+        val pi = s.name.contains("pi", ignoreCase = true) || s.name.contains("raspberry", ignoreCase = true)
+        findViewById<ImageView>(R.id.serverIcon)
+            .setImageResource(if (pi) R.drawable.ic_mark_chip else R.drawable.ic_mark_laptop)
+        printers = emptyList()
+        printerPick.set(emptyList())
+        canPrint(false)
         status.show("Connecting to ${short(s.name)}…")
         Thread {
             try {
                 val list = Api.printers(s)
                 runOnUiThread {
+                    if (serverPick.selected != pos) return@runOnUiThread // another server was chosen meanwhile
                     printers = list.names
-                    printerSpinner.adapter = names(this, list.names)
-                    val def = list.names.indexOf(list.default)
-                    if (def >= 0) printerSpinner.setSelection(def)
+                    printerPick.set(list.names, list.names.indexOf(list.default))
                     status.show(if (list.names.isEmpty()) "No printers enabled on ${short(s.name)}" else "")
-                    printBtn.isEnabled = list.names.isNotEmpty()
+                    canPrint(list.names.isNotEmpty())
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.show("Can't reach ${short(s.name)}: ${e.message}\nIs Tailscale on?", R.drawable.ic_mark_failed) }
+                runOnUiThread { if (serverPick.selected == pos) status.show("Can't reach ${short(s.name)}: ${e.message}\nIs Tailscale on?", R.drawable.ic_mark_failed) }
             }
         }.start()
     }
 
     private fun doPrint() {
-        val pos = serverSpinner.selectedItemPosition
+        val pos = serverPick.selected
         val s = servers[pos]
         Prefs.setLastServer(this, pos)
         val opts = PrintOptions(
-            printer = printers.getOrElse(printerSpinner.selectedItemPosition) { "" },
+            printer = printers.getOrElse(printerPick.selected) { "" },
             copies = (copies.text.toString().toIntOrNull() ?: 1).coerceIn(1, 99),
-            duplex = duplexValues[duplexSpinner.selectedItemPosition],
+            duplex = duplexValues[sidesPick.selected],
             mono = mono.isChecked,
-            paper = paperValues[paperSpinner.selectedItemPosition],
+            paper = paperValues[paperPick.selected],
             pages = pages.text.toString().trim(),
-            nup = nupValues[nupSpinner.selectedItemPosition],
+            nup = nup,
             skipBlank = skipBlank.isChecked,
             hold = hold.isChecked
         )
-        printBtn.isEnabled = false
+        canPrint(false)
 
         Thread {
             var warning: String? = null
@@ -287,10 +329,15 @@ class ShareActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     status.show("${e.message}", R.drawable.ic_mark_failed)
-                    printBtn.isEnabled = true
+                    canPrint(true)
                 }
             }
         }.start()
+    }
+
+    private fun canPrint(on: Boolean) {
+        printBtn.isEnabled = on
+        printBtn.alpha = if (on) 1f else 0.5f
     }
 
     /** The fronts are printed: say what to do with the stack, and print the backs on Continue. */
@@ -298,9 +345,10 @@ class ShareActivity : AppCompatActivity() {
         val job = flips.first()
         status.show("${short(job.file)}: ${job.instructions}")
         printBtn.text = "Continue (print the other side)"
-        printBtn.isEnabled = true
+        printBtn.textSize = 16f
+        canPrint(true)
         printBtn.setOnClickListener {
-            printBtn.isEnabled = false
+            canPrint(false)
             status.show("Printing the other side…")
             Thread {
                 try {
@@ -317,7 +365,7 @@ class ShareActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     runOnUiThread {
                         status.show("${e.message}", R.drawable.ic_mark_failed)
-                        printBtn.isEnabled = true
+                        canPrint(true)
                     }
                 }
             }.start()

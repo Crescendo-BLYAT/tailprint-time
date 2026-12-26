@@ -21,4 +21,7 @@
     <color name="update_edge">#F29BA0</color>
     <color name="update_text">#4E0A10</color>
     <color name="update_button">#B3261E</color>
+    <color name="card_edge">#00000000</color>
+    <color name="sub_fill">#0A181820</color>
+    <color name="switch_off">#D5D3DF</color>
 </resources>

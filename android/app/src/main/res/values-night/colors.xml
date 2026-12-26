@@ -9,4 +9,7 @@
     <color name="accent">#3CBEFA</color>
     <color name="dash">#464C60</color>
     <color name="logo_card_stroke">#FFFFFF</color>
+    <color name="card_edge">#292930</color>
+    <color name="sub_fill">#0AF5F5FA</color>
+    <color name="switch_off">#3A3A46</color>
 </resources>

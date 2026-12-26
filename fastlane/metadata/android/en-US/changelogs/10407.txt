@@ -1,1 +1,0 @@
-New: paper saver (2 or 4 pages a sheet, skip blank pages), held jobs released by scanning the printer's QR, two-sided by hand, send later when the server is off, and print-ready notices. Update the print server to 1.4.7 too.

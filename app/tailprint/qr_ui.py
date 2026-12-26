@@ -8,14 +8,14 @@ from . import qrsheet
 from .paths import asset
 from .theme import QUIET, SUB, GoButton
 from .ui import fixed_window
-from .util import IS_WIN
+from .util import IS_WIN, clip
 
 GREY = SUB
 
 
 def open_qr(app, printer: str):
     win = ctk.CTkToplevel(app)
-    win.title(f"QR for {printer}")
+    win.title(f"QR for {clip(printer)}")
     fixed_window(win, 460, 640)
     win.transient(app)
     win.grid_columnconfigure(0, weight=1)
@@ -33,7 +33,7 @@ def open_qr(app, printer: str):
         def work():
             try:
                 qrsheet.print_sheet(printer)
-                app.cmds.put(("toast", f"QR sheet sent to {printer} ✔"))
+                app.cmds.put(("toast", f"QR sheet sent to {clip(printer)} ✔"))
             except Exception as e:
                 app.cmds.put(("toast", f"Couldn't print the QR sheet: {e}"))
         app.toast("Sending the QR sheet…")

@@ -10,6 +10,7 @@ from .paths import asset
 
 SYMBOLS = {"✔": "sent", "✘": "failed", "⚠": "warning", "⏳": "holding", "⏸": "holding", "🌱": "leaf"}
 _images = {}
+_GAP = 8    # space after a label's drawing, part of the picture so that every line of text starts level
 
 
 def split(text: str):
@@ -36,9 +37,10 @@ def put(label: ctk.CTkLabel, text: str, size: int = 28) -> str:
         label._label.configure(image="")    # CustomTkinter keeps the old picture otherwise
         return text
     if (name, size) not in _images:
-        img = _drawing(name)
-        _images[name, size] = ctk.CTkImage(light_image=img, dark_image=img, size=(size, size))
-    words = f"  {words}"
+        drawing = _drawing(name)
+        img = Image.new("RGBA", (round(drawing.width * (size + _GAP) / size), drawing.height))
+        img.paste(drawing)
+        _images[name, size] = ctk.CTkImage(light_image=img, dark_image=img, size=(size + _GAP, size))
     label.configure(image=_images[name, size], compound="left", text=words)
     return words
 

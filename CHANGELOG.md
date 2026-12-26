@@ -28,6 +28,8 @@ ready notices have not been tried on a real printer yet.
 
 **Android app**
 
+- In Samsung DeX the app now keeps its phone look: the window keeps a phone's shape instead of spreading the page out.
+  Because of this, the app can no longer be used in split screen.
 - Fixed: on some phones the home screen kept flipping between the big logo and the small title bar while scrolling.
 
 ## 1.4.6

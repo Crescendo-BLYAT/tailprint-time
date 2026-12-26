@@ -11,7 +11,10 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <!-- Plain HTTP is fine: Tailscale (WireGuard) already encrypts the traffic -->
+    <!-- Not resizeable, so DeX and other desktop windows keep the phone's shape and scale the whole page
+         instead of rearranging it. It also means no split screen on the phone. -->
     <application
+        android:resizeableActivity="false"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -29,13 +32,11 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation">
-            <!-- the window DeX and other desktop modes open, and how small it may be dragged -->
+            <!-- the window DeX and other desktop modes open: phone shaped -->
             <layout
-                android:defaultHeight="700dp"
-                android:defaultWidth="960dp"
-                android:gravity="center"
-                android:minHeight="480dp"
-                android:minWidth="360dp" />
+                android:defaultHeight="892dp"
+                android:defaultWidth="412dp"
+                android:gravity="center" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -2,11 +2,13 @@ package com.crescendo.tailprinttime
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -68,6 +70,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // DeX gets an upright, phone-shaped window; on the phone itself rotation is left alone
+        if (inDex()) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         setContentView(R.layout.activity_main)
 
         root = findViewById(R.id.root)
@@ -205,6 +209,12 @@ class MainActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ chrome
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    /** Samsung DeX, or any other desktop or second screen. */
+    @Suppress("DEPRECATION")  // the replacement needs Android 11
+    private fun inDex() =
+        (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_DESK ||
+            windowManager.defaultDisplay.displayId != Display.DEFAULT_DISPLAY
+
     /**
      * Fits the header to the window, which DeX, split screen and rotation resize while the app runs.
      * Narrow windows keep the logo above the page; from 720dp (landscape, DeX) it sits beside it.
@@ -217,7 +227,7 @@ class MainActivity : AppCompatActivity() {
         if (size == arranged) return
         arranged = size
         val width = dp(config.screenWidthDp)
-        wide = config.screenWidthDp >= 720
+        wide = config.screenWidthDp >= 720 && !inDex()  // DeX always shows the phone page
 
         val pane = findViewById<View>(R.id.logoPane)
         pane.visibility = if (wide) View.VISIBLE else View.GONE

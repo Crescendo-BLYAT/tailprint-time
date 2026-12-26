@@ -222,7 +222,7 @@ Install the APK, open TailPrint Time → **Scan QR from computer** (Android asks
 
 Pull down on the main screen to check again whether your servers are online.
 
-The app fits Samsung DeX, landscape and split screen: in a wide window the logo moves beside your servers. With a keyboard, **F5** or **Ctrl+R** checks the servers and **Enter** saves a server.
+In Samsung DeX the app keeps its phone look and shape, and split screen is not offered for it. With the phone turned sideways the logo moves beside your servers. With a keyboard, **F5** or **Ctrl+R** checks the servers and **Enter** saves a server.
 
 You can share PDFs, pictures, Word, Excel and PowerPoint documents, OpenDocument files (`.odt`, `.ods`, `.odp`) and `.txt` files. Text you select and share prints too. Office and OpenDocument files need LibreOffice or Microsoft Office on the server.
 

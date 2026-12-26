@@ -20,6 +20,7 @@ from .client_activity import ActivityLog
 from .paths import asset
 from .theme import GOOD, QUIET, SUB, WARN, GoButton, Sidebar, header, hero, section, tile
 from .ui import Scroll, fixed_window, scroll_keys
+from .update_ui import UpdateBanner
 from .util import IS_MAC, IS_WIN, notify, open_path
 
 GREY = SUB
@@ -221,14 +222,15 @@ class ClientApp(ctk.CTk):
     # ---------------------------------------------------------------- status page
     def _build_status(self, p):
         p.grid_columnconfigure(0, weight=1)
-        head = header(p, "Status", row=0, column=0, pady=(18, 4))
+        UpdateBanner(p)
+        head = header(p, "Status", row=1, column=0, pady=(18, 4))
         ctk.CTkButton(head, text="Refresh", width=100, height=38, corner_radius=19, font=f(14, True),
                       command=self.check_servers, **QUIET).pack(side="right")
-        self.status_lbl, self.status_sub, self.dot = hero(p, "server", row=1, column=0, pady=(4, 8))
+        self.status_lbl, self.status_sub, self.dot = hero(p, "server", row=2, column=0, pady=(4, 8))
 
-        section(p, "Printing", row=2, column=0, pady=(2, 4))
+        section(p, "Printing", row=3, column=0, pady=(2, 4))
         card = ctk.CTkFrame(p)
-        card.grid(row=3, column=0, sticky="ew", padx=24)
+        card.grid(row=4, column=0, sticky="ew", padx=24)
         card.grid_columnconfigure(1, weight=1)
         self._tiles = (tile("printer"), tile("file", kind="green"))
 
@@ -249,10 +251,10 @@ class ClientApp(ctk.CTk):
                             "Set up", "system")
         self.sys_lbl.configure(text="Checking…")
 
-        p.grid_rowconfigure(4, weight=1)     # keeps the button at the bottom
-        GoButton(p, "Print a test page", self.print_test_page).grid(row=5, column=0, sticky="w", padx=24, pady=(6, 2))
+        p.grid_rowconfigure(5, weight=1)     # keeps the button at the bottom
+        GoButton(p, "Print a test page", self.print_test_page).grid(row=6, column=0, sticky="w", padx=24, pady=(6, 2))
         self.saved_lbl = ctk.CTkLabel(p, text="", text_color=GREY, anchor="e")
-        self.saved_lbl.grid(row=5, column=0, sticky="e", padx=28, pady=(6, 2))
+        self.saved_lbl.grid(row=6, column=0, sticky="e", padx=28, pady=(6, 2))
 
     def _refresh_status(self):
         servers = self.cfg.servers()

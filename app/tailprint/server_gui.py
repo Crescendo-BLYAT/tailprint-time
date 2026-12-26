@@ -18,6 +18,7 @@ from .guest_ui import build_guests
 from .qr_ui import open_qr
 from .theme import GOOD, QUIET, SOFT, SUB, WARN, GoButton, Sidebar, header, hero, section
 from .tray import Tray
+from .update_ui import UpdateBanner
 from .ui import Scroll, fixed_window, scroll_keys
 from .util import IS_MAC, IS_WIN, notify, open_path
 
@@ -144,16 +145,17 @@ class App(ctk.CTk):
 
     def _build_status(self, p):
         p.grid_columnconfigure(0, weight=1)
-        p.grid_rowconfigure(5, weight=1)     # keeps the buttons at the bottom
-        head = header(p, "Status", row=0, column=0, pady=(18, 4))
+        UpdateBanner(p)
+        p.grid_rowconfigure(6, weight=1)     # keeps the buttons at the bottom
+        head = header(p, "Status", row=1, column=0, pady=(18, 4))
         self.toggle_btn = ctk.CTkButton(head, text="Stop server", width=120, height=38, corner_radius=19,
                                         font=f(14, True), command=self.toggle_server, **WARN)
         self.toggle_btn.pack(side="right")
-        self.status_lbl, self.status_sub, self.dot = hero(p, "printer", row=1, column=0, pady=(4, 8))
+        self.status_lbl, self.status_sub, self.dot = hero(p, "printer", row=2, column=0, pady=(4, 8))
 
-        section(p, "Connect your phone", row=2, column=0, pady=(2, 4))
+        section(p, "Connect your phone", row=3, column=0, pady=(2, 4))
         conn = ctk.CTkFrame(p)
-        conn.grid(row=3, column=0, sticky="ew", padx=24)
+        conn.grid(row=4, column=0, sticky="ew", padx=24)
         conn.grid_columnconfigure(0, weight=1)
         left = ctk.CTkFrame(conn, fg_color="transparent")
         left.grid(row=0, column=0, sticky="nsew", padx=(20, 8), pady=14)
@@ -180,10 +182,10 @@ class App(ctk.CTk):
 
         self.ts_hint = ctk.CTkLabel(p, text="", anchor="w", justify="left", wraplength=640,
                                     text_color=("#8A5A00", "#FFC857"))
-        self.ts_hint.grid(row=4, column=0, sticky="w", padx=28, pady=(8, 0))
+        self.ts_hint.grid(row=5, column=0, sticky="w", padx=28, pady=(8, 0))
 
         btns = ctk.CTkFrame(p, fg_color="transparent")
-        btns.grid(row=6, column=0, sticky="w", padx=24, pady=(6, 2))
+        btns.grid(row=7, column=0, sticky="w", padx=24, pady=(6, 2))
         GoButton(btns, "Print a test page", self.print_test_page).pack(side="left", padx=(0, 10))
         ctk.CTkButton(btns, text="Copy pairing link", height=42, corner_radius=21, font=f(14, True),
                       command=lambda: self.copy(self._pair_link(), "Pairing link copied"), **QUIET).pack(side="left")
@@ -194,7 +196,7 @@ class App(ctk.CTk):
             ctk.CTkLabel(p, anchor="w", justify="left", wraplength=640, text_color=GREY, font=f(12),
                          text="Closing this window stops the server. To keep it running in the background, use: "
                               "sudo systemctl enable --now tailprint-time-server@$USER"
-                         ).grid(row=7, column=0, sticky="w", padx=28)
+                         ).grid(row=8, column=0, sticky="w", padx=28)
 
     def toggle_token(self):
         hidden = self.token_entry.cget("show") == "•"

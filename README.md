@@ -29,6 +29,10 @@ ios/        the iPhone and iPad app (SwiftUI)
 ```
 
 ## Download
+The Windows, Linux, Mac and Android apps look for a newer release once a day. When there is one, a red banner appears
+(at the top of the Status page; on Android, above your servers) with a button to the Releases page. Nothing is downloaded
+or installed by itself. The check is a single request to GitHub and sends nothing about you or your printing.
+
 Downloads are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases): the Windows installer, the
 Android app and, from 1.4.6, Linux packages (`amd64` for PCs, `arm64` or `armhf` for a 64-bit or 32-bit Raspberry Pi OS).
 Install one with `sudo apt install ./tailprint-time_<version>_<arch>.deb`.

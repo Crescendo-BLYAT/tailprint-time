@@ -7,6 +7,8 @@ release, so write it for the people who install the app. Start each section with
 
 **All apps**
 
+- **New version banner:** when a newer release is out, a red banner at the top of the Status page (on Android, above
+  your servers) takes you to the download. The apps ask GitHub once a day and download nothing.
 - **Paper saver:** print 2 or 4 pages on one sheet and skip blank pages, with a count of the sheets you saved. It's off
   until you choose it. Update the print server too.
 - **Held jobs:** turn on **Hold until I scan the printer's QR** and your pages wait on the server until you scan the code

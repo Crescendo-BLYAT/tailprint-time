@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- our own warning sign, so it looks the same everywhere; app/tailprint/update_ui.py draws the same shapes -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path android:pathData="M50,10 L93,86 L7,86 Z" android:strokeColor="#7A3D00" android:strokeWidth="15" android:strokeLineJoin="round" />
+    <path android:pathData="M50,10 L93,86 L7,86 Z" android:fillColor="#FFD21F" android:strokeColor="#FFD21F" android:strokeWidth="7" android:strokeLineJoin="round" />
+    <path android:pathData="M43,39 a7,7 0 0 1 14,0 L53.5,62 a3.5,3.5 0 0 1 -7,0 Z M43.5,75 a6.5,6.5 0 1 0 13,0 a6.5,6.5 0 1 0 -13,0 Z" android:fillColor="#24150C" />
+</vector>

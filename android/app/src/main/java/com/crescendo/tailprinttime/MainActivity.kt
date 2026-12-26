@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btnScan).setOnClickListener { scanQr() }
+        findViewById<View>(R.id.updateBanner).setOnClickListener { openUrl(Updates.PAGE) }
         findViewById<View>(R.id.btnAdd).setOnClickListener { showServerSheet(null) }
         addCard.setOnClickListener { showServerSheet(null) }
         findViewById<View>(R.id.cardWaiting).setOnClickListener {
@@ -172,6 +173,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         renderServers()
         refreshHealth()
+        checkForUpdate()
         updatePrintSwitch()
         val saved = Prefs.sheetsSaved(this)
         findViewById<TextView>(R.id.savedCount).apply {
@@ -179,6 +181,24 @@ class MainActivity : AppCompatActivity() {
             text = "🌱 ${Prefs.savedText(saved)}"
         }
         if (Sender.kept(this).isNotEmpty()) Work.sendLater(this)
+    }
+
+    /** The banner for a newer release: what was last heard at once, then GitHub if that is a day old. */
+    private fun checkForUpdate() {
+        val app = applicationContext
+        val current = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        fun show(latest: String?) {
+            findViewById<View>(R.id.updateBanner).visibility = if (latest == null) View.GONE else View.VISIBLE
+            if (latest != null) {
+                findViewById<TextView>(R.id.updateText).text = "Version $latest is out"
+                findViewById<TextView>(R.id.updateCurrent).text = "You have $current."
+            }
+        }
+        show(Updates.known(app, current))
+        Thread {
+            val latest = Updates.check(app, current)
+            runOnUiThread { if (!isFinishing && !isDestroyed) show(latest) }
+        }.start()
     }
 
     // ------------------------------------------------------------------ chrome

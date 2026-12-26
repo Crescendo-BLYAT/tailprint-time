@@ -67,21 +67,21 @@
 
                 <ImageView
                     android:id="@+id/hero"
-                    android:foreground="@drawable/hero_edge"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:layout_gravity="center_horizontal|top"
                     android:contentDescription="@string/app_name"
                     android:scaleType="fitCenter"
                     android:src="@drawable/hero_logo" />
-
-                <View
-                    android:id="@+id/heroFade"
-                    android:layout_width="match_parent"
-                    android:layout_height="150dp"
-                    android:layout_gravity="bottom"
-                    android:background="@drawable/bg_hero_fade" />
             </FrameLayout>
+
+            <!-- the logo's fade into the page. It stays on the header's bottom edge while the logo scrolls
+                 under it (parallax), so the edge never turns into a line. MainActivity draws it. -->
+            <View
+                android:id="@+id/heroFade"
+                android:layout_width="match_parent"
+                android:layout_height="124dp"
+                android:layout_gravity="bottom" />
 
             <!-- the bar's background once the logo has scrolled away (status bar included) -->
             <View

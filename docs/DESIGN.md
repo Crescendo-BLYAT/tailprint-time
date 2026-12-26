@@ -29,8 +29,11 @@ One TailPrint rule is stricter than the guide: its Windows windows have one fixe
 covers resizable and small windows.
 
 ## Layout
-- **Hero header**: the neon logo fills a square at the top (as wide as the screen), fading into the page colour over
-  its lower ~40 % (gradient: transparent until ~30 % of the fade, then to the page colour).
+- **Hero header**: the neon logo fills a square at the top (as wide as the screen) and fades into the page colour from
+  70 % of the square's height down to its bottom edge, over "TIME", along a smoothstep curve (alpha = 3t² − 2t³). No
+  black band or line under the picture. The top of the lettering stays below the status bar. The fade stays on the
+  header's bottom edge while the logo scrolls, so it is never cut into a hard line. This replaces the shared guide's
+  "starts under the word TIME".
 - **Collapses on scroll** like One UI apps: the hero scrolls away, an app bar pins with a **centred title**
   `Name [printer icon] Name`, status-bar icons switch from light to dark (light theme).
 - Content is **rounded cards** on the page background, 28 dp radius, no elevation (light: white on #F6F4FB, dark: #18181E on #000).

@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -19,6 +20,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -36,15 +38,16 @@ import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlin.math.roundToInt
 
 private data class Health(val ok: Boolean, val text: String)
 
 class MainActivity : AppCompatActivity() {
     private companion object {
-        const val LOGO_TOP = 0.14f
-        const val LOGO_BOTTOM = 0.89f
+        const val LOGO_TOP = 0.14f   // where the sign's lettering starts, as a share of the picture's height
+        const val FADE_FROM = 0.70f  // where the fade into the page starts, as a share of the same
+        const val FADE_STEPS = 12
     }
-
 
     private lateinit var root: View
     private lateinit var toolbar: Toolbar
@@ -111,6 +114,7 @@ class MainActivity : AppCompatActivity() {
             val side = maxOf(dp(20), (right - left - dp(600)) / 2)
             if (content.paddingLeft != side) content.post { content.updatePadding(left = side, right = side) }
         }
+        findViewById<View>(R.id.heroFade).background = heroFade()
         applyWindow()
 
         appbar.addOnOffsetChangedListener { ab, offset ->
@@ -227,19 +231,16 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.heroBox).visibility = header
         toolbar.visibility = header
 
-        // The whole neon sign stays clear: it starts below the status bar or camera cut-out, and the fade
-        // into the page only begins under "TIME". The picture's sign spans LOGO_TOP..LOGO_BOTTOM of its height.
+        // The sign is a square that fades into the page from just under the printer, over "TIME", down to its
+        // bottom edge. The top of "TailPrint" starts below the status bar or camera cut-out.
         val squareWidth = if (width > 0) width else resources.displayMetrics.widthPixels
-        val fade = dp(96)
         val clear = barsTop + dp(8)
         val maxHeight = (dp(config.screenHeightDp) * 0.6f).toInt()  // leave room for the page on short windows
-        val logo = minOf(
-            squareWidth,
-            ((maxHeight - fade) / LOGO_BOTTOM).toInt(),
-            ((maxHeight - fade - clear) / (LOGO_BOTTOM - LOGO_TOP)).toInt()
-        ).coerceAtLeast(dp(120))
+        val logo = minOf(squareWidth, maxHeight, ((maxHeight - clear) / (1 - LOGO_TOP)).toInt())
+            .coerceAtLeast(dp(120))
         val shift = (clear - (logo * LOGO_TOP).toInt()).coerceAtLeast(0)
-        val height = shift + (logo * LOGO_BOTTOM).toInt() + fade
+        val height = shift + logo
+        val fade = logo - (logo * FADE_FROM).toInt()
         val collapsing = findViewById<CollapsingToolbarLayout>(R.id.collapsing)
         collapsing.updateLayoutParams { this.height = if (wide) barsTop else height }
         collapsing.minimumHeight = if (wide) barsTop else dp(56) + barsTop
@@ -262,6 +263,19 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyWindow()
+    }
+
+    /**
+     * Clear to the page colour along a smoothstep curve, so neither end of the fade shows as a line.
+     * Three-stop XML gradients can't draw that curve.
+     */
+    private fun heroFade(): GradientDrawable {
+        val page = ContextCompat.getColor(this, R.color.page_bg)
+        val colors = IntArray(FADE_STEPS + 1) {
+            val t = it.toFloat() / FADE_STEPS
+            ColorUtils.setAlphaComponent(page, (t * t * (3 - 2 * t) * 255).roundToInt())
+        }
+        return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors)
     }
 
     /** F5 or Ctrl+R checks the servers again: pulling down is awkward with a mouse. */

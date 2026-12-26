@@ -29,6 +29,7 @@ ready notices have not been tried on a real printer yet.
 **Android app**
 
 - Fixed: on some phones the home screen kept flipping between the big logo and the small title bar while scrolling.
+- The logo fades softly into the page again, from just under the printer, with no grey band or dark line.
 
 ## 1.4.6
 

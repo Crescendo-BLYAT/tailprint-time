@@ -1,7 +1,7 @@
 """Window behaviour shared by the Server and Client: one fixed size, and no scrollbars anywhere."""
 import customtkinter as ctk
 
-from .util import IS_WIN
+from .util import IS_WIN, ellipsize
 
 WIDTH, HEIGHT = 920, 640        # of the main windows, before the system's display scaling
 _MARGIN_W, _MARGIN_H = 20, 90   # room for the window frame, title bar and taskbar
@@ -33,6 +33,35 @@ def fixed_window(win, width=WIDTH, height=HEIGHT):
         ctk.set_widget_scaling(scale)
         ctk.set_window_scaling(scale)
     win.resizable(False, False)
+
+
+def short(text, width, size=14, bold=False) -> str:
+    """A name for a label `width` units wide, on one line. Call it from the window's own thread only."""
+    return ellipsize(text, width, ctk.CTkFont(size=size, weight="bold" if bold else "normal").measure)
+
+
+class NameMenu(ctk.CTkOptionMenu):
+    """A menu of names. A long one ends in "…" on the closed menu; the list and get() keep it whole."""
+
+    def __init__(self, master, **kw):
+        kw.setdefault("dynamic_resizing", False)     # or a long name pushes the page wider than the window
+        super().__init__(master, **kw)
+        self.bind("<Configure>", lambda e: self._fit(), add="+")
+        self._fit()
+
+    def _fit(self):
+        width = self.winfo_width()
+        width = self._reverse_widget_scaling(width) if width > 1 else self._desired_width
+        room = width - self._current_height - self._corner_radius - 8      # the arrow and the left edge
+        self._text_label.configure(text=ellipsize(self._current_value, room, self._font.measure))
+
+    def set(self, value):
+        super().set(value)
+        self._fit()
+
+    def _dropdown_callback(self, value):
+        super()._dropdown_callback(value)
+        self._fit()
 
 
 class Scroll(ctk.CTkScrollableFrame):

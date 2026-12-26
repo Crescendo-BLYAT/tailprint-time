@@ -1,0 +1,20 @@
+from tailprint.util import clip, ellipsize
+
+
+def test_a_short_name_is_left_alone():
+    assert clip("Epson L310") == "Epson L310"
+
+
+def test_a_long_name_ends_in_an_ellipsis_and_fits():
+    name = "Canon imageRUNNER ADVANCE DX C5870i upstairs by the window"
+    assert clip(name, 20) == "Canon imageRUNNER A…"
+    assert len(clip(name, 20)) == 20
+
+
+def test_line_breaks_are_flattened():
+    assert clip("two\nlines  here") == "two lines here"
+
+
+def test_width_is_whatever_the_caller_measures():
+    wide = lambda text: sum(2 if c == "W" else 1 for c in text)
+    assert ellipsize("WWWWWWWW", 7, wide) == "WWW…"

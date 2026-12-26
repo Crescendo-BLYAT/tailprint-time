@@ -278,6 +278,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.heroFade).updateLayoutParams { this.height = fade }
 
         findViewById<AppBarLayout>(R.id.appbar).setExpanded(true, false)
+        // back to the top with it, or a resized window hides the scan button under the open header
+        scroll.scrollTo(0, 0)
         lastCollapsed = null
         updateBars(wide)
     }
@@ -312,7 +314,10 @@ class MainActivity : AppCompatActivity() {
         val banner = findViewById<LinearLayout>(R.id.updateBanner)
         content.removeView(banner)
         content.addView(banner, content.indexOfChild(lead) + if (side) 0 else 1)
-        banner.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = dp(if (side) 0 else 16) }
+        banner.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = dp(if (side) 0 else 16)
+            bottomMargin = dp(if (side) 16 else 0)
+        }
 
         val leadRow = side && two
         lead.orientation = if (leadRow) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
@@ -320,7 +325,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.intro).layoutParams = halves(leadRow)
         findViewById<View>(R.id.btnScan).layoutParams = halves(leadRow).apply {
             height = dp(64)
-            topMargin = dp(16)
+            // in a row a top margin would push the button out of the row and cut it off
+            topMargin = dp(if (leadRow) 0 else 16)
             if (leadRow) marginStart = dp(24)
             else if (big) {
                 width = minOf(dp(600), dp(pageWidth - 40))

@@ -18,7 +18,7 @@ object Notify {
     fun allowed(c: Context) = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    fun show(c: Context, title: String, text: String, openWaiting: Boolean = false) {
+    fun show(c: Context, title: String, text: String, openWaiting: Boolean = false, picture: Int = 0) {
         if (!allowed(c)) return
         val manager = c.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
@@ -35,6 +35,7 @@ object Notify {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(tap)
             .setAutoCancel(true)
+            .setLargeIcon(if (picture == 0) null else markBitmap(c, picture))
             .build()
         try {
             NotificationManagerCompat.from(c).notify((title + text).hashCode(), n)

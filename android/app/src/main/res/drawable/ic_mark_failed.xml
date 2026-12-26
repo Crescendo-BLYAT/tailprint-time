@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- made by app/packaging/icons/marks.py from marks/failed.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp" android:height="28dp"
+    android:viewportWidth="52" android:viewportHeight="52">
+    <group android:translateX="2" android:translateY="2">
+        <path android:pathData="M6,24a18,18 0 1,0 36,0a18,18 0 1,0 -36,0z" android:fillColor="#ffffff" android:strokeColor="#ffffff" android:strokeWidth="7.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M17 17l14 14M31 17L17 31" android:strokeColor="#ffffff" android:strokeWidth="12.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M17 17l14 14M31 17L17 31" android:strokeColor="#ffffff" android:strokeWidth="8.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M6,24a18,18 0 1,0 36,0a18,18 0 1,0 -36,0z" android:fillColor="#FF2F48" android:strokeColor="#0B2A3C" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M17 17l14 14M31 17L17 31" android:strokeColor="#0B2A3C" android:strokeWidth="7.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M17 17l14 14M31 17L17 31" android:strokeColor="#ffffff" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

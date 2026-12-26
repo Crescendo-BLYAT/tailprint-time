@@ -207,7 +207,7 @@ class ShareActivity : AppCompatActivity() {
     private fun loadPrinters(pos: Int) {
         val s = servers[pos]
         printBtn.isEnabled = false
-        status.text = "Connecting to ${s.name}…"
+        status.show("Connecting to ${s.name}…")
         Thread {
             try {
                 val list = Api.printers(s)
@@ -217,11 +217,11 @@ class ShareActivity : AppCompatActivity() {
                         list.names)
                     val def = list.names.indexOf(list.default)
                     if (def >= 0) printerSpinner.setSelection(def)
-                    status.text = if (list.names.isEmpty()) "No printers enabled on ${s.name}" else ""
+                    status.show(if (list.names.isEmpty()) "No printers enabled on ${s.name}" else "")
                     printBtn.isEnabled = list.names.isNotEmpty()
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "❌ Can't reach ${s.name}: ${e.message}\nIs Tailscale on?" }
+                runOnUiThread { status.show("Can't reach ${s.name}: ${e.message}\nIs Tailscale on?", R.drawable.ic_mark_failed) }
             }
         }.start()
     }
@@ -256,7 +256,7 @@ class ShareActivity : AppCompatActivity() {
                 }
                 uris.forEach { files += Api.take(this, it, cacheDir) }
                 files.forEachIndexed { i, (file, name, mime) ->
-                    runOnUiThread { status.text = "Sending ${i + 1}/${files.size}…" }
+                    runOnUiThread { status.show("Sending ${i + 1}/${files.size}…") }
                     val r = Sender.send(this, s, file, name, mime, opts)
                     file.delete()
                     when (r.status) {
@@ -272,21 +272,23 @@ class ShareActivity : AppCompatActivity() {
                     when {
                         flips.isNotEmpty() -> askToTurn(s)
                         // stays on screen; the job is queued or saved, so printing again would double it
-                        w != null -> status.text = if (waiting) "⏳ $w" else "⚠️ $w"
+                        w != null -> status.show(w, if (waiting) R.drawable.ic_mark_holding else R.drawable.ic_mark_warning)
                         else -> {
                             val done = when {
                                 held -> "Held. Scan the printer's QR to print it"
-                                saved > 0 -> "Sent ✅ ${Prefs.savedText(saved)}"
-                                else -> "Sent to printer ✅"
+                                saved > 0 -> "Sent · ${Prefs.savedText(saved)}"
+                                else -> "Sent to printer"
                             }
-                            Toast.makeText(this, done, Toast.LENGTH_LONG).show()
-                            finish()
+                            // a toast can't carry our drawing, so say it here for a moment before closing
+                            status.show(done, if (held) R.drawable.ic_mark_holding else R.drawable.ic_mark_sent)
+                            status.visibility = View.VISIBLE
+                            status.postDelayed({ finish() }, 1500)
                         }
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "❌ ${e.message}"
+                    status.show("${e.message}", R.drawable.ic_mark_failed)
                     printBtn.isEnabled = true
                 }
             }
@@ -296,12 +298,12 @@ class ShareActivity : AppCompatActivity() {
     /** The fronts are printed: say what to do with the stack, and print the backs on Continue. */
     private fun askToTurn(s: Server) {
         val job = flips.first()
-        status.text = "${job.file}: ${job.instructions}"
+        status.show("${job.file}: ${job.instructions}")
         printBtn.text = "Continue (print the other side)"
         printBtn.isEnabled = true
         printBtn.setOnClickListener {
             printBtn.isEnabled = false
-            status.text = "Printing the other side…"
+            status.show("Printing the other side…")
             Thread {
                 try {
                     val r = Api.flipContinue(s, job.id)
@@ -310,13 +312,13 @@ class ShareActivity : AppCompatActivity() {
                         flips.removeAt(0)
                         when {
                             flips.isNotEmpty() -> askToTurn(s)
-                            r.warning != null -> status.text = "⚠️ ${r.warning}"
+                            r.warning != null -> status.show("${r.warning}", R.drawable.ic_mark_warning)
                             else -> finish()
                         }
                     }
                 } catch (e: Exception) {
                     runOnUiThread {
-                        status.text = "❌ ${e.message}"
+                        status.show("${e.message}", R.drawable.ic_mark_failed)
                         printBtn.isEnabled = true
                     }
                 }

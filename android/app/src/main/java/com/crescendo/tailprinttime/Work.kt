@@ -70,7 +70,8 @@ class FollowWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
                 val state = Api.jobState(server, id)
                 when (state.state) {
                     "done" -> {
-                        Notify.show(c, "Your print is ready ☕", "$file has left the print queue on ${server.name}.")
+                        Notify.show(c, "Your print is ready", "$file has left the print queue on ${server.name}.",
+                            picture = R.drawable.ic_mark_cup)
                         return Result.success()
                     }
                     "problem" -> if (state.message != told) {

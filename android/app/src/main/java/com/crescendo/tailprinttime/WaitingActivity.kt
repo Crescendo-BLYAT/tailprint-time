@@ -134,7 +134,7 @@ class WaitingActivity : AppCompatActivity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun say(text: String) = Snackbar.make(root, text, Snackbar.LENGTH_LONG).show()
+    private fun say(text: String, icon: Int = 0) = showSnack(root, text, icon, Snackbar.LENGTH_LONG)
 
     private fun wantNotifications() {
         if (Build.VERSION.SDK_INT >= 33 && !Notify.allowed(this)) {
@@ -158,7 +158,7 @@ class WaitingActivity : AppCompatActivity() {
     private fun release(uri: Uri) {
         val code = uri.getQueryParameter("code")
         if (uri.scheme != "tailprint" || uri.host != "release" || code.isNullOrBlank()) {
-            say("That's not the QR code of a TailPrint printer")
+            say("That's not the QR code of a TailPrint printer", R.drawable.ic_mark_failed)
             return
         }
         val name = uri.getQueryParameter("name").orEmpty()
@@ -167,23 +167,29 @@ class WaitingActivity : AppCompatActivity() {
         say("Asking the server…")
         Thread {
             var message = "Add the server in TailPrint Time first"
+            var icon = 0
             for (s in servers) {
                 try {
                     val (printer, jobs) = Api.release(s, code)
                     message = if (jobs.isEmpty()) "Nothing of yours is held for $printer"
-                    else "Printing ${jobs.size} held job(s) on $printer ✅"
+                    else "Printing ${jobs.size} held job(s) on $printer"
+                    icon = if (jobs.isEmpty()) 0 else R.drawable.ic_mark_sent
                     for (job in jobs) {
-                        job.warning?.let { message = it }
+                        job.warning?.let {
+                            message = it
+                            icon = R.drawable.ic_mark_warning
+                        }
                         if (job.saved > 0) Prefs.addSheetsSaved(this, job.saved)
                         if (job.status != "flip") Work.follow(this, s.url, job)
                     }
                     break
                 } catch (e: Exception) {
                     message = e.message ?: "Couldn't release the jobs"
+                    icon = R.drawable.ic_mark_failed
                 }
             }
             runOnUiThread {
-                say(message)
+                say(message, icon)
                 reload()
             }
         }.start()
@@ -209,16 +215,18 @@ class WaitingActivity : AppCompatActivity() {
     }
 
     /** Runs a request, says how it went and refreshes the list. */
-    private fun run(done: String, action: () -> String?) {
+    private fun run(done: String, doneIcon: Int = 0, action: () -> String?) {
         say("Working…")
         Thread {
+            var icon = doneIcon
             val message = try {
-                action() ?: done
+                action()?.also { icon = R.drawable.ic_mark_warning } ?: done
             } catch (e: Exception) {
+                icon = R.drawable.ic_mark_failed
                 e.message ?: "That didn't work"
             }
             runOnUiThread {
-                say(message)
+                say(message, icon)
                 render()
                 reload()
             }
@@ -239,7 +247,7 @@ class WaitingActivity : AppCompatActivity() {
                 job.file,
                 if (flip) job.instructions else "Held on ${s.name} for ${job.printer} until you scan its QR code",
                 if (!flip) null else ({
-                    run("Back side sent ✅") {
+                    run("Back side sent", R.drawable.ic_mark_sent) {
                         val r = Api.flipContinue(s, job.id)
                         Work.follow(this, s.url, r)
                         r.warning

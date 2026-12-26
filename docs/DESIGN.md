@@ -1,6 +1,32 @@
-# TailPrint Time design language (reuse for future apps)
+# TailPrint Time design notes
 
-A playful neon-night look on top of a One UI-style layout. Not "office-y".
+The shared look of the "Time" apps is in [design/README.md](design/README.md). Follow it for anything new or redesigned.
+This file holds what is TailPrint's own, and records where the apps still differ from the guide.
+
+`design/` is a copy of the guide in the Attendance Time repository. To change a shared rule, change it there and copy
+the folder here again.
+
+## Where TailPrint differs from the shared guide
+
+Nothing here has been changed in the apps. As the guide says, each app keeps its current values until its look is next
+worked on.
+
+| What | TailPrint now | Shared guide |
+| --- | --- | --- |
+| secondary text in light (Android, web page) | `#70707F` | `#5F606E` |
+| text links in light (Android, web page) | `#00A0E6` | `#0A74B8` |
+| Windows page, dark card | `#F4F4FB`, `#18181D` | `#F6F4FB`, `#18181E` |
+| Windows text | `#14141C`, `#F5F5F8` | `#181820`, `#F5F5FA` |
+| Windows dark secondary text, dark accent | `#A5A6B3`, `#43B9F7` | `#9696A6`, `#3CBEFA` |
+| Windows gradients | cyan `#19CDF2` to `#2A72FF`, orange and pink slightly different | `#19CDF5` to `#2E78FF`, `#FF8E38` to `#FF5478` |
+| Windows card corner | 22 | 24 |
+| update warning: fill, edge, title and text, button | `#FFD1D4`, `#F29BA0`, `#4E0A10`, `#B3261E` | `#FFD3D6`, `#F59AA2`, `#4A1015` and `#6D262D`, `#B3262F` |
+| font | the system font (Segoe UI on Windows); Inter is not shipped | Inter, shipped with the app |
+| web page header | small app icon and title | the sign in a square hero, as on the phone |
+| section headers, body text | bold 20, 15 to 17 | semibold 17 to 20, 15 to 16 |
+
+One TailPrint rule is stricter than the guide: its Windows windows have one fixed size (below), where the guide also
+covers resizable and small windows.
 
 ## Layout
 - **Hero header**: the neon logo fills a square at the top (as wide as the screen), fading into the page colour over

@@ -23,7 +23,7 @@ app/        the Windows, Linux and macOS apps (Python)
   packaging/linux   build-deb.sh               (.deb for amd64, arm64, armhf)
   packaging/macos   build.sh                   (.pkg for Apple silicon and Intel Macs)
 android/    the Android app
-docs/       DESIGN.md: the design language, reuse it for new apps
+docs/       DESIGN.md: TailPrint's design notes; design/: the look shared by the Time apps
 ios/        the iPhone and iPad app (SwiftUI)
 .github/workflows/  GitHub builds all of it for you
 ```

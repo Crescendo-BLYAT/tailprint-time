@@ -78,9 +78,12 @@ class WaitingActivity : AppCompatActivity() {
             insets
         }
         // one readable column, also in DeX or landscape
-        root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
-            val side = maxOf(pad, (right - left - dp(if (shape == BigScreen.NO) 600 else 720)) / 2)
-            if (content.paddingLeft != side) content.post { content.updatePadding(left = side, right = side) }
+        // set before anything is drawn, or the page shows full width first and then jumps narrower
+        root.viewTreeObserver.addOnPreDrawListener {
+            val side = maxOf(pad, (root.width - dp(if (shape == BigScreen.NO) 600 else 720)) / 2)
+            (content.paddingLeft == side).also { fits ->
+                if (!fits) content.updatePadding(left = side, right = side)  // and skip this frame
+            }
         }
 
         findViewById<View>(R.id.btnScanPrinter).setOnClickListener {

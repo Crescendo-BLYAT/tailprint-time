@@ -1,13 +1,16 @@
 package com.crescendo.tailprinttime
 
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.util.DisplayMetrics
 import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -38,6 +41,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlin.math.abs
 
 private data class Health(val ok: Boolean, val text: String)
 
@@ -45,6 +49,9 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val LOGO_TOP = 0.14f
         const val LOGO_BOTTOM = 0.89f
+        const val SHAPED = "shaped"
+        const val PHONE_SHAPE = 19.5f / 9f  // height over width
+        const val TITLE_BAR = 32            // dp the desktop window's own title bar takes
     }
 
 
@@ -71,7 +78,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // DeX gets an upright, phone-shaped window; on the phone itself rotation is left alone
-        if (inDex()) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (inDex()) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            if (savedInstanceState == null && reopenPhoneShaped()) return
+        }
         setContentView(R.layout.activity_main)
 
         root = findViewById(R.id.root)
@@ -208,6 +218,31 @@ class MainActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------------ chrome
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    /**
+     * DeX opens windows at a shape of its own choosing. Opens ours again as a window shaped like a
+     * 19.5:9 phone; not being resizeable, it then keeps that shape. The manifest can't ask for this
+     * without also putting black bars on phones whose screens are another shape.
+     */
+    @Suppress("DEPRECATION")  // the replacements need Android 11
+    private fun reopenPhoneShaped(): Boolean {
+        if (intent.getBooleanExtra(SHAPED, false)) return false
+        val config = resources.configuration
+        val shape = config.screenHeightDp.toFloat() / config.screenWidthDp.coerceAtLeast(1)
+        if (abs(shape - PHONE_SHAPE) < 0.05f) return false
+        val screen = DisplayMetrics().also { windowManager.defaultDisplay.getRealMetrics(it) }
+        val height = (screen.heightPixels * 0.85f).toInt()
+        val width = ((height - dp(TITLE_BAR)) / PHONE_SHAPE).toInt()
+        val left = (screen.widthPixels - width) / 2
+        val top = (screen.heightPixels - height) / 3
+        val bounds = ActivityOptions.makeBasic().setLaunchBounds(Rect(left, top, left + width, top + height))
+        val again = Intent(intent).setClass(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            .putExtra(SHAPED, true)
+        finish()
+        startActivity(again, bounds.toBundle())
+        return true
+    }
 
     /** Samsung DeX, or any other desktop or second screen. */
     @Suppress("DEPRECATION")  // the replacement needs Android 11

@@ -14,7 +14,7 @@ from PIL import Image
 
 from . import CLIENT_NAME
 from . import client as cl
-from . import papers, sending
+from . import guigc, papers, sending
 from .about_ui import build_about
 from .client_activity import ActivityLog
 from .paths import asset
@@ -107,6 +107,7 @@ class ClientApp(ctk.CTk):
 
     def __init__(self):
         super().__init__()
+        guigc.guard(self)
         self.cfg = cl.ClientConfig()
         self.activity = ActivityLog()
         self.q = queue.Queue()
@@ -804,6 +805,7 @@ class JobDialog(ctk.CTk):
 
     def __init__(self, files, delete_after=False):
         super().__init__()
+        guigc.guard(self)
         self.files, self.delete_after = [str(x) for x in files], delete_after
         self.flips = []           # two-sided by hand: (server, job) still to be turned over
         self.cfg = cl.ClientConfig()

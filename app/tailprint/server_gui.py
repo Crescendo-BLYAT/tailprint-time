@@ -11,6 +11,7 @@ import qrcode
 
 from . import (APP_NAME, SERVER_NAME, autostart, background, devices, firewall, logs, netutil,
                printers, printing)
+from . import guigc
 from .paths import asset, data_dir
 from .about_ui import build_about
 from .device_ui import build_devices
@@ -37,6 +38,7 @@ class App(ctk.CTk):
 
     def __init__(self, cfg, service, jobs):
         super().__init__()
+        guigc.guard(self)
         self.cfg, self.service, self.jobs = cfg, service, jobs
         self.cmds = queue.Queue()
         self.ts = netutil.TailscaleInfo()

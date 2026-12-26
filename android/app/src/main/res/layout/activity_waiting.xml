@@ -1,10 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- very big windows are drawn larger, see BigScreen.scale -->
+<com.crescendo.tailprinttime.ScaleFrame xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/waitingRoot"
+    android:id="@+id/waitingScale"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+<FrameLayout
+    android:id="@+id/waitingFrame"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/page_bg">
+
+<!-- big windows keep the same menu as the home page, at the side or along the bottom -->
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal">
+
+<include layout="@layout/menu_side" />
+
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/waitingRoot"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1">
 
     <LinearLayout
         android:id="@+id/waitingContent"
@@ -77,3 +97,8 @@
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
+</LinearLayout>
+
+<include layout="@layout/menu_dock" />
+</FrameLayout>
+</com.crescendo.tailprinttime.ScaleFrame>

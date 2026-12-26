@@ -66,8 +66,11 @@ class MainActivity : AppCompatActivity() {
     private var healthRound = 0
     private val health = HashMap<String, Health>()
     private var lastCollapsed: Boolean? = null
-    private var wide = false  // logo beside the page instead of above it
+    private var wide = false  // no logo above the page: it is beside it, or in the menu
+    private var shape = BigScreen.NO
+    private var columnMax = 600  // dp the page is allowed to stretch to
     private var barsTop = 0
+    private var barsBottom = 0
     private var arranged: List<Int>? = null  // window size and top inset applyWindow() last laid out for
     private var openSheet: BottomSheetDialog? = null
     private var sheetState: (() -> Bundle)? = null  // what is typed in the open server sheet
@@ -102,10 +105,15 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(frame) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             barsTop = bars.top
+            barsBottom = bars.bottom
             frame.updatePadding(left = bars.left, right = bars.right)  // side nav bar or camera in landscape
             toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = bars.top }
             swipe.setProgressViewOffset(false, bars.top - dp(40), bars.top + dp(24))  // below the status bar
-            content.updatePadding(bottom = bars.bottom + dp(32))
+            content.updatePadding(bottom = bottomRoom())
+            findViewById<View>(R.id.sidebar).updatePadding(top = bars.top + dp(12), bottom = bars.bottom + dp(12))
+            findViewById<View>(R.id.dock).updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = bars.bottom + dp(16)
+            }
             findViewById<View>(R.id.logoPane).updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 topMargin = bars.top + dp(20)
                 bottomMargin = bars.bottom + dp(20)
@@ -113,9 +121,9 @@ class MainActivity : AppCompatActivity() {
             applyWindow()
             insets
         }
-        // keep the page a readable column, however wide the window is dragged
+        // keep the page a readable width, however wide the window is dragged
         scroll.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
-            val side = maxOf(dp(20), (right - left - dp(600)) / 2)
+            val side = maxOf(dp(20), (right - left - dp(columnMax)) / 2)
             if (content.paddingLeft != side) content.post { content.updatePadding(left = side, right = side) }
         }
         findViewById<View>(R.id.heroFade).background = heroFade()
@@ -137,8 +145,19 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.updateBanner).setOnClickListener { openUrl(Updates.PAGE) }
         findViewById<View>(R.id.btnAdd).setOnClickListener { showServerSheet(null) }
         addCard.setOnClickListener { showServerSheet(null) }
-        findViewById<View>(R.id.cardWaiting).setOnClickListener {
-            startActivity(Intent(this, WaitingActivity::class.java))
+        for (id in listOf(R.id.cardWaiting, R.id.sideWaiting, R.id.dockWaiting)) {
+            findViewById<View>(id).setOnClickListener {
+                val open = Intent(this, WaitingActivity::class.java).putExtra(WaitingActivity.FROM_HOME, true)
+                // from the menu it is a change of page, not a new screen sliding in
+                if (id != R.id.cardWaiting) open.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                startActivity(open)
+            }
+        }
+        for (id in listOf(R.id.sideHome, R.id.dockHome)) {
+            findViewById<View>(id).setOnClickListener {
+                scroll.smoothScrollTo(0, 0)
+                appbar.setExpanded(true, true)
+            }
         }
         findViewById<View>(R.id.rowPrintSettings).setOnClickListener { openPrintSettings() }
         findViewById<View>(R.id.cardPrintService).setOnClickListener { openPrintSettings() }
@@ -148,6 +167,7 @@ class MainActivity : AppCompatActivity() {
 
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         findViewById<TextView>(R.id.footer).text = "Made by Crescendo_BLYAT · v$version"
+        BigMenu.select(this, waiting = false)
 
         // Moving between the phone and DeX, or switching dark mode, rebuilds the screen: put the sheet back
         val typed = savedInstanceState?.getBundle("sheet")
@@ -217,7 +237,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Fits the header to the window, which DeX, split screen and rotation resize while the app runs.
-     * Narrow windows keep the logo above the page; from 720dp (landscape, DeX) it sits beside it.
+     * Big windows (tablets, DeX) get the menu at the side or along the bottom, see [BigScreen].
+     * Smaller ones keep the logo above the page; from 720dp (a phone sideways) it sits beside it.
      */
     private fun applyWindow() {
         val config = resources.configuration
@@ -226,22 +247,33 @@ class MainActivity : AppCompatActivity() {
         val size = listOf(config.screenWidthDp, config.screenHeightDp, barsTop)
         if (size == arranged) return
         arranged = size
-        val width = dp(config.screenWidthDp)
-        wide = config.screenWidthDp >= 720
+        // very big windows are drawn larger, so from here on the sizes are what the layout gets
+        val scale = BigScreen.scale(config.screenWidthDp, config.screenHeightDp)
+        findViewById<ScaleFrame>(R.id.mainScale).factor = scale
+        val widthDp = (config.screenWidthDp / scale).toInt()
+        val heightDp = (config.screenHeightDp / scale).toInt()
+        val width = dp(widthDp)
+        shape = BigScreen.of(widthDp, heightDp)
+        val side = shape == BigScreen.SIDE
+        wide = side || (shape == BigScreen.NO && widthDp >= 720)
+        arrange(widthDp, heightDp)
 
         val pane = findViewById<View>(R.id.logoPane)
-        pane.visibility = if (wide) View.VISIBLE else View.GONE
+        pane.visibility = if (wide && !side) View.VISIBLE else View.GONE
         pane.updateLayoutParams { this.width = minOf((width * 0.42f).toInt(), dp(520)) }
 
         val header = if (wide) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.heroBox).visibility = header
+        findViewById<View>(R.id.heroBox).apply { visibility = header; alpha = 1f }  // open again after this
+        findViewById<View>(R.id.heroFade).visibility = header
         toolbar.visibility = header
 
         // The sign is a square that fades into the page from just under the printer, over "TIME", down to its
         // bottom edge. The top of "TailPrint" starts below the status bar or camera cut-out.
         val squareWidth = if (width > 0) width else resources.displayMetrics.widthPixels
         val clear = barsTop + dp(8)
-        val maxHeight = (dp(config.screenHeightDp) * 0.6f).toInt()  // leave room for the page on short windows
+        // leave room for the page on short windows, and for both halves of it under a tablet's sign
+        val part = if (shape == BigScreen.DOCK) 0.42f else 0.6f
+        val maxHeight = (dp(heightDp) * part).toInt()
         val logo = minOf(squareWidth, maxHeight, ((maxHeight - clear) / (1 - LOGO_TOP)).toInt())
             .coerceAtLeast(dp(120))
         val shift = (clear - (logo * LOGO_TOP).toInt()).coerceAtLeast(0)
@@ -252,8 +284,9 @@ class MainActivity : AppCompatActivity() {
         collapsing.minimumHeight = if (wide) barsTop else dp(56) + barsTop
         findViewById<View>(R.id.barBg).apply {
             updateLayoutParams { this.height = if (wide) barsTop else dp(56) + barsTop }
-            if (wide) alpha = 1f
+            alpha = if (wide) 1f else 0f  // the header is open again after this
         }
+        findViewById<View>(R.id.titleBox).alpha = 0f
         findViewById<ImageView>(R.id.hero).updateLayoutParams<FrameLayout.LayoutParams> {
             this.width = logo
             this.height = logo
@@ -262,9 +295,78 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.heroFade).updateLayoutParams { this.height = fade }
 
         findViewById<AppBarLayout>(R.id.appbar).setExpanded(true, false)
+        // back to the top with it, or a resized window hides the scan button under the open header
+        scroll.scrollTo(0, 0)
         lastCollapsed = null
         updateBars(wide)
     }
+
+    /** Room under the page for the navigation bar, and for the dock when it floats there. */
+    private fun bottomRoom() = barsBottom + dp(if (shape == BigScreen.DOCK) 104 else 32)
+
+    /** Moves the page's parts to where this size of window wants them. Sizes come from the window alone. */
+    private fun arrange(widthDp: Int, heightDp: Int) {
+        val side = shape == BigScreen.SIDE
+        val big = shape != BigScreen.NO
+        val pageWidth = widthDp - if (side) 260 else 0
+        val two = big && pageWidth >= 600
+        // the scan button and the flat update banner need more room than two columns of cards
+        val flat = big && pageWidth >= 640
+        columnMax = if (two) 1200 else 600
+
+        BigMenu.show(this, shape, heightDp)
+        findViewById<View>(R.id.cardWaiting).visibility = if (big) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.footer).visibility = if (side) View.GONE else View.VISIBLE
+
+        val content = findViewById<LinearLayout>(R.id.content)
+        val edge = maxOf(dp(20), (dp(pageWidth) - dp(columnMax)) / 2)
+        content.updatePadding(left = edge, right = edge, top = dp(if (side) 16 else 4), bottom = bottomRoom())
+
+        // beside the menu the warning comes first; otherwise it follows the scan button, as on the phone
+        val lead = findViewById<LinearLayout>(R.id.lead)
+        val banner = findViewById<LinearLayout>(R.id.updateBanner)
+        content.removeView(banner)
+        content.addView(banner, content.indexOfChild(lead) + if (side) 0 else 1)
+        banner.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = dp(if (side) 0 else 16)
+            bottomMargin = dp(if (side) 16 else 0)
+        }
+
+        val leadRow = side && two
+        lead.orientation = if (leadRow) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        lead.gravity = Gravity.CENTER
+        findViewById<View>(R.id.intro).layoutParams = halves(leadRow)
+        findViewById<View>(R.id.btnScan).layoutParams = halves(leadRow).apply {
+            height = dp(64)
+            // in a row a top margin would push the button out of the row and cut it off
+            topMargin = dp(if (leadRow) 0 else 16)
+            if (leadRow) marginStart = dp(24)
+            else if (big) {
+                width = minOf(dp(600), dp(pageWidth - 40))
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+        }
+
+        banner.orientation = if (flat) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        banner.gravity = Gravity.CENTER_VERTICAL
+        findViewById<View>(R.id.updateRow).layoutParams = halves(flat)
+        findViewById<View>(R.id.updateGo).apply {
+            setPadding(dp(if (flat) 24 else 0), 0, dp(if (flat) 24 else 0), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                if (flat) LinearLayout.LayoutParams.WRAP_CONTENT else LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
+            ).apply { if (flat) marginStart = dp(16) else topMargin = dp(12) }
+        }
+
+        findViewById<LinearLayout>(R.id.columns).orientation = if (two) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        findViewById<View>(R.id.colServers).layoutParams = halves(two)
+        findViewById<View>(R.id.colMore).layoutParams = halves(two).apply { if (two) marginStart = dp(24) }
+    }
+
+    /** Equal shares of a row, or the full width in a column. */
+    private fun halves(row: Boolean) = LinearLayout.LayoutParams(
+        if (row) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT, if (row) 1f else 0f
+    )
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)

@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- very big windows are drawn larger, see BigScreen.scale -->
+<com.crescendo.tailprinttime.ScaleFrame xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/mainScale"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+<androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/swipe"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -12,6 +18,8 @@
     android:layout_height="match_parent"
     android:background="@color/page_bg"
     android:orientation="horizontal">
+
+    <include layout="@layout/menu_side" />
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/logoPane"
@@ -153,6 +161,19 @@
             android:paddingEnd="20dp"
             android:paddingBottom="32dp">
 
+            <!-- on big windows with the menu at the side, the scan button sits beside the tagline -->
+            <LinearLayout
+                android:id="@+id/lead"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/intro"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -170,6 +191,8 @@
                 android:textColor="@color/green"
                 android:textSize="14sp"
                 android:visibility="gone" />
+
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/btnScan"
@@ -199,6 +222,8 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
+            </LinearLayout>
+
             <!-- shown only when GitHub has a newer release; the same pastel red in light and dark -->
             <LinearLayout
                 android:id="@+id/updateBanner"
@@ -214,6 +239,7 @@
                 android:visibility="gone">
 
                 <LinearLayout
+                    android:id="@+id/updateRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
@@ -250,6 +276,7 @@
                 </LinearLayout>
 
                 <TextView
+                    android:id="@+id/updateGo"
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="12dp"
@@ -260,6 +287,20 @@
                     android:textSize="15sp"
                     android:textStyle="bold" />
             </LinearLayout>
+
+            <!-- one above the other on a phone, side by side on big windows (MainActivity.arrange) -->
+            <LinearLayout
+                android:id="@+id/columns"
+                android:baselineAligned="false"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/colServers"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -380,6 +421,14 @@
                         android:tint="@color/accent" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/colMore"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
             <TextView
                 android:layout_width="match_parent"
@@ -635,6 +684,9 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            </LinearLayout>
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/footer"
                 android:layout_width="match_parent"
@@ -645,6 +697,9 @@
                 android:textSize="12sp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <include layout="@layout/menu_dock" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </LinearLayout>
 </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+</com.crescendo.tailprinttime.ScaleFrame>

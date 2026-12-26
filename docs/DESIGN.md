@@ -65,6 +65,35 @@ Inter / system sans. Titles 20-22 sp bold, body 15-17 sp, captions 12-13 sp. Cor
   silhouette. All drawn by `app/packaging/icons/make.py`.
 - Support card: the neon coffee cup.
 
+## Big screens on Android (tablets, Samsung DeX)
+One APK. The layout follows the window's size only (`BigScreen.kt`), never the device model, and rearranges as the
+window is resized. All sizes are in dp, after any scaling.
+
+| Window | Layout |
+| --- | --- |
+| at least 600 wide and 720 high, taller than wide | **dock**: sign on top as on a phone, menu along the bottom |
+| otherwise at least 720 wide and 480 high | **side**: sign and menu at the side |
+| otherwise at least 600 wide and 720 high | dock |
+| anything smaller | phone layout (from 720 wide the sign sits beside the page) |
+
+- **Side menu**: 260 wide, 16 padding. The sign in a black square, 228 with 24 corners, shrinking to 140 on low windows
+  (window height - 250). Items 56 high at least, 20 corners, 36 icon tile with 11 corners, 15 bold text. The open page
+  is a card with a gradient tile. "Made by ..." and the version at the bottom.
+- **Dock**: a floating pill, 36 corners, 1 line-colour edge, 6 elevation, 16 above the navigation bar. Two items 200
+  wide, 52 high at least; the open one has the chip colour. The page leaves 104 free under it.
+- The menu has Home and Waiting prints and stays on both pages. The "Waiting prints" card leaves the home page.
+- **Home**: two equal columns, 24 apart (servers; print service and support), when the page beside the menu is at
+  least 600 wide. The page is at most 1200 wide with two columns, 600 with one; side edges at least 20.
+- From 640 page width the update warning lies flat, button at the right. Beside the side menu it comes first and, with
+  two columns, the scan button sits beside the tagline. Otherwise the order is the phone's, the scan button at most
+  600 wide.
+- In the dock layout the sign is at most 42 % of the window's height (60 % on phones), with the phone's fade.
+- **Waiting prints**: one centred column, at most 720 wide.
+- **Very big windows** are drawn larger: scale = the smaller of width / 1440 and height / 760, kept between 1 and 1.4
+  (about 1.3 in a maximised DeX window on a 1080p screen). Home and Waiting prints only.
+- **Print window**: two columns, Hold beside Print, at most 720 wide, when the window is big (above) and at least 720
+  wide, or short. It and the add-server sheet are not scaled.
+
 ## Desktop (CustomTkinter)
 Shared with Attendance Time. `app/tailprint/theme.py` holds it and restyles CustomTkinter's defaults, so plain widgets
 already match. Page #F4F4FB / #000, cards #FFF / #18181D with 22 dp corners. Sidebar: the neon sign, pages with icon

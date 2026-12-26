@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 from . import waiting
+from .util import ellipsize
 
 
 def make(printer: str):
@@ -28,6 +29,7 @@ def make(printer: str):
     def centred(y, text, size, bold=False):
         while size > 20 and d.textlength(text, font=font(size, bold)) > W - 160:
             size -= 2
+        text = ellipsize(text, W - 160, lambda t: d.textlength(t, font=font(size, bold)))
         d.text((W / 2, y), text, fill="black", font=font(size, bold), anchor="ma")
 
     centred(110, "Scan to print", 96, True)

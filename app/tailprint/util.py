@@ -41,3 +41,24 @@ def notify(title: str, message: str):
     if not IS_WIN and shutil.which("notify-send"):
         subprocess.Popen(["notify-send", "-a", "TailPrint Time", "-i", "tailprint-time", title, message],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# ---------- names that are too long to show (the full name stays wherever it is edited or chosen) ----------
+def ellipsize(text, width, measure) -> str:
+    """One line no wider than `width`, ending in "…" if something had to go. `measure(text)` gives a width."""
+    text = " ".join(str(text).split())
+    if measure(text) <= width:
+        return text
+    low, high = 0, len(text)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if measure(text[:middle].rstrip() + "…") <= width:
+            low = middle
+        else:
+            high = middle - 1
+    return text[:low].rstrip() + "…"
+
+
+def clip(name, most=40) -> str:
+    """A name inside a sentence, at most `most` characters. Only for names: never for messages or addresses."""
+    return ellipsize(name, most, len)

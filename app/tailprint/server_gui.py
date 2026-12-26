@@ -20,7 +20,7 @@ from .qr_ui import open_qr
 from .theme import GOOD, QUIET, SOFT, SUB, WARN, GoButton, Sidebar, header, hero, section
 from .tray import Tray
 from .update_ui import UpdateBanner
-from .ui import Scroll, fixed_window, scroll_keys, short, tip_if_cut
+from .ui import Scroll, fixed_window, scroll_keys, short, tip, tip_if_cut
 from .util import IS_MAC, IS_WIN, clip, notify, open_path
 
 GREY = SUB
@@ -154,6 +154,8 @@ class App(ctk.CTk):
                                         font=f(14, True), command=self.toggle_server, **WARN)
         self.toggle_btn.pack(side="right")
         self.status_lbl, self.status_sub, self.dot = hero(p, "printer", row=2, column=0, pady=(4, 8))
+        self._sub_full = ""
+        tip(self.status_sub, lambda: self._sub_full)
 
         section(p, "Connect your phone", row=3, column=0, pady=(2, 4))
         conn = ctk.CTkFrame(p)
@@ -213,7 +215,10 @@ class App(ctk.CTk):
     def _refresh_status(self):
         st = self.service.state
         port = self.cfg.get("port")
-        title, line = {"running": ("Running", f"{short(platform.node(), 180)} is ready to print · port {port}"),
+        name = platform.node()
+        shown = short(name, 180)
+        self._sub_full = f"{name} is ready to print · port {port}" if st == "running" and shown != name else ""
+        title, line = {"running": ("Running", f"{shown} is ready to print · port {port}"),
                        "starting": ("Starting…", f"Port {port}"),
                        "stopped": ("Stopped", "Nothing can print until you start it"),
                        "error": ("Problem", str(self.service.error))}[st]

@@ -11,6 +11,7 @@ import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -28,6 +29,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
@@ -44,7 +46,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlin.math.roundToInt
 
-private data class Health(val ok: Boolean, val text: String)
+private data class Health(val ok: Boolean, val text: String, val more: String = "")
 
 class MainActivity : AppCompatActivity() {
     private companion object {
@@ -476,7 +478,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 h.ok -> {
                     dot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.green))
-                    status.text = h.text
+                    status.text = h.text + h.more
+                    // the count of the other printers stays: the name gives way to it
+                    if (h.more.isNotEmpty()) status.doOnPreDraw {
+                        val room = status.width - status.paint.measureText(h.more)
+                        val name = TextUtils.ellipsize(h.text, status.paint, room, TextUtils.TruncateAt.END)
+                        status.text = "$name${h.more}"
+                    }
                 }
                 else -> {
                     dot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.red))
@@ -500,14 +508,11 @@ class MainActivity : AppCompatActivity() {
             Thread {
                 val h = try {
                     val names = Api.printers(s).names
-                    Health(
-                        true,
-                        when {
-                            names.isEmpty() -> "Online · no printers shared"
-                            names.size == 1 -> "Online · ${names[0]}"
-                            else -> "Online · ${short(names[0])} +${names.size - 1}"
-                        }
-                    )
+                    when {
+                        names.isEmpty() -> Health(true, "Online · no printers shared")
+                        names.size == 1 -> Health(true, "Online · ${ownLine(this, names[0])}")
+                        else -> Health(true, "Online · ${short(names[0])}", " +${names.size - 1}")
+                    }
                 } catch (e: java.io.IOException) {
                     Health(false, "Offline")  // switched off, asleep or not reachable
                 } catch (e: Exception) {

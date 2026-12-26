@@ -126,21 +126,27 @@ class ShareActivity : AppCompatActivity() {
         return c.screenHeightDp < 520 && c.screenWidthDp >= 560
     }
 
-    /** Upright: one column, Hold above Print. Short screen: two columns, Hold beside Print. */
+    /** Two columns on a short screen, and on a tablet or big DeX window. */
+    private fun twoColumns() =
+        isShort() || BigScreen.of(resources.configuration.screenWidthDp, resources.configuration.screenHeightDp) != BigScreen.NO &&
+            resources.configuration.screenWidthDp >= 720
+
+    /** Upright phone: one column, Hold above Print. Otherwise two columns, Hold beside Print. */
     private fun arrange() {
         val short = isShort()
+        val two = twoColumns()
         fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
         // sideways, the title takes room the choices need; hidden here so it comes back when turned upright
         findViewById<View>(androidx.appcompat.R.id.title)?.visibility = if (short) View.GONE else View.VISIBLE
         val columns = findViewById<LinearLayout>(R.id.columns)
-        columns.orientation = if (short) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        columns.orientation = if (two) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         columns.setPadding(dp(24), dp(if (short) 8 else 24), dp(24), 0)
         for (id in listOf(R.id.colMain, R.id.colMore)) {
             val col = findViewById<View>(id)
             col.layoutParams = LinearLayout.LayoutParams(
-                if (short) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT, if (short) 1f else 0f
-            ).apply { if (short && id == R.id.colMore) marginStart = dp(24) }
+                if (two) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT, if (two) 1f else 0f
+            ).apply { if (two && id == R.id.colMore) marginStart = dp(24) }
         }
         // tighter gaps when short: (view, upright, short)
         for ((id, tall, low) in listOf(
@@ -164,7 +170,7 @@ class ShareActivity : AppCompatActivity() {
         val full = LinearLayout.LayoutParams.MATCH_PARENT
         fun params(w: Int, weight: Float = 0f, top: Int = 0) =
             LinearLayout.LayoutParams(w, wrap, weight).apply { topMargin = dp(top) }
-        if (short) {
+        if (two) {
             bottom.addView(status, params(full))
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             row.addView(hold, params(0, 1f))
@@ -186,7 +192,7 @@ class ShareActivity : AppCompatActivity() {
     /** Nearly the window's width on a phone; a normal dialog, not a banner, in DeX or landscape. */
     private fun sizeWindow() {
         val metrics = resources.displayMetrics
-        val most = if (isShort()) 720 else 480
+        val most = if (twoColumns()) 720 else 480
         val width = minOf((metrics.widthPixels * 0.92f).toInt(), (most * metrics.density).toInt())
         window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
     }

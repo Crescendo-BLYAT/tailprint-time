@@ -19,15 +19,15 @@
         <TextView android:id="@+id/fileInfo" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:textSize="18sp" android:textStyle="bold" />
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:id="@+id/sendLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:text="Send to" />
         <Spinner android:id="@+id/serverSpinner" android:layout_width="match_parent" android:layout_height="48dp" />
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:id="@+id/printerLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:text="Printer" />
         <Spinner android:id="@+id/printerSpinner" android:layout_width="match_parent" android:layout_height="48dp" />
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        <LinearLayout android:id="@+id/copiesRow" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Copies" />
             <EditText android:id="@+id/copies" android:layout_width="48dp" android:layout_height="wrap_content"
@@ -52,16 +52,16 @@
             android:layout_marginTop="8dp" android:text="Sides" />
         <Spinner android:id="@+id/duplexSpinner" android:layout_width="match_parent" android:layout_height="48dp" />
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:id="@+id/paperLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:text="Paper size" />
         <Spinner android:id="@+id/paperSpinner" android:layout_width="match_parent" android:layout_height="48dp" />
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:id="@+id/nupLabel" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginTop="8dp" android:text="Pages per sheet" />
         <Spinner android:id="@+id/nupSpinner" android:layout_width="match_parent" android:layout_height="48dp" />
 
         <LinearLayout android:id="@+id/checks" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical">
+            android:layout_height="wrap_content" android:orientation="vertical" android:baselineAligned="false">
         <CheckBox android:id="@+id/mono" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:layout_marginTop="4dp" android:text="Black &amp; white" />
         <CheckBox android:id="@+id/skipBlank" android:layout_width="wrap_content" android:layout_height="wrap_content"

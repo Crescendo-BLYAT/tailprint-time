@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.view.Window
 import android.view.Gravity
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -22,6 +21,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.IntentCompat
+import androidx.core.widget.doAfterTextChanged
 import java.io.File
 
 class ShareActivity : AppCompatActivity() {
@@ -58,8 +58,6 @@ class ShareActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // sideways, the title bar takes room the choices need
-        if (isShort()) supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
         setContentView(R.layout.activity_share)
         // a dialog window shrinks to its content, which hid the Pages box and squeezed the Print button
         sizeWindow()
@@ -118,6 +116,7 @@ class ShareActivity : AppCompatActivity() {
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
         printBtn.setOnClickListener { doPrint() }
+        status.doAfterTextChanged { showStatus() }
         arrange()
     }
 
@@ -131,9 +130,11 @@ class ShareActivity : AppCompatActivity() {
     private fun arrange() {
         val short = isShort()
         fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+        // sideways, the title takes room the choices need; hidden here so it comes back when turned upright
+        findViewById<View>(androidx.appcompat.R.id.title)?.visibility = if (short) View.GONE else View.VISIBLE
         val columns = findViewById<LinearLayout>(R.id.columns)
         columns.orientation = if (short) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        columns.setPadding(dp(24), dp(if (short) 12 else 24), dp(24), 0)
+        columns.setPadding(dp(24), dp(if (short) 8 else 24), dp(24), 0)
         for (id in listOf(R.id.colMain, R.id.colMore)) {
             val col = findViewById<View>(id)
             col.layoutParams = LinearLayout.LayoutParams(
@@ -141,13 +142,20 @@ class ShareActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT, if (short) 1f else 0f
             ).apply { if (short && id == R.id.colMore) marginStart = dp(24) }
         }
-        (findViewById<View>(R.id.sidesLabel).layoutParams as LinearLayout.LayoutParams).topMargin =
-            dp(if (short) 0 else 8)
+        // tighter gaps when short: (view, upright, short)
+        for ((id, tall, low) in listOf(
+            Triple(R.id.sendLabel, 16, 4), Triple(R.id.printerLabel, 8, 2), Triple(R.id.copiesRow, 8, 0),
+            Triple(R.id.sidesLabel, 8, 0), Triple(R.id.paperLabel, 8, 2), Triple(R.id.nupLabel, 8, 2),
+            Triple(R.id.skipBlank, 0, 4)
+        )) {
+            val v = findViewById<View>(id)
+            v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply { topMargin = dp(if (short) low else tall) }
+        }
         findViewById<LinearLayout>(R.id.checks).orientation =
             if (short) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
 
         val bottom = findViewById<LinearLayout>(R.id.bottom)
-        bottom.setPadding(dp(24), 0, dp(24), dp(if (short) 8 else 16))
+        bottom.setPadding(dp(24), 0, dp(24), dp(if (short) 4 else 16))
         (hold.parent as ViewGroup).removeView(hold)
         (printBtn.parent as ViewGroup).removeView(printBtn)
         (status.parent as ViewGroup).removeView(status)
@@ -167,6 +175,12 @@ class ShareActivity : AppCompatActivity() {
             bottom.addView(status, params(full, top = 4))
             bottom.addView(printBtn, params(full, top = 4))
         }
+        showStatus()
+    }
+
+    /** Sideways, an empty status line would take a line the choices need. */
+    private fun showStatus() {
+        status.visibility = if (isShort() && status.text.isEmpty()) View.GONE else View.VISIBLE
     }
 
     /** Nearly the window's width on a phone; a normal dialog, not a banner, in DeX or landscape. */

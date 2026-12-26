@@ -8,6 +8,9 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.view.Window
+import android.view.Gravity
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -55,6 +58,8 @@ class ShareActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // sideways, the title bar takes room the choices need
+        if (isShort()) supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
         setContentView(R.layout.activity_share)
         // a dialog window shrinks to its content, which hid the Pages box and squeezed the Print button
         sizeWindow()
@@ -113,18 +118,70 @@ class ShareActivity : AppCompatActivity() {
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
         printBtn.setOnClickListener { doPrint() }
+        arrange()
+    }
+
+    /** A phone held sideways (or any screen this low and wide). */
+    private fun isShort(): Boolean {
+        val c = resources.configuration
+        return c.screenHeightDp < 520 && c.screenWidthDp >= 560
+    }
+
+    /** Upright: one column, Hold above Print. Short screen: two columns, Hold beside Print. */
+    private fun arrange() {
+        val short = isShort()
+        fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+        val columns = findViewById<LinearLayout>(R.id.columns)
+        columns.orientation = if (short) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        columns.setPadding(dp(24), dp(if (short) 12 else 24), dp(24), 0)
+        for (id in listOf(R.id.colMain, R.id.colMore)) {
+            val col = findViewById<View>(id)
+            col.layoutParams = LinearLayout.LayoutParams(
+                if (short) 0 else LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT, if (short) 1f else 0f
+            ).apply { if (short && id == R.id.colMore) marginStart = dp(24) }
+        }
+        (findViewById<View>(R.id.sidesLabel).layoutParams as LinearLayout.LayoutParams).topMargin =
+            dp(if (short) 0 else 8)
+        findViewById<LinearLayout>(R.id.checks).orientation =
+            if (short) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+
+        val bottom = findViewById<LinearLayout>(R.id.bottom)
+        bottom.setPadding(dp(24), 0, dp(24), dp(if (short) 8 else 16))
+        (hold.parent as ViewGroup).removeView(hold)
+        (printBtn.parent as ViewGroup).removeView(printBtn)
+        (status.parent as ViewGroup).removeView(status)
+        bottom.removeAllViews()
+        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+        val full = LinearLayout.LayoutParams.MATCH_PARENT
+        fun params(w: Int, weight: Float = 0f, top: Int = 0) =
+            LinearLayout.LayoutParams(w, wrap, weight).apply { topMargin = dp(top) }
+        if (short) {
+            bottom.addView(status, params(full))
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            row.addView(hold, params(0, 1f))
+            row.addView(printBtn, params(0, 1f).apply { marginStart = dp(24) })
+            bottom.addView(row, params(full))
+        } else {
+            bottom.addView(hold, params(wrap))
+            bottom.addView(status, params(full, top = 4))
+            bottom.addView(printBtn, params(full, top = 4))
+        }
     }
 
     /** Nearly the window's width on a phone; a normal dialog, not a banner, in DeX or landscape. */
     private fun sizeWindow() {
         val metrics = resources.displayMetrics
-        val width = minOf((metrics.widthPixels * 0.92f).toInt(), (480 * metrics.density).toInt())
+        val most = if (isShort()) 720 else 480
+        val width = minOf((metrics.widthPixels * 0.92f).toInt(), (most * metrics.density).toInt())
         window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (!::hold.isInitialized) return
         sizeWindow()
+        arrange()
     }
 
     private fun loadPrinters(pos: Int) {

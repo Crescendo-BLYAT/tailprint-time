@@ -20,8 +20,8 @@ from .qr_ui import open_qr
 from .theme import GOOD, QUIET, SOFT, SUB, WARN, GoButton, Sidebar, header, hero, section
 from .tray import Tray
 from .update_ui import UpdateBanner
-from .ui import Scroll, fixed_window, scroll_keys
-from .util import IS_MAC, IS_WIN, notify, open_path
+from .ui import Scroll, fixed_window, scroll_keys, short
+from .util import IS_MAC, IS_WIN, clip, notify, open_path
 
 GREY = SUB
 COLORS = {"running": GOOD, "starting": "#D9A400", "stopped": SUB, "error": ("#B0430C", "#FFA06B")}
@@ -213,7 +213,7 @@ class App(ctk.CTk):
     def _refresh_status(self):
         st = self.service.state
         port = self.cfg.get("port")
-        title, line = {"running": ("Running", f"{platform.node()} is ready to print · port {port}"),
+        title, line = {"running": ("Running", f"{short(platform.node(), 180)} is ready to print · port {port}"),
                        "starting": ("Starting…", f"Port {port}"),
                        "stopped": ("Stopped", "Nothing can print until you start it"),
                        "error": ("Problem", str(self.service.error))}[st]
@@ -297,10 +297,12 @@ class App(ctk.CTk):
             row.grid_columnconfigure(0, weight=1)
             info = ctk.CTkFrame(row, fg_color="transparent")
             info.grid(row=0, column=0, sticky="w", padx=12, pady=10)
-            title = pr.name + ("   (virtual)" if pr.virtual else "")
-            ctk.CTkLabel(info, text=title, font=f(15, True), anchor="w", justify="left",
-                         wraplength=270).pack(anchor="w")
-            ctk.CTkLabel(info, text=f"{pr.driver or 'Unknown driver'}  ·  {pr.port}  ·  {pr.status}",
+            tag = "   (virtual)" if pr.virtual else ""
+            driver = pr.driver or "Unknown driver"
+            ctk.CTkLabel(info, text=short(pr.name, 270 - (80 if tag else 0), 15, True) + tag, font=f(15, True),
+                         anchor="w").pack(anchor="w")
+            # the status matters most, so the driver and port give way to it
+            ctk.CTkLabel(info, text=f"{short(driver + '  ·  ' + pr.port, 190)}  ·  {pr.status}",
                          text_color=GREY, anchor="w", justify="left", wraplength=270).pack(anchor="w")
             var = ctk.BooleanVar(value=self.cfg.printer_enabled(pr.name, pr.virtual))
             ctk.CTkSwitch(row, text="On phone", variable=var, width=100,
@@ -319,7 +321,7 @@ class App(ctk.CTk):
 
     def set_default(self, name):
         self.cfg.set(default_printer=name)
-        self.toast(f"Default printer: {name}")
+        self.toast(f"Default printer: {clip(name)}")
 
     def print_test_page(self, name=None):
         def work():
@@ -329,7 +331,7 @@ class App(ctk.CTk):
                 return
             try:
                 printing.print_test_page(target)
-                self.cmds.put(("toast", f"Test page sent to {target} ✔"))
+                self.cmds.put(("toast", f"Test page sent to {clip(target)} ✔"))
             except Exception as e:
                 self.cmds.put(("toast", f"Test page failed: {e}"))
         self.toast("Sending test page…")

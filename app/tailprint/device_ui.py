@@ -6,7 +6,8 @@ from PIL import Image, ImageDraw
 
 from . import APP_NAME, devices
 from .theme import CARD, QUIET, SUB, TEXT, header
-from .ui import Scroll
+from .ui import Scroll, short
+from .util import clip
 
 GREY = SUB
 CHIP = QUIET["fg_color"]
@@ -89,7 +90,7 @@ def build_devices(app, page):
             turn_off()
         elif messagebox.askyesno(APP_NAME, f"Remove {name}?\n\nIt can't print again until you pair it again."):
             devices.remove(d.id)
-            app.toast(f"Removed {name} ✔")
+            app.toast(f"Removed {clip(name)} ✔")
             refresh()
 
     def remove_all():
@@ -110,7 +111,7 @@ def build_devices(app, page):
         info.grid(row=0, column=1, sticky="w", pady=10)
         title = ctk.CTkFrame(info, fg_color="transparent")
         title.pack(anchor="w")
-        ctk.CTkLabel(title, text=name, font=_font(16, True), text_color=TEXT, height=22).pack(side="left")
+        ctk.CTkLabel(title, text=short(name, 340 if d.shared else 420, 16, True), font=_font(16, True), text_color=TEXT, height=22).pack(side="left")
         if d.shared:
             ctk.CTkLabel(title, text="old token", font=_font(11, True), height=20, corner_radius=10,
                          fg_color=("#FFE3C4", "#4A3017"), text_color=("#8A4B08", "#FFB86B")).pack(side="left", padx=8)

@@ -16,6 +16,7 @@ from pathlib import Path
 from . import client as cl
 from .client_activity import ActivityLog
 from .paths import data_dir
+from .util import clip
 
 KEEP_DAYS = 3            # a job that can't be sent for this long is given up
 FOLLOW_MINUTES = 30      # how long the sender waits to hear that a job is ready
@@ -75,7 +76,7 @@ def send(server: cl.Server, path, printer="", copies=1, duplex="", mono=False, p
     except cl.Unreachable as e:
         keep(server.name, path, job_id, opts, str(e), e.maybe_sent)
         return {"status": "waiting", "id": job_id, "server": server.name,
-                "warning": f"{server.name} can't be reached. The job is saved here and goes out when it's back."}
+                "warning": f"{clip(server.name)} can't be reached. The job is saved here and goes out when it's back."}
     follow(server.name, reply)
     return reply
 
@@ -84,9 +85,9 @@ def _deliver(server, path, job_id, opts, maybe_sent=False) -> dict:
     opts = {k: v for k, v in opts.items() if k != "hold"}     # a job kept by a build that could hold
     known = cl.features(server)
     if opts["duplex"].startswith("hand-") and "flip" not in known:    # an older server would print at once
-        raise cl.ClientError(f"Update TailPrint Time on {server.name} first: it can't print two-sided by hand yet")
+        raise cl.ClientError(f"Update TailPrint Time on {clip(server.name)} first: it can't print two-sided by hand yet")
     if maybe_sent and "once" not in known:
-        raise cl.ClientError(f"The connection to {server.name} broke while sending. Check the printer, then "
+        raise cl.ClientError(f"The connection to {clip(server.name)} broke while sending. Check the printer, then "
                              "send it again if it didn't print")
     return cl.print_file(server, path, job_id=job_id, **opts)
 
@@ -169,7 +170,7 @@ def _sent_event(server_name: str, reply: dict):
         return ("Turn the paper over", f"{name}: {reply.get('instructions', '')}", True)
     if reply.get("warning"):
         return ("Check the printer", reply["warning"], False)
-    return ("Sent", f"{name} is on its way to {reply.get('printer') or server_name}.", True)
+    return ("Sent", f"{clip(name)} is on its way to {clip(reply.get('printer') or server_name)}.", True)
 
 
 # ---------- following sent jobs ----------

@@ -1,0 +1,1 @@
+A new print window that matches the main page: a bottom sheet on an upright phone, two columns on tablets, DeX and sideways, with lists that open in place, plus and minus buttons for copies and switches for the options.

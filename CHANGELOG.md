@@ -3,6 +3,17 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## 1.4.8
+
+**Android app**
+
+- **New print window** (when you share a file to TailPrint), matching the main page: a sheet from the bottom on an
+  upright phone, and two columns on tablets, in Samsung DeX and with the phone sideways.
+- Server and printer lists open inside their card, copies have **−** and **+** buttons, pages per sheet is a
+  1 / 2 / 4 switch, and the other options are switches.
+
+The Windows and Linux apps have no changes in this version.
+
 ## 1.4.7
 
 **All apps**

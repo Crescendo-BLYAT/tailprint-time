@@ -4,10 +4,14 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -121,10 +125,12 @@ class MainActivity : AppCompatActivity() {
             headerOffset = offset
             val range = ab.totalScrollRange.coerceAtLeast(1)
             val frac = (-offset.toFloat() / range).coerceIn(0f, 1f)
+            // the sign sinks (parallax) and fades as a whole, so the bar never cuts a straight edge across it
+            findViewById<View>(R.id.heroBox).alpha = (1f - frac / 0.8f).coerceIn(0f, 1f)
             titleBox.alpha = ((frac - 0.55f) / 0.35f).coerceIn(0f, 1f)
-            // solid before the title and the dark status-bar icons show, so neither sits on the logo
+            // solid before the title shows, so it never sits on the logo
             barBg.alpha = if (wide) 1f else ((frac - 0.45f) / 0.35f).coerceIn(0f, 1f)
-            updateBars(wide || frac > 0.8f)
+            updateBars(wide || frac > 0.4f)  // the sign is half faded here
         }
 
         findViewById<View>(R.id.btnScan).setOnClickListener { scanQr() }
@@ -269,13 +275,18 @@ class MainActivity : AppCompatActivity() {
      * Clear to the page colour along a smoothstep curve, so neither end of the fade shows as a line.
      * Three-stop XML gradients can't draw that curve.
      */
-    private fun heroFade(): GradientDrawable {
+    private fun heroFade(): Drawable {
         val page = ContextCompat.getColor(this, R.color.page_bg)
         val colors = IntArray(FADE_STEPS + 1) {
             val t = it.toFloat() / FADE_STEPS
             ColorUtils.setAlphaComponent(page, (t * t * (3 - 2 * t) * 255).roundToInt())
         }
-        return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors)
+        val fade = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors)
+        // a solid last couple of pixels: rounding could leave one dark row of the picture under the header
+        return LayerDrawable(arrayOf(fade, ColorDrawable(page))).apply {
+            setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+            setLayerHeight(1, 2)
+        }
     }
 
     /** F5 or Ctrl+R checks the servers again: pulling down is awkward with a mouse. */

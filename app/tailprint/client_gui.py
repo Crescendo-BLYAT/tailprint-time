@@ -19,9 +19,9 @@ from .about_ui import build_about
 from .client_activity import ActivityLog
 from .paths import asset
 from .theme import GOOD, QUIET, SUB, WARN, GoButton, Sidebar, header, hero, section, tile
-from .ui import Scroll, fixed_window, scroll_keys
+from .ui import NameMenu, Scroll, fixed_window, scroll_keys, short
 from .update_ui import UpdateBanner
-from .util import IS_MAC, IS_WIN, notify, open_path
+from .util import IS_MAC, IS_WIN, clip, notify, open_path
 
 GREY = SUB
 COLORS = {"ok": GOOD, "warn": "#D9A400", "off": SUB, "bad": ("#B0430C", "#FFA06B")}
@@ -273,11 +273,11 @@ class ClientApp(ctk.CTk):
             if ok and not bad:
                 self.dot.configure(text_color=COLORS["ok"], text="●  On")
                 self.status_lbl.configure(text="Connected")
-                self.status_sub.configure(text="  ·  ".join(f"{n}: {self.health[n][1]}" for n in ok))
+                self.status_sub.configure(text="  ·  ".join(f"{clip(n, 24)}: {self.health[n][1]}" for n in ok))
             elif ok:
                 self.dot.configure(text_color=COLORS["warn"], text="●  Partly")
                 self.status_lbl.configure(text="Partly connected")
-                self.status_sub.configure(text=f"Can't reach: {', '.join(bad)} (is Tailscale on?)")
+                self.status_sub.configure(text=f"Can't reach: {', '.join(clip(n, 24) for n in bad)} (is Tailscale on?)")
             else:
                 self.dot.configure(text_color=COLORS["bad"], text="●  Off")
                 self.status_lbl.configure(text="Can't reach your server")
@@ -290,7 +290,7 @@ class ClientApp(ctk.CTk):
             s = self.cfg.find(pr["server"] or None)
             h = self.health.get(s.name)
             printer = pr["printer"] or (h[3] if h and h[3] else "default printer")
-            self.dest_lbl.configure(text=f"{printer}  on  {s.name}")
+            self.dest_lbl.configure(text=f"{short(printer, 210, 16, True)}  on  {short(s.name, 160, 16, True)}")
         except cl.ClientError:
             self.dest_lbl.configure(text="(add a server first)")
 
@@ -317,7 +317,7 @@ class ClientApp(ctk.CTk):
                     self.q.put(("toast", warning))
                     return
                 self.activity.add(f"✔ Test page sent to {printer or 'the default printer'} on {s.name}")
-                self.q.put(("toast", f"Test page sent to {printer or s.name} ✔"))
+                self.q.put(("toast", f"Test page sent to {clip(printer or s.name)} ✔"))
             except cl.ClientError as e:
                 self.activity.add(f"✘ Test page failed: {e}", ok=False)
                 self.q.put(("toast", f"Test page failed: {e}"))
@@ -376,7 +376,8 @@ class ClientApp(ctk.CTk):
             h = self.health.get(s.name)
             color = COLORS["off"] if h is None else (COLORS["ok"] if h[0] else COLORS["bad"])
             ctk.CTkLabel(card, text="●", font=f(20), text_color=color).grid(row=0, column=0, rowspan=2, padx=(16, 8), pady=12)
-            ctk.CTkLabel(card, text=s.name, font=f(16, True), anchor="w").grid(row=0, column=1, sticky="sw", pady=(10, 0))
+            ctk.CTkLabel(card, text=short(s.name, 390, 16, True), font=f(16, True),
+                         anchor="w").grid(row=0, column=1, sticky="sw", pady=(10, 0))
             sub = s.url + ("" if h is None else f"   ·   {h[1]}")
             ctk.CTkLabel(card, text=sub, text_color=GREY, anchor="w", justify="left", wraplength=420).grid(
                 row=1, column=1, sticky="nw", pady=(0, 10))
@@ -398,7 +399,7 @@ class ClientApp(ctk.CTk):
         self._verify_and_add(cl.Server(name, url, token))
 
     def _verify_and_add(self, server):
-        self.toast(f"Checking {server.name}…")
+        self.toast(f"Checking {clip(server.name)}…")
 
         def work():
             try:
@@ -409,14 +410,14 @@ class ClientApp(ctk.CTk):
         threading.Thread(target=work, daemon=True).start()
 
     def test_server(self, server):
-        self.toast(f"Testing {server.name}…")
+        self.toast(f"Testing {clip(server.name)}…")
 
         def work():
             try:
                 names, _ = cl.list_printers(server)
-                self.q.put(("toast", f"✔ {server.name}: {len(names)} printer(s): {', '.join(names)}"))
+                self.q.put(("toast", f"✔ {clip(server.name)}: {len(names)} printer(s): {', '.join(clip(n) for n in names)}"))
             except cl.ClientError as e:
-                self.q.put(("toast", f"✘ {server.name}: {e}"))
+                self.q.put(("toast", f"✘ {clip(server.name)}: {e}"))
         threading.Thread(target=work, daemon=True).start()
 
     def remove_server(self, server):
@@ -424,7 +425,7 @@ class ClientApp(ctk.CTk):
         self.health.pop(server.name, None)
         self.render_servers()
         self.load_prefs_ui()
-        self.toast(f"Removed {server.name}")
+        self.toast(f"Removed {clip(server.name)}")
 
     # ---------------------------------------------------------------- printing (defaults) page
     def _build_printing(self, p):
@@ -434,10 +435,10 @@ class ClientApp(ctk.CTk):
         where.grid(row=2, column=0, sticky="ew", padx=24, pady=6)
         where.grid_columnconfigure(1, weight=1)
         ctk.CTkLabel(where, text="Server").grid(row=0, column=0, padx=(16, 12), pady=(16, 6), sticky="w")
-        self.p_server = ctk.CTkOptionMenu(where, values=["-"], command=self.on_pref_server)
+        self.p_server = NameMenu(where, values=["-"], command=self.on_pref_server)
         self.p_server.grid(row=0, column=1, sticky="ew", padx=(0, 16), pady=(16, 6))
         ctk.CTkLabel(where, text="Printer").grid(row=1, column=0, padx=(16, 12), pady=(6, 16), sticky="w")
-        self.p_printer = ctk.CTkOptionMenu(where, values=["Server default"], command=lambda _: self.save_prefs())
+        self.p_printer = NameMenu(where, values=["Server default"], command=lambda _: self.save_prefs())
         self.p_printer.grid(row=1, column=1, sticky="ew", padx=(0, 16), pady=(6, 16))
 
         opts = ctk.CTkFrame(p)
@@ -551,7 +552,7 @@ class ClientApp(ctk.CTk):
         self._wait_stamp = stamp
         for w in self.wait_box.winfo_children():
             w.destroy()
-        rows = [(j["file"], j["error"] or f"Not sent yet: waiting for {j['server']}", None,
+        rows = [(j["file"], j["error"] or f"Not sent yet: waiting for {clip(j['server'])}", None,
                  lambda i=j["id"]: self._cancel_kept(i)) for j in kept]
         for s, j in self._waiting:
             if j["stage"] == "flip":
@@ -559,7 +560,7 @@ class ClientApp(ctk.CTk):
                 go = lambda s=s, j=j: self._work(lambda: sending.flip_continue(s, j["id"]), "Back side sent ✔")
             else:
                 # on the old shared token this can be the phone's job, so don't just say cancel
-                text = f"Held on {s.name} for {j['printer']}. Scan the printer's QR with the phone that sent it, or cancel it."
+                text = f"Held on {clip(s.name)} for {clip(j['printer'])}. Scan the printer's QR with the phone that sent it, or cancel it."
                 go = None
             rows.append((j["file"], text, go,
                          lambda s=s, j=j: self._work(lambda: cl.cancel(s, j["id"]), "Cancelled ✔")))
@@ -569,7 +570,7 @@ class ClientApp(ctk.CTk):
             card = ctk.CTkFrame(self.wait_box)
             card.grid(row=i, column=0, sticky="ew", pady=5)
             card.grid_columnconfigure(0, weight=1)
-            ctk.CTkLabel(card, text=name, font=f(15, True), anchor="w", justify="left", wraplength=380).grid(
+            ctk.CTkLabel(card, text=short(name, 370, 15, True), font=f(15, True), anchor="w").grid(
                 row=0, column=0, sticky="w", padx=16, pady=(10, 0))
             ctk.CTkLabel(card, text=text, text_color=GREY, anchor="w", justify="left", wraplength=380).grid(
                 row=1, column=0, sticky="w", padx=16, pady=(0, 10))
@@ -773,7 +774,7 @@ class ClientApp(ctk.CTk):
                     self.health[server.name] = (True, f"{len(names)} printer(s)", names, default)
                     self.render_servers()
                     self.load_prefs_ui()
-                    self.toast(f"✔ Added {server.name} ({len(names)} printer(s))")
+                    self.toast(f"✔ Added {clip(server.name)} ({len(names)} printer(s))")
                     if first:
                         self.show("printing")
                 elif kind == "pprinters":
@@ -787,7 +788,7 @@ class ClientApp(ctk.CTk):
                     self.sys_lbl.configure(text="✔ Installed" if msg[2] == "installed" else "Not installed yet")
                 elif kind == "sys_queues":
                     qs = msg[1]
-                    text = ("Added to Linux apps:\n" + "\n".join(f"  • {q}" for q, _ in qs)) if qs else \
+                    text = ("Added to Linux apps:\n" + "\n".join(f"  • {clip(q, 60)}" for q, _ in qs)) if qs else \
                         "None added yet. Run the first command below."
                     self.sys_list.configure(text=text)
                     self.sys_lbl.configure(text=f"{len(qs)} printer(s) added" if qs else "None added yet")
@@ -824,7 +825,8 @@ class JobDialog(ctk.CTk):
         head.grid(row=0, column=0, sticky="ew", padx=20, pady=(18, 4))
         ctk.CTkLabel(head, text="", image=self._logo).pack(side="left", padx=(0, 12))
         names = [Path(x).name for x in self.files]
-        shown = ", ".join(names[:2]) + (f" and {len(names) - 2} more" if len(names) > 2 else "")
+        more = f" and {len(names) - 2} more" if len(names) > 2 else ""
+        shown = ", ".join(short(n, 360 if len(names) == 1 else 140) for n in names[:2]) + more
         box = ctk.CTkFrame(head, fg_color="transparent")
         box.pack(side="left", fill="x", expand=True)
         ctk.CTkLabel(box, text="Print", font=f(22, True), anchor="w").pack(anchor="w")
@@ -835,10 +837,10 @@ class JobDialog(ctk.CTk):
         where.grid(row=1, column=0, sticky="ew", padx=20, pady=8)
         where.grid_columnconfigure(1, weight=1)
         ctk.CTkLabel(where, text="Server").grid(row=0, column=0, padx=(16, 12), pady=(14, 6), sticky="w")
-        self.server_menu = ctk.CTkOptionMenu(where, values=["-"], command=self.on_server)
+        self.server_menu = NameMenu(where, values=["-"], command=self.on_server)
         self.server_menu.grid(row=0, column=1, sticky="ew", padx=(0, 16), pady=(14, 6))
         ctk.CTkLabel(where, text="Printer").grid(row=1, column=0, padx=(16, 12), pady=(6, 14), sticky="w")
-        self.printer_menu = ctk.CTkOptionMenu(where, values=["-"])
+        self.printer_menu = NameMenu(where, values=["-"])
         self.printer_menu.grid(row=1, column=1, sticky="ew", padx=(0, 16), pady=(6, 14))
 
         opts = ctk.CTkFrame(self)
@@ -888,7 +890,7 @@ class JobDialog(ctk.CTk):
         s = self._server()
         if not s:
             return
-        self.status.configure(text=f"Connecting to {s.name}…")
+        self.status.configure(text=f"Connecting to {clip(s.name)}…")
 
         def work():
             try:
@@ -923,7 +925,7 @@ class JobDialog(ctk.CTk):
         def work():
             warning, notes, flips, saved = "", {}, [], 0
             for i, fp in enumerate(files, 1):
-                self.q.put(("status", f"Sending {i}/{len(files)}: {Path(fp).name}…"))
+                self.q.put(("status", f"Sending {i}/{len(files)}: {clip(Path(fp).name)}…"))
                 try:
                     job = opts
                     if self.delete_after and not opts["paper"]:  # from the virtual printer: its page size
@@ -932,7 +934,7 @@ class JobDialog(ctk.CTk):
                     saved += reply.get("sheets_saved", 0)
                 except cl.ClientError as e:
                     self.activity.add(f"✘ {Path(fp).name}: {e}", ok=False)
-                    self.q.put(("done", False, f"✘ {Path(fp).name}: {e}"))
+                    self.q.put(("done", False, f"✘ {clip(Path(fp).name)}: {e}"))
                     return
                 if reply["status"] == "flip":
                     flips.append((s, reply))
@@ -968,7 +970,7 @@ class JobDialog(ctk.CTk):
                         self.printer_menu.configure(values=names or ["-"])
                         want = self.cfg.prefs()["printer"]
                         self.printer_menu.set(want if want in names else (default or (names[0] if names else "-")))
-                        self.status.configure(text="" if names else f"{sname} has no printers enabled")
+                        self.status.configure(text="" if names else f"{clip(sname)} has no printers enabled")
                 elif msg[0] == "turned":
                     self.busy = False
                     self.print_btn.enable(True)
@@ -1015,7 +1017,7 @@ class JobDialog(ctk.CTk):
     def _ask_turn(self, warning=""):
         server, job = self.flips[0]
         first = f"⚠ {warning}\n" if warning else ""
-        self.status.configure(text=f"{first}{job['file']}: {job['instructions']}")
+        self.status.configure(text=f"{first}{clip(job['file'])}: {job['instructions']}")
         self.print_btn.configure(text="Continue (print the other side)")
         self.print_btn.enable(True)
 

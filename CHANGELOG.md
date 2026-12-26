@@ -37,6 +37,9 @@ ready notices have not been tried on a real printer yet.
 - The logo fades softly into the page again, from just under the printer, with no grey band or dark line.
 - Long printer, server and file names end in “…” instead of spreading over several lines.
 
+**Updating from 1.4.3 or older:** pair each device again, then on the server's **Devices** page click
+**Turn off…** to retire the old shared token. Devices you paired before keep printing until you do.
+
 ## 1.4.6
 
 **Windows setup**

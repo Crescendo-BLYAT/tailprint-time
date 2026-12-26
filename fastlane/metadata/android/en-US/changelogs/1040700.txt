@@ -1,0 +1,1 @@
+New: a layout for tablets and Samsung DeX, held jobs released by scanning the printer's QR, two-sided by hand, paper saver, send later, print-ready notices and a new-version banner. Fixes the home screen flipping while scrolling. Update the print server to 1.4.7 too.

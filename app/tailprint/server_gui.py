@@ -213,7 +213,7 @@ class App(ctk.CTk):
     def _refresh_status(self):
         st = self.service.state
         port = self.cfg.get("port")
-        title, line = {"running": ("Running", f"{clip(platform.node(), 32)} is ready to print · port {port}"),
+        title, line = {"running": ("Running", f"{short(platform.node(), 180)} is ready to print · port {port}"),
                        "starting": ("Starting…", f"Port {port}"),
                        "stopped": ("Stopped", "Nothing can print until you start it"),
                        "error": ("Problem", str(self.service.error))}[st]

@@ -41,7 +41,6 @@ def make(printer: str):
     centred(1185, f"{code[:4]}-{code[4:]}", 84, True)
     centred(1340, "Open TailPrint Time on the phone you sent from,", 38)
     centred(1395, "tap Waiting prints, then Scan printer QR.", 38)
-    centred(1480, "Sent from a computer? Type the code above into the Waiting page.", 34)
     centred(1600, "TailPrint Time", 34, True)
     return img
 

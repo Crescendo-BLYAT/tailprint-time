@@ -123,7 +123,7 @@ class Agent:
     def _deliver(self, server, job, printer, pr) -> dict:
         # if the server is off, names can't be asked: it uses its default printer then
         return sending.send(server, job, printer=printer, copies=pr["copies"], duplex=pr["duplex"], mono=pr["mono"],
-                            paper=pr["paper"] or papers.from_pdf(job), orientation=pr["orientation"], hold=pr["hold"],
+                            paper=pr["paper"] or papers.from_pdf(job), orientation=pr["orientation"],
                             nup=pr["nup"], skip_blank=pr["skip_blank"])
 
     def follow_up(self):

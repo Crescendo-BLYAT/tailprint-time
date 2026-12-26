@@ -11,8 +11,8 @@ release, so write it for the people who install the app. Start each section with
   your servers) takes you to the download. The apps ask GitHub once a day and download nothing.
 - **Paper saver:** print 2 or 4 pages on one sheet and skip blank pages, with a count of the sheets you saved. It's off
   until you choose it. Update the print server too.
-- **Held jobs:** turn on **Hold until I scan the printer's QR** and your pages wait on the server until you scan the code
-  at the printer (or type the code under it). Held files are removed after 24 hours.
+- **Held jobs (Android):** turn on **Hold until I scan the printer's QR** and your pages wait on the server until you
+  scan the code at the printer. Held files are removed after 24 hours.
 - **Printer QR:** the server can show, save and print a QR sheet for each printer (**Printers** → **QR**).
 - **Two-sided by hand:** for printers that print one side only. It prints one side, shows how to turn the stack over,
   then prints the other.

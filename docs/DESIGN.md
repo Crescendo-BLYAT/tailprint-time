@@ -34,7 +34,7 @@ covers resizable and small windows.
   black band or line under the picture. The top of the lettering stays below the status bar. The fade stays on the
   header's bottom edge while the logo scrolls, so it is never cut into a hard line. This replaces the shared guide's
   "starts under the word TIME".
-  While scrolling, the sign also fades as a whole (gone at 80 % collapsed) and the status-bar icons turn dark at 40 %.
+  While scrolling, the sign also fades as a whole (gone at 55 % collapsed, before the title bar shows much) and the status-bar icons turn dark at 30 %.
 - **Collapses on scroll** like One UI apps: the hero scrolls away, an app bar pins with a **centred title**
   `Name [printer icon] Name`, status-bar icons switch from light to dark (light theme).
 - Content is **rounded cards** on the page background, 28 dp radius, no elevation (light: white on #F6F4FB, dark: #18181E on #000).

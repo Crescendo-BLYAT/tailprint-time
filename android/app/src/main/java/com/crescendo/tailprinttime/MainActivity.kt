@@ -1,14 +1,17 @@
 package com.crescendo.tailprinttime
 
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.util.DisplayMetrics
 import android.view.Display
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -38,6 +41,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlin.math.abs
 
 private data class Health(val ok: Boolean, val text: String)
 
@@ -45,6 +49,11 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val LOGO_TOP = 0.14f
         const val LOGO_BOTTOM = 0.89f
+        const val SHAPED = "shaped"
+        const val PHONE_WIDTH = 412         // dp: the screen the DeX page is laid out for
+        const val PHONE_HEIGHT = 893
+        const val PHONE_SHAPE = 19.5f / 9f  // height over width
+        const val TITLE_BAR = 32            // dp the desktop window's own title bar takes
     }
 
 
@@ -63,6 +72,7 @@ class MainActivity : AppCompatActivity() {
     private var lastCollapsed: Boolean? = null
     private var wide = false  // logo beside the page instead of above it
     private var barsTop = 0
+    private var phoneScale = 1f  // how much the DeX page is scaled
     private var arranged: List<Int>? = null  // window size and top inset applyWindow() last laid out for
     private var openSheet: BottomSheetDialog? = null
     private var sheetState: (() -> Bundle)? = null  // what is typed in the open server sheet
@@ -70,8 +80,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        // DeX gets an upright, phone-shaped window; on the phone itself rotation is left alone
-        if (inDex()) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (inDex() && savedInstanceState == null && reopenPhoneShaped()) return
         setContentView(R.layout.activity_main)
 
         root = findViewById(R.id.root)
@@ -115,6 +124,7 @@ class MainActivity : AppCompatActivity() {
             val side = maxOf(dp(20), (right - left - dp(600)) / 2)
             if (content.paddingLeft != side) content.post { content.updatePadding(left = side, right = side) }
         }
+        if (inDex()) drawAsPhone()
         applyWindow()
 
         appbar.addOnOffsetChangedListener { ab, offset ->
@@ -209,6 +219,61 @@ class MainActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ chrome
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    /**
+     * Draws the page as a phone's screen, centred and scaled to fit the window, so it keeps that shape
+     * however the window is dragged. DeX won't hold a window to it, so the space around stays plain.
+     */
+    private fun drawAsPhone() {
+        val page = swipe
+        val window = page.parent as ViewGroup
+        page.layoutParams = FrameLayout.LayoutParams(dp(PHONE_WIDTH), dp(PHONE_HEIGHT), Gravity.CENTER)
+        // the window's own bars are kept off the page here, so the page inside has none to make room for
+        ViewCompat.setOnApplyWindowInsetsListener(window) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.updatePadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        window.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val w = (v.width - v.paddingLeft - v.paddingRight).toFloat()
+            val h = (v.height - v.paddingTop - v.paddingBottom).toFloat()
+            val scale = minOf(w / dp(PHONE_WIDTH), h / dp(PHONE_HEIGHT))
+            if (scale <= 0f) return@addOnLayoutChangeListener
+            phoneScale = scale
+            // a child taller or wider than the window is centred on the window only if told so
+            page.pivotX = dp(PHONE_WIDTH) / 2f
+            page.pivotY = dp(PHONE_HEIGHT) / 2f
+            page.scaleX = scale
+            page.scaleY = scale
+            page.translationX = (w - dp(PHONE_WIDTH)) / 2f - (page.left - v.paddingLeft)
+            page.translationY = (h - dp(PHONE_HEIGHT)) / 2f - (page.top - v.paddingTop)
+        }
+    }
+
+    /**
+     * DeX opens windows at a shape of its own choosing. Opens ours again as a window shaped like a
+     * 19.5:9 phone, so the page fills it. The manifest can't ask for this without also putting black
+     * bars on phones whose screens are another shape.
+     */
+    @Suppress("DEPRECATION")  // the replacements need Android 11
+    private fun reopenPhoneShaped(): Boolean {
+        if (intent.getBooleanExtra(SHAPED, false)) return false
+        val config = resources.configuration
+        val shape = config.screenHeightDp.toFloat() / config.screenWidthDp.coerceAtLeast(1)
+        if (abs(shape - PHONE_SHAPE) < 0.05f) return false
+        val screen = DisplayMetrics().also { windowManager.defaultDisplay.getRealMetrics(it) }
+        val height = (screen.heightPixels * 0.85f).toInt()
+        val width = ((height - dp(TITLE_BAR)) / PHONE_SHAPE).toInt()
+        val left = (screen.widthPixels - width) / 2
+        val top = (screen.heightPixels - height) / 3
+        val bounds = ActivityOptions.makeBasic().setLaunchBounds(Rect(left, top, left + width, top + height))
+        val again = Intent(intent).setClass(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            .putExtra(SHAPED, true)
+        finish()
+        startActivity(again, bounds.toBundle())
+        return true
+    }
+
     /** Samsung DeX, or any other desktop or second screen. */
     @Suppress("DEPRECATION")  // the replacement needs Android 11
     private fun inDex() =
@@ -221,13 +286,17 @@ class MainActivity : AppCompatActivity() {
      */
     private fun applyWindow() {
         val config = resources.configuration
+        // in DeX the page is always laid out for a phone's screen, whatever the window measures
+        val dex = inDex()
+        val widthDp = if (dex) PHONE_WIDTH else config.screenWidthDp
+        val heightDp = if (dex) PHONE_HEIGHT else config.screenHeightDp
         // The insets arrive again without anything moving (on some phones whenever the status bar icons
         // change colour). Opening the header on those made it flip between the logo and the title bar.
-        val size = listOf(config.screenWidthDp, config.screenHeightDp, barsTop)
+        val size = listOf(widthDp, heightDp, barsTop)
         if (size == arranged) return
         arranged = size
-        val width = dp(config.screenWidthDp)
-        wide = config.screenWidthDp >= 720 && !inDex()  // DeX always shows the phone page
+        val width = dp(widthDp)
+        wide = widthDp >= 720
 
         val pane = findViewById<View>(R.id.logoPane)
         pane.visibility = if (wide) View.VISIBLE else View.GONE
@@ -242,7 +311,7 @@ class MainActivity : AppCompatActivity() {
         val squareWidth = if (width > 0) width else resources.displayMetrics.widthPixels
         val fade = dp(96)
         val clear = barsTop + dp(8)
-        val maxHeight = (dp(config.screenHeightDp) * 0.6f).toInt()  // leave room for the page on short windows
+        val maxHeight = (dp(heightDp) * 0.6f).toInt()  // leave room for the page on short windows
         val logo = minOf(
             squareWidth,
             ((maxHeight - fade) / LOGO_BOTTOM).toInt(),
@@ -271,7 +340,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyWindow()
+        if (::swipe.isInitialized) applyWindow()  // not when we are reopening at another size
     }
 
     /** F5 or Ctrl+R checks the servers again: pulling down is awkward with a mouse. */
@@ -469,6 +538,7 @@ class MainActivity : AppCompatActivity() {
             true
         }
         sheet.setContentView(v)
+        if (inDex()) sheet.behavior.maxWidth = (dp(PHONE_WIDTH) * phoneScale).toInt()  // as wide as the page
         // fully open: half open would hide Save in landscape and DeX windows
         sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         sheet.behavior.skipCollapsed = true

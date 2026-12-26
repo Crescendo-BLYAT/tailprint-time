@@ -33,6 +33,7 @@ ready notices have not been tried on a real printer yet.
   rearranges as you resize the window.
 - Fixed: on some phones the home screen kept flipping between the big logo and the small title bar while scrolling.
 - The logo fades softly into the page again, from just under the printer, with no grey band or dark line.
+- Long printer, server and file names end in “…” instead of spreading over several lines.
 
 ## 1.4.6
 

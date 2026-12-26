@@ -133,7 +133,7 @@ class WaitingActivity : AppCompatActivity() {
         val printer = uri.getQueryParameter("printer") ?: "this printer"
         MaterialAlertDialogBuilder(this)
             .setTitle("Print your held jobs?")
-            .setMessage("They come out on $printer now.")
+            .setMessage("They come out on ${short(printer)} now.")
             .setPositiveButton("Print") { _, _ -> release(uri) }
             .setNegativeButton("Cancel", null)
             .show()
@@ -154,8 +154,8 @@ class WaitingActivity : AppCompatActivity() {
             for (s in servers) {
                 try {
                     val (printer, jobs) = Api.release(s, code)
-                    message = if (jobs.isEmpty()) "Nothing of yours is held for $printer"
-                    else "Printing ${jobs.size} held job(s) on $printer ✅"
+                    message = if (jobs.isEmpty()) "Nothing of yours is held for ${short(printer)}"
+                    else "Printing ${jobs.size} held job(s) on ${short(printer)} ✅"
                     for (job in jobs) {
                         job.warning?.let { message = it }
                         if (job.saved > 0) Prefs.addSheetsSaved(this, job.saved)
@@ -212,7 +212,7 @@ class WaitingActivity : AppCompatActivity() {
     private fun render() {
         list.removeAllViews()
         for (k in Sender.kept(this)) {
-            card(k.name, k.error.ifEmpty { "Not sent yet: waiting for ${k.serverName}" }, null) {
+            card(k.name, k.error.ifEmpty { "Not sent yet: waiting for ${short(k.serverName)}" }, null) {
                 Sender.drop(this, k.id)
                 render()
             }
@@ -221,7 +221,7 @@ class WaitingActivity : AppCompatActivity() {
             val flip = job.stage == "flip"
             card(
                 job.file,
-                if (flip) job.instructions else "Held on ${s.name} for ${job.printer} until you scan its QR code",
+                if (flip) job.instructions else "Held on ${short(s.name)} for ${short(job.printer)} until you scan its QR code",
                 if (!flip) null else ({
                     run("Back side sent ✅") {
                         val r = Api.flipContinue(s, job.id)

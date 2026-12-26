@@ -108,8 +108,7 @@ class ShareActivity : AppCompatActivity() {
 
         duplexSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, duplexLabels)
         paperSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, paperLabels)
-        serverSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
-            servers.map { it.name.ifBlank { it.url } })
+        serverSpinner.adapter = names(this, servers.map { it.name.ifBlank { it.url } })
         serverSpinner.setSelection(Prefs.lastServer(this).coerceIn(0, servers.size - 1))
         serverSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) = loadPrinters(pos)
@@ -207,21 +206,20 @@ class ShareActivity : AppCompatActivity() {
     private fun loadPrinters(pos: Int) {
         val s = servers[pos]
         printBtn.isEnabled = false
-        status.text = "Connecting to ${s.name}…"
+        status.text = "Connecting to ${short(s.name)}…"
         Thread {
             try {
                 val list = Api.printers(s)
                 runOnUiThread {
                     printers = list.names
-                    printerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
-                        list.names)
+                    printerSpinner.adapter = names(this, list.names)
                     val def = list.names.indexOf(list.default)
                     if (def >= 0) printerSpinner.setSelection(def)
-                    status.text = if (list.names.isEmpty()) "No printers enabled on ${s.name}" else ""
+                    status.text = if (list.names.isEmpty()) "No printers enabled on ${short(s.name)}" else ""
                     printBtn.isEnabled = list.names.isNotEmpty()
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "❌ Can't reach ${s.name}: ${e.message}\nIs Tailscale on?" }
+                runOnUiThread { status.text = "❌ Can't reach ${short(s.name)}: ${e.message}\nIs Tailscale on?" }
             }
         }.start()
     }
@@ -296,7 +294,7 @@ class ShareActivity : AppCompatActivity() {
     /** The fronts are printed: say what to do with the stack, and print the backs on Continue. */
     private fun askToTurn(s: Server) {
         val job = flips.first()
-        status.text = "${job.file}: ${job.instructions}"
+        status.text = "${short(job.file)}: ${job.instructions}"
         printBtn.text = "Continue (print the other side)"
         printBtn.isEnabled = true
         printBtn.setOnClickListener {

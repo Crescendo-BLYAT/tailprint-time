@@ -481,6 +481,7 @@ class MainActivity : AppCompatActivity() {
                 else -> {
                     dot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.red))
                     status.text = h.text
+                    status.isSingleLine = false // an error is read to the end
                 }
             }
             v.setOnClickListener { showServerSheet(s) }
@@ -504,13 +505,13 @@ class MainActivity : AppCompatActivity() {
                         when {
                             names.isEmpty() -> "Online · no printers shared"
                             names.size == 1 -> "Online · ${names[0]}"
-                            else -> "Online · ${names[0]} +${names.size - 1}"
+                            else -> "Online · ${short(names[0], 28)} +${names.size - 1}"
                         }
                     )
                 } catch (e: java.io.IOException) {
                     Health(false, "Offline")  // switched off, asleep or not reachable
                 } catch (e: Exception) {
-                    Health(false, (e.message ?: "Offline").take(60))
+                    Health(false, e.message ?: "Offline")
                 }
                 runOnUiThread {
                     if (round != healthRound || isFinishing) return@runOnUiThread
@@ -566,7 +567,7 @@ class MainActivity : AppCompatActivity() {
         remove.setOnClickListener {
             val target = existing ?: return@setOnClickListener
             MaterialAlertDialogBuilder(this)
-                .setTitle("Remove ${target.name}?")
+                .setTitle("Remove ${short(target.name)}?")
                 .setMessage("Its printers will disappear from the app and the Android print menu.")
                 .setPositiveButton("Remove") { _, _ ->
                     Prefs.remove(this, target.url)
@@ -629,6 +630,6 @@ class MainActivity : AppCompatActivity() {
         health.clear()
         renderServers()
         refreshHealth()
-        snack("Paired with $name ✔")
+        snack("Paired with ${short(name)} ✔")
     }
 }

@@ -38,7 +38,6 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -209,7 +208,7 @@ class MainActivity : AppCompatActivity() {
         val saved = Prefs.sheetsSaved(this)
         findViewById<TextView>(R.id.savedCount).apply {
             visibility = if (saved > 0) View.VISIBLE else View.GONE
-            text = "🌱 ${Prefs.savedText(saved)}"
+            show(Prefs.savedText(saved), R.drawable.ic_mark_leaf)
         }
         if (Sender.kept(this).isNotEmpty()) Work.sendLater(this)
     }
@@ -409,7 +408,7 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = collapsed && !night
     }
 
-    private fun snack(text: String) = Snackbar.make(root, text, Snackbar.LENGTH_SHORT).show()
+    private fun snack(text: String, icon: Int = 0) = showSnack(root, text, icon)
 
     private fun openUrl(url: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { snack("No browser found") }
@@ -453,19 +452,13 @@ class MainActivity : AppCompatActivity() {
     private fun renderServers() {
         serversBox.removeAllViews()
         val servers = Prefs.servers(this)
-        servers.forEachIndexed { i, s ->
+        servers.forEach { s ->
             val v = layoutInflater.inflate(R.layout.item_server, serversBox, false)
             v.findViewById<TextView>(R.id.name).text = s.name.ifBlank { s.url }
             v.findViewById<TextView>(R.id.address).text = s.url
             val pi = s.name.contains("pi", ignoreCase = true) || s.name.contains("raspberry", ignoreCase = true)
-            v.findViewById<View>(R.id.tile).setBackgroundResource(
-                when {
-                    pi -> R.drawable.bg_tile_green
-                    i % 2 == 0 -> R.drawable.bg_tile_blue
-                    else -> R.drawable.bg_tile_orange
-                }
-            )
-            v.findViewById<ImageView>(R.id.tileIcon).setImageResource(if (pi) R.drawable.ic_chip else R.drawable.ic_laptop)
+            v.findViewById<ImageView>(R.id.tileIcon)
+                .setImageResource(if (pi) R.drawable.ic_mark_chip else R.drawable.ic_mark_laptop)
             val h = health[s.url]
             val dot = v.findViewById<View>(R.id.dot)
             val status = v.findViewById<TextView>(R.id.status)
@@ -629,6 +622,6 @@ class MainActivity : AppCompatActivity() {
         health.clear()
         renderServers()
         refreshHealth()
-        snack("Paired with $name ✔")
+        snack("Paired with $name", R.drawable.ic_mark_sent)
     }
 }

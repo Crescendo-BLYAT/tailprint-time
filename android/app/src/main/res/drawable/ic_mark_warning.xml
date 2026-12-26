@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- made by app/packaging/icons/marks.py from marks/warning.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp" android:height="28dp"
+    android:viewportWidth="648" android:viewportHeight="640">
+    <group android:translateX="6" android:translateY="10">
+        <path android:pathData="M286 66C302 42 334 42 350 66L592 500C604 528 590 550 562 550H72C44 550 32 528 44 500Z" android:fillColor="#ffffff" android:strokeColor="#ffffff" android:strokeWidth="62" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M286 66C302 42 334 42 350 66L592 500C604 528 590 550 562 550H72C44 550 32 528 44 500Z" android:fillColor="#ffd21f" android:strokeColor="#7a3d00" android:strokeWidth="18" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M280 245C280 200 356 200 356 245L336 385C334 405 302 405 300 385Z" android:fillColor="#24150d" />
+        <path android:pathData="M281,456a37,37 0 1,0 74,0a37,37 0 1,0 -74,0z" android:fillColor="#24150d" />
+    </group>
+</vector>

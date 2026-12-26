@@ -7,7 +7,7 @@ release, so write it for the people who install the app. Start each section with
 
 **All apps**
 
-- **Our own drawings:** status messages and the activity log show drawn icons instead of emoji.
+- **Our own drawings:** status messages, the activity log and the Android server cards show drawn icons instead of emoji and plain glyphs.
 - **New version banner:** when a newer release is out, a red banner at the top of the Status page (on Android, above
   your servers) takes you to the download. The apps ask GitHub once a day and download nothing.
 - **Paper saver:** print 2 or 4 pages on one sheet and skip blank pages, with a count of the sheets you saved. It's off

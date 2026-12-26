@@ -557,8 +557,9 @@ class ClientApp(ctk.CTk):
                 text = j.get("instructions", "")
                 go = lambda s=s, j=j: self._work(lambda: sending.flip_continue(s, j["id"]), "Back side sent ✔")
             else:
-                # held by an earlier build of this app, which can't release it any more
-                text, go = f"Held on {s.name} for {j['printer']}. Cancel it and send it again to print.", None
+                # on the old shared token this can be the phone's job, so don't just say cancel
+                text = f"Held on {s.name} for {j['printer']}. Scan the printer's QR with the phone that sent it, or cancel it."
+                go = None
             rows.append((j["file"], text, go,
                          lambda s=s, j=j: self._work(lambda: cl.cancel(s, j["id"]), "Cancelled ✔")))
         if not rows:

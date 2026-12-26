@@ -169,7 +169,7 @@ def _sent_event(server_name: str, reply: dict):
         return ("Turn the paper over", f"{name}: {reply.get('instructions', '')}", True)
     if reply.get("warning"):
         return ("Check the printer", reply["warning"], False)
-    return ("Sent ✔", f"{name} is on its way to {reply.get('printer') or server_name}.", True)
+    return ("Sent", f"{name} is on its way to {reply.get('printer') or server_name}.", True)
 
 
 # ---------- following sent jobs ----------
@@ -204,7 +204,7 @@ def check(cfg: cl.ClientConfig) -> list:
             continue
         if state["state"] == "done":
             gone.add(item["id"])
-            events.append(("Your print is ready ☕", f"{item['file']} has left the print queue on "
+            events.append(("Your print is ready", f"{item['file']} has left the print queue on "
                                                      f"{item['server']}.", True))
         elif state["state"] == "problem" and state["message"] != item["told"]:
             told[item["id"]] = state["message"]

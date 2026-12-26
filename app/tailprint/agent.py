@@ -113,7 +113,7 @@ class Agent:
                 self.notify("Check the printer", r["warning"])
             else:
                 self.activity.add("✔ " + msg)
-                self.notify("Printed ✔", msg)
+                self.notify("Printed", msg)
         except Exception as e:
             log.exception("auto send failed")
             self.activity.add(f"✘ Couldn't send: {e}", ok=False)

@@ -4,6 +4,10 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -20,6 +24,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,15 +42,16 @@ import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlin.math.roundToInt
 
 private data class Health(val ok: Boolean, val text: String)
 
 class MainActivity : AppCompatActivity() {
     private companion object {
-        const val LOGO_TOP = 0.14f
-        const val LOGO_BOTTOM = 0.89f
+        const val LOGO_TOP = 0.14f   // where the sign's lettering starts, as a share of the picture's height
+        const val FADE_FROM = 0.70f  // where the fade into the page starts, as a share of the same
+        const val FADE_STEPS = 12
     }
-
 
     private lateinit var root: View
     private lateinit var toolbar: Toolbar
@@ -120,16 +126,19 @@ class MainActivity : AppCompatActivity() {
             val side = maxOf(dp(20), (right - left - dp(columnMax)) / 2)
             if (content.paddingLeft != side) content.post { content.updatePadding(left = side, right = side) }
         }
+        findViewById<View>(R.id.heroFade).background = heroFade()
         applyWindow()
 
         appbar.addOnOffsetChangedListener { ab, offset ->
             headerOffset = offset
             val range = ab.totalScrollRange.coerceAtLeast(1)
             val frac = (-offset.toFloat() / range).coerceIn(0f, 1f)
+            // the sign sinks (parallax) and fades as a whole, so the bar never cuts a straight edge across it
+            findViewById<View>(R.id.heroBox).alpha = (1f - frac / 0.55f).coerceIn(0f, 1f)
             titleBox.alpha = ((frac - 0.55f) / 0.35f).coerceIn(0f, 1f)
-            // solid before the title and the dark status-bar icons show, so neither sits on the logo
+            // solid before the title shows, so it never sits on the logo
             barBg.alpha = if (wide) 1f else ((frac - 0.45f) / 0.35f).coerceIn(0f, 1f)
-            updateBars(wide || frac > 0.8f)
+            updateBars(wide || frac > 0.3f)  // the sign is half faded here
         }
 
         findViewById<View>(R.id.btnScan).setOnClickListener { scanQr() }
@@ -244,24 +253,22 @@ class MainActivity : AppCompatActivity() {
         pane.updateLayoutParams { this.width = minOf((width * 0.42f).toInt(), dp(520)) }
 
         val header = if (wide) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.heroBox).visibility = header
+        findViewById<View>(R.id.heroBox).apply { visibility = header; alpha = 1f }  // open again after this
+        findViewById<View>(R.id.heroFade).visibility = header
         toolbar.visibility = header
 
-        // The whole neon sign stays clear: it starts below the status bar or camera cut-out, and the fade
-        // into the page only begins under "TIME". The picture's sign spans LOGO_TOP..LOGO_BOTTOM of its height.
+        // The sign is a square that fades into the page from just under the printer, over "TIME", down to its
+        // bottom edge. The top of "TailPrint" starts below the status bar or camera cut-out.
         val squareWidth = if (width > 0) width else resources.displayMetrics.widthPixels
-        val fade = dp(96)
         val clear = barsTop + dp(8)
         // leave room for the page on short windows, and for both halves of it under a tablet's sign
         val part = if (shape == BigScreen.DOCK) 0.42f else 0.6f
         val maxHeight = (dp(config.screenHeightDp) * part).toInt()
-        val logo = minOf(
-            squareWidth,
-            ((maxHeight - fade) / LOGO_BOTTOM).toInt(),
-            ((maxHeight - fade - clear) / (LOGO_BOTTOM - LOGO_TOP)).toInt()
-        ).coerceAtLeast(dp(120))
+        val logo = minOf(squareWidth, maxHeight, ((maxHeight - clear) / (1 - LOGO_TOP)).toInt())
+            .coerceAtLeast(dp(120))
         val shift = (clear - (logo * LOGO_TOP).toInt()).coerceAtLeast(0)
-        val height = shift + (logo * LOGO_BOTTOM).toInt() + fade
+        val height = shift + logo
+        val fade = logo - (logo * FADE_FROM).toInt()
         val collapsing = findViewById<CollapsingToolbarLayout>(R.id.collapsing)
         collapsing.updateLayoutParams { this.height = if (wide) barsTop else height }
         collapsing.minimumHeight = if (wide) barsTop else dp(56) + barsTop
@@ -358,6 +365,24 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyWindow()
+    }
+
+    /**
+     * Clear to the page colour along a smoothstep curve, so neither end of the fade shows as a line.
+     * Three-stop XML gradients can't draw that curve.
+     */
+    private fun heroFade(): Drawable {
+        val page = ContextCompat.getColor(this, R.color.page_bg)
+        val colors = IntArray(FADE_STEPS + 1) {
+            val t = it.toFloat() / FADE_STEPS
+            ColorUtils.setAlphaComponent(page, (t * t * (3 - 2 * t) * 255).roundToInt())
+        }
+        val fade = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors)
+        // a solid last couple of pixels: rounding could leave one dark row of the picture under the header
+        return LayerDrawable(arrayOf(fade, ColorDrawable(page))).apply {
+            setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+            setLayerHeight(1, 2)
+        }
     }
 
     /** F5 or Ctrl+R checks the servers again: pulling down is awkward with a mouse. */

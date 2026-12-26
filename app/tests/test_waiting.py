@@ -190,11 +190,11 @@ def test_kept_while_the_server_is_off_and_sent_later(tmp_path, monkeypatch):
     assert len(sent) == 1 and sending.outbox() == []
 
 
-def test_an_old_server_is_never_sent_a_job_to_hold(tmp_path, monkeypatch):
+def test_an_old_server_is_never_sent_a_job_to_flip(tmp_path, monkeypatch):
     monkeypatch.setattr(cl, "features", lambda s: set())
     monkeypatch.setattr(cl, "print_file", lambda *a, **k: pytest.fail("sent"))
     with pytest.raises(cl.ClientError):
-        sending.send(HOME, pdf(tmp_path / "a.pdf", 1), hold=True)
+        sending.send(HOME, pdf(tmp_path / "a.pdf", 1), duplex="hand-long")
 
 
 # ---------- with the paper saver ----------
@@ -226,3 +226,11 @@ def test_a_printer_problem_after_the_first_side_is_told_with_the_turn_over_steps
     assert reply["status"] == "flip"
     assert reply["instructions"].startswith("⚠ Not printed yet: L310 is out of paper.")
     assert me.get("/waiting").json()["jobs"][0]["instructions"] == reply["instructions"]
+
+
+def test_a_job_kept_with_hold_on_is_sent_to_print(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(cl, "features", lambda s: {"once", "hold"})
+    monkeypatch.setattr(cl, "print_file", lambda server, path, job_id="", **o: sent.append(o) or {"status": "sent"})
+    sending._deliver(HOME, pdf(tmp_path / "a.pdf", 1), "x", {"hold": True, "duplex": ""})
+    assert sent == [{"duplex": ""}]

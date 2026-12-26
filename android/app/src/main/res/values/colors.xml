@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="page_bg">#F6F4FB</color>
-    <color name="page_bg_clear">#00F6F4FB</color>
     <color name="card_bg">#FFFFFF</color>
     <color name="text_primary">#181820</color>
     <color name="text_secondary">#70707F</color>

@@ -72,7 +72,7 @@ def handle(job: str):
                 printer = pr["printer"]
             r = sending.send(server, path, printer=printer, copies=pr["copies"], duplex=pr["duplex"],
                              mono=pr["mono"], paper=pr["paper"] or papers.from_pdf(path),
-                             orientation=pr["orientation"], hold=pr["hold"],
+                             orientation=pr["orientation"],
                              nup=pr["nup"], skip_blank=pr["skip_blank"])
             msg = f"Sent {path.name} to {printer or 'the default printer'} on {server.name}"
             if r.get("warning"):

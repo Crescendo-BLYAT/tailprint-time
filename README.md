@@ -89,14 +89,14 @@ Each phone, computer or browser gets its own token, so you can remove one withou
 **Updating from 1.4.x:** devices you already paired keep working, on the old token they all shared. The list marks them *old shared token*, and they can only be removed together. To get full control, pair each device again, then click **Turn off…** on the Devices page (`devices remove old`). That also cuts off old devices that never show up.
 
 ## Held jobs: print when you're there
-Turn on **Hold until I scan the printer's QR** and the job waits on the server. It comes out only when you, at the
+On the phone, turn on **Hold until I scan the printer's QR** and the job waits on the server. It comes out only when you, at the
 printer, scan its QR code, so nobody else picks up your pages.
 
 - **The sheet for the printer:** Server → **Printers** → **QR** → **Print it** (or **Save picture…**). On the command line:
   `tailprint-time-server qr NAME --print`.
 - **Phone:** turn on the switch in the share window. At the printer open **Waiting prints** → **Scan printer QR**.
-- **Computer:** turn on the switch on the *Printing* page or in the print window (`print --hold`). At the printer, type
-  the code under the QR on the **Waiting** page, or `tailprint-time release CODE`.
+
+Holding is for the phone, which you have with you at the printer. The desktop apps and command line print straight away.
 
 Only the device that sent a job can release or cancel it. Devices still on the old shared token count as one device.
 The QR holds no token, so it can stay on show. A held file is stored on the server, unencrypted, until it is printed,

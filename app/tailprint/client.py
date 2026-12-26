@@ -65,7 +65,7 @@ class ClientConfig:
         self.path.write_text(json.dumps(self.data, indent=2), encoding="utf-8")
 
     PREF_DEFAULTS = {"server": "", "printer": "", "copies": 1, "duplex": "", "mono": False, "paper": "", "orientation": "",
-                     "hold": False, "nup": 1, "skip_blank": False}
+                     "nup": 1, "skip_blank": False}
 
     def prefs(self) -> dict:
         """Default server/printer/options used for jobs that are sent without asking."""
@@ -160,7 +160,7 @@ def saved_text(sheets: int) -> str:
 
 
 def print_file(server: Server, path, printer="", copies=1, duplex="", mono=False, paper="", pages="",
-               orientation="", hold=False, job_id="", nup=1, skip_blank=False) -> dict:
+               orientation="", job_id="", nup=1, skip_blank=False) -> dict:
     p = Path(path)
     if not p.is_file():
         raise ClientError(f"File not found: {p}")
@@ -172,8 +172,6 @@ def print_file(server: Server, path, printer="", copies=1, duplex="", mono=False
             "nup": str(int(nup)), "skip_blank": "true" if skip_blank else "false"}
     if job_id:
         data["job_id"] = job_id
-    if hold:
-        data["hold"] = "true"
     if by_hand:
         data["by_hand"] = "true"
     with p.open("rb") as fh:
@@ -198,10 +196,6 @@ def job_state(server: Server, job_id: str) -> dict:
 
 def waiting_jobs(server: Server) -> list:
     return _request("GET", server, "/waiting", timeout=(6, 20)).json().get("jobs", [])
-
-
-def release(server: Server, code: str) -> dict:
-    return _request("POST", server, "/waiting/release", data={"code": code}, timeout=(8, 600)).json()
 
 
 def flip_continue(server: Server, job_id: str) -> dict:

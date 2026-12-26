@@ -73,11 +73,9 @@ def cmd_print(cfg, a):
         try:
             duplex = f"hand-{a.duplex or 'long'}" if a.by_hand else a.duplex or ""
             r = sending.send(s, f, a.printer or "", a.copies, duplex, a.mono, a.paper or "",
-                             a.pages or "", a.orientation or "", a.hold,
+                             a.pages or "", a.orientation or "",
                              a.per_sheet, a.skip_blank)
-            if r["status"] == "held":
-                print(f"⏸ {f}: held on {s.name}. Scan the QR on the printer, or: tailprint-time release CODE")
-            elif r["status"] == "flip":
+            if r["status"] == "flip":
                 print(f"↻ {f}: {r['instructions']}\n  Then run: tailprint-time continue {r['id']}")
             elif r.get("warning"):
                 print(f"⚠ {f}: {r['warning']}")
@@ -99,16 +97,6 @@ def cmd_waiting(cfg, a):
     for j in cl.waiting_jobs(s):
         what = "held" if j["stage"] == "held" else "turn paper over"
         print(f"{j['id']}  {what:<15}  {j['file']} -> {j['printer']} on {s.name}")
-
-
-def cmd_release(cfg, a):
-    reply = sending.release(cfg, cfg.find(a.server), a.code)
-    for r in reply["jobs"]:
-        print(f"✔ {r['file']} -> {reply['printer']}")
-        if r["status"] == "flip":
-            print(f"  {r['instructions']}\n  Then run: tailprint-time continue {r['id']}")
-    if not reply["jobs"]:
-        print(f"Nothing of yours is held for {reply['printer']}")
 
 
 def cmd_continue(cfg, a):
@@ -206,12 +194,9 @@ def main(argv=None):
     sp.add_argument("--skip-blank", action="store_true", help="paper saver: leave out blank pages")
     sp.add_argument("--by-hand", action="store_true",
                     help="two-sided for a printer that can't: print one side, turn the stack, then `continue`")
-    sp.add_argument("--hold", action="store_true", help="print only once you scan the QR code on the printer")
 
     sp = sub.add_parser("waiting", help="list jobs that wait (and send those kept while a server was off)")
     sp.add_argument("-s", "--server")
-    sp = sub.add_parser("release", help="print your held jobs, using the code under the printer's QR")
-    sp.add_argument("code"); sp.add_argument("-s", "--server")
     for name, hlp in (("continue", "print the back side of a two-sided-by-hand job"), ("cancel", "drop a waiting job")):
         sp = sub.add_parser(name, help=hlp)
         sp.add_argument("id", help="from `waiting`"); sp.add_argument("-s", "--server")
@@ -220,7 +205,7 @@ def main(argv=None):
     cfg = cl.ClientConfig()
     handlers = {"pair": cmd_pair, "add": cmd_add, "servers": cmd_servers, "remove": cmd_remove,
                 "default": cmd_default, "about": cmd_about, "cups": cmd_cups, "printers": cmd_printers, "print": cmd_print, "ping": cmd_ping,
-                "print-menu": cmd_print_menu, "waiting": cmd_waiting, "release": cmd_release,
+                "print-menu": cmd_print_menu, "waiting": cmd_waiting,
                 "continue": cmd_continue, "cancel": cmd_cancel}
     try:
         return handlers[a.cmd](cfg, a) or 0

@@ -28,6 +28,8 @@ ready notices have not been tried on a real printer yet.
 
 **Android app**
 
+- **Tablets and Samsung DeX:** a big-screen layout with a menu at the side or along the bottom and two columns, which
+  rearranges as you resize the window.
 - Fixed: on some phones the home screen kept flipping between the big logo and the small title bar while scrolling.
 
 ## 1.4.6

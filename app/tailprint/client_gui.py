@@ -14,7 +14,7 @@ from PIL import Image
 
 from . import CLIENT_NAME
 from . import client as cl
-from . import guigc, papers, sending
+from . import guigc, marks, papers, sending
 from .about_ui import build_about
 from .client_activity import ActivityLog
 from .paths import asset
@@ -175,8 +175,8 @@ class ClientApp(ctk.CTk):
             self.load_waiting()
 
     def toast(self, text, ms=6000):
-        self.toast_lbl.configure(text=text)
-        self.after(ms, lambda: self.toast_lbl.cget("text") == text and self.toast_lbl.configure(text=""))
+        text = marks.put(self.toast_lbl, text)
+        self.after(ms, lambda: self.toast_lbl.cget("text") == text and marks.put(self.toast_lbl, ""))
 
     def _title(self, p, text, sub=None):
         p.grid_columnconfigure(0, weight=1)
@@ -254,7 +254,7 @@ class ClientApp(ctk.CTk):
         self.sys_lbl = line(2, self._tiles[1],
                             "Virtual printer" if IS_WIN else "Print menu" if IS_MAC else "System printers",
                             "Set up", "system")
-        self.sys_lbl.configure(text="Checking…")
+        marks.put(self.sys_lbl, "Checking…", size=22)
 
         p.grid_rowconfigure(5, weight=1)     # keeps the button at the bottom
         GoButton(p, "Print a test page", self.print_test_page).grid(row=6, column=0, sticky="w", padx=24, pady=(6, 2))
@@ -296,7 +296,7 @@ class ClientApp(ctk.CTk):
                 self.status_lbl.configure(text="Can't reach your server")
                 self.status_sub.configure(text=self.health[bad[0]][1])
         saved = cl.ClientConfig().data.get("sheets_saved")  # fresh: the tray helper counts too
-        self.saved_lbl.configure(text=f"🌱 {cl.saved_text(saved)} with the paper saver" if saved else "")
+        marks.put(self.saved_lbl, f"🌱 {cl.saved_text(saved)} with the paper saver" if saved else "")
         # destination
         pr = self.cfg.prefs()
         try:
@@ -707,8 +707,8 @@ class ClientApp(ctk.CTk):
     def _print_menu_refresh(self):
         from . import mac_print
         on = mac_print.installed()
-        self.pm_status.configure(text="✔ “Send to TailPrint Time” is in the Print menu" if on else "✘ Not added yet")
-        self.sys_lbl.configure(text="✔ Added" if on else "Not added yet")
+        marks.put(self.pm_status, "✔ “Send to TailPrint Time” is in the Print menu" if on else "✘ Not added yet")
+        marks.put(self.sys_lbl, "✔ Added" if on else "Not added yet", size=22)
 
     # ---------------------------------------------------------------- Linux: system printers page
     def _build_system(self, p):
@@ -760,11 +760,15 @@ class ClientApp(ctk.CTk):
 
     def render_activity(self):
         self._act_stamp = self.activity.stamp()
-        lines = [f"{'✔' if i['ok'] else '✘'} {i['t']}  {i['text']}" for i in self.activity.recent()]
-        self.log_box.configure(state="normal")
-        self.log_box.delete("1.0", "end")
-        self.log_box.insert("1.0", "\n".join(lines) or "Nothing yet. Print something to the TailPrint Time printer!")
-        self.log_box.configure(state="disabled")
+        rows = []
+        for i in self.activity.recent():
+            symbol, words = i["text"][:1], i["text"]
+            if symbol in marks.SYMBOLS:    # a warning or a wait says more than ok / not ok
+                words = words[1:].strip()
+            else:
+                symbol = "✔" if i["ok"] else "✘"
+            rows.append((symbol, f"{i['t']}  {words}"))
+        marks.fill(self.log_box, rows, "Nothing yet. Print something to the TailPrint Time printer!")
 
     # ---------------------------------------------------------------- main loop
     def poll(self):
@@ -810,14 +814,15 @@ class ClientApp(ctk.CTk):
                         want = self.cfg.prefs()["printer"]
                         self.p_printer.set(want if want in names else "Server default")
                 elif kind == "vp_status":
-                    self.vp_status.configure(text=msg[1])
-                    self.sys_lbl.configure(text="✔ Installed" if msg[2] == "installed" else "Not installed yet")
+                    marks.put(self.vp_status, msg[1])
+                    marks.put(self.sys_lbl, "✔ Installed" if msg[2] == "installed" else "Not installed yet",
+                              size=22)
                 elif kind == "sys_queues":
                     qs = msg[1]
                     text = ("Added to Linux apps:\n" + "\n".join(f"  • {clip(q)}" for q, _ in qs)) if qs else \
                         "None added yet. Run the first command below."
                     self.sys_list.configure(text=text)
-                    self.sys_lbl.configure(text=f"{len(qs)} printer(s) added" if qs else "None added yet")
+                    marks.put(self.sys_lbl, f"{len(qs)} printer(s) added" if qs else "None added yet", size=22)
         except queue.Empty:
             pass
         self._refresh_status()
@@ -919,7 +924,7 @@ class JobDialog(ctk.CTk):
         s = self._server()
         if not s:
             return
-        self.status.configure(text=f"Connecting to {clip(s.name)}…")
+        marks.put(self.status, f"Connecting to {clip(s.name)}…")
 
         def work():
             try:
@@ -938,12 +943,12 @@ class JobDialog(ctk.CTk):
             return
         s = self._server()
         if not s:
-            self.status.configure(text="Add a server first (open TailPrint Time Client).")
+            marks.put(self.status, "Add a server first (open TailPrint Time Client).")
             return
         try:
             opts = self.opts.values()
         except cl.ClientError as e:
-            self.status.configure(text=str(e))
+            marks.put(self.status, str(e))
             return
         opts.update(printer=self.printer_menu.get() if self.printer_menu.get() != "-" else "",
                     pages=self.pages.get().strip())
@@ -992,25 +997,25 @@ class JobDialog(ctk.CTk):
             while True:
                 msg = self.q.get_nowait()
                 if msg[0] == "status":
-                    self.status.configure(text=msg[1])
+                    marks.put(self.status, msg[1])
                 elif msg[0] == "printers":
                     _, sname, names, default = msg
                     if sname == self.server_menu.get():
                         self.printer_menu.configure(values=names or ["-"])
                         want = self.cfg.prefs()["printer"]
                         self.printer_menu.set(want if want in names else (default or (names[0] if names else "-")))
-                        self.status.configure(text="" if names else f"{clip(sname)} has no printers enabled")
+                        marks.put(self.status, "" if names else f"{clip(sname)} has no printers enabled")
                 elif msg[0] == "turned":
                     self.busy = False
                     self.print_btn.enable(True)
                     if not msg[1]:
-                        self.status.configure(text=f"✘ {msg[2]}")
+                        marks.put(self.status, f"✘ {msg[2]}")
                     else:
                         self.flips.pop(0)
                         if self.flips:
                             self._ask_turn(msg[2])
                         elif msg[2]:
-                            self.status.configure(text=f"⚠ {msg[2]}")
+                            marks.put(self.status, f"⚠ {msg[2]}")
                             self.print_btn.enable(False)
                         else:
                             self.destroy()
@@ -1023,7 +1028,7 @@ class JobDialog(ctk.CTk):
                 elif msg[0] == "done":
                     self.busy = False
                     self.print_btn.enable(True)
-                    self.status.configure(text=msg[2])
+                    marks.put(self.status, msg[2])
                     if msg[1]:
                         self._remove_temporary()
                         self.print_btn.enable(False)    # it went out: a second click would print it again
@@ -1046,7 +1051,7 @@ class JobDialog(ctk.CTk):
     def _ask_turn(self, warning=""):
         server, job = self.flips[0]
         first = f"⚠ {warning}\n" if warning else ""
-        self.status.configure(text=f"{first}{clip(job['file'])}: {job['instructions']}")
+        marks.put(self.status, f"{first}{clip(job['file'])}: {job['instructions']}")
         self.print_btn.configure(text="Continue (print the other side)")
         self.print_btn.enable(True)
 
@@ -1056,7 +1061,7 @@ class JobDialog(ctk.CTk):
         self.busy = True
         self.print_btn.enable(False)
         server, job = self.flips[0]
-        self.status.configure(text="Printing the other side…")
+        marks.put(self.status, "Printing the other side…")
 
         def work():
             try:

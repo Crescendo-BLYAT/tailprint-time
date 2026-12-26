@@ -27,7 +27,7 @@ def build_about(page, subtitle: str):
                  anchor="w").grid(row=1, column=1, sticky="w")
     ctk.CTkLabel(card, anchor="w", justify="left", wraplength=470, text_color=GREY,
                  text="Print from your phone or any computer to a printer anywhere, over Tailscale. "
-                      "Free to use. If it saves you a trip to the printer, you can buy me a coffee ☕"
+                      "Free to use. If it saves you a trip to the printer, you can buy me a coffee."
                  ).grid(row=2, column=1, sticky="nw", pady=(4, 20), padx=(0, 20))
 
     row = ctk.CTkFrame(page, fg_color="transparent")

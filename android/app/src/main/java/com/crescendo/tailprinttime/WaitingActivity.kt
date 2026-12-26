@@ -26,7 +26,12 @@ import com.journeyapps.barcodescanner.ScanOptions
 /** Jobs that aren't finished: held until you're at the printer, to be turned over, or not sent yet. */
 class WaitingActivity : AppCompatActivity() {
 
+    companion object {
+        const val FROM_HOME = "fromHome"  // the home page is underneath
+    }
+
     private lateinit var root: View
+    private var hasMenu = false  // a big window, where this is a page of the menu
     private lateinit var list: LinearLayout
     private var onServers: List<Pair<Server, WaitingJob>> = emptyList()
 
@@ -52,6 +57,7 @@ class WaitingActivity : AppCompatActivity() {
         val scale = BigScreen.scale(config.screenWidthDp, config.screenHeightDp)
         findViewById<ScaleFrame>(R.id.waitingScale).factor = scale
         val shape = BigScreen.of((config.screenWidthDp / scale).toInt(), (config.screenHeightDp / scale).toInt())
+        hasMenu = shape != BigScreen.NO
         BigMenu.show(this, shape, (config.screenHeightDp / scale).toInt())
         BigMenu.select(this, waiting = true)
         for (id in listOf(R.id.sideHome, R.id.dockHome)) {
@@ -107,13 +113,23 @@ class WaitingActivity : AppCompatActivity() {
 
     /** The menu's Home: back to the home page, also when a printer's QR code opened this one. */
     private fun goHome() {
-        startActivity(
-            Intent(this, MainActivity::class.java).addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_NO_ANIMATION
+        // opened from the home page, it is right underneath: closing this one is all it takes
+        if (!intent.getBooleanExtra(FROM_HOME, false)) {
+            startActivity(
+                Intent(this, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
+                )
             )
-        )
+        }
         finish()
+    }
+
+    /** From the menu, Home or Back is a change of page: no window sliding away. */
+    @Suppress("DEPRECATION")  // the replacement needs Android 14
+    override fun finish() {
+        super.finish()
+        if (hasMenu) overridePendingTransition(0, 0)
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

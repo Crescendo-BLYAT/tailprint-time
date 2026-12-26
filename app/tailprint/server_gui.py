@@ -11,7 +11,7 @@ import qrcode
 
 from . import (APP_NAME, SERVER_NAME, autostart, background, devices, firewall, logs, netutil,
                printers, printing)
-from . import guigc
+from . import guigc, marks
 from .paths import asset, data_dir
 from .about_ui import build_about
 from .device_ui import build_devices
@@ -108,8 +108,8 @@ class App(ctk.CTk):
         self.side.select(key)
 
     def toast(self, text, ms=6000):
-        self.toast_lbl.configure(text=text)
-        self.after(ms, lambda: self.toast_lbl.cget("text") == text and self.toast_lbl.configure(text=""))
+        text = marks.put(self.toast_lbl, text)
+        self.after(ms, lambda: self.toast_lbl.cget("text") == text and marks.put(self.toast_lbl, ""))
 
     def copy(self, text, what="Copied"):
         self.clipboard_clear()
@@ -357,15 +357,12 @@ class App(ctk.CTk):
 
     def _render_jobs(self):
         self._jobs_version = self.jobs.version
-        lines = []
+        rows = []
         for j in self.jobs.recent():
             mark = "✘" if not j.ok else "⏸" if j.kind == "held" else "⚠" if j.message else "✔"
             extra = f"  ({j.message})" if j.message else ""
-            lines.append(f"{mark} {j.time}  {j.file}  →  {j.printer}  ×{j.copies}{extra}")
-        self.log_box.configure(state="normal")
-        self.log_box.delete("1.0", "end")
-        self.log_box.insert("1.0", "\n".join(lines) or "Nothing printed yet. Share a file from your phone!")
-        self.log_box.configure(state="disabled")
+            rows.append((mark, f"{j.time}  {j.file}  →  {j.printer}  ×{j.copies}{extra}"))
+        marks.fill(self.log_box, rows, "Nothing printed yet. Share a file from your phone!")
 
     # ---------------------------------------------------------------- settings page
     def _build_settings(self, p):
@@ -483,7 +480,7 @@ class App(ctk.CTk):
                 title, text = (("Held for pickup", f"{job.file} waits for its sender at {job.printer}")
                                if job.kind == "held"
                                else ("Check the printer", f"{job.file}: {job.message}") if job.ok and job.message
-                               else ("Printed ✔", f"{job.file} → {job.printer}") if job.ok
+                               else ("Printed", f"{job.file} → {job.printer}") if job.ok
                                else ("Print failed", f"{job.file}: {job.message}"))
                 if self.tray_ok:
                     self.tray.notify(title, text)

@@ -18,7 +18,8 @@
     <color name="grad_pink">#FF5478</color>
     <color name="grad_green">#3DDC97</color>
     <color name="grad_teal">#12A58C</color>
-    <color name="update_bg">#FFC7C9</color>
+    <color name="update_bg">#FFD1D4</color>
+    <color name="update_edge">#F29BA0</color>
     <color name="update_text">#4E0A10</color>
     <color name="update_button">#B3261E</color>
 </resources>

@@ -189,7 +189,10 @@ class MainActivity : AppCompatActivity() {
         val current = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
         fun show(latest: String?) {
             findViewById<View>(R.id.updateBanner).visibility = if (latest == null) View.GONE else View.VISIBLE
-            if (latest != null) findViewById<TextView>(R.id.updateText).text = "New version $latest\nYou have $current"
+            if (latest != null) {
+                findViewById<TextView>(R.id.updateText).text = "Version $latest is out"
+                findViewById<TextView>(R.id.updateCurrent).text = "You have $current."
+            }
         }
         show(Updates.known(app, current))
         Thread {

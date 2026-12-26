@@ -8,19 +8,24 @@ from PIL import Image, ImageDraw
 from . import __version__, updates
 
 # the same pastel red in light and dark mode, with dark text on it
-_PINK, _INK, _BUTTON, _BUTTON_OVER = "#FFC7C9", "#4E0A10", "#B3261E", "#8F1D17"
+_PINK, _EDGE, _INK, _BUTTON, _BUTTON_OVER = "#FFD1D4", "#F29BA0", "#4E0A10", "#B3261E", "#8F1D17"
 
 
-def _warning_sign(size=30) -> ctk.CTkImage:
-    """⚠️ drawn here: Tk shows the character itself as a thin black outline."""
-    s = size * 8
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+def _warning_sign(size=44) -> ctk.CTkImage:
+    """Our own warning sign, the same shapes as Android's ic_warning.xml, on a 100 x 100 grid."""
+    k = size * 8 / 100
+    img = Image.new("RGBA", (size * 8, size * 8), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    edge = [(s * 0.5, s * 0.09), (s * 0.95, s * 0.89), (s * 0.05, s * 0.89)]
-    d.line(edge + edge[:2], fill="#FFC21A", width=round(s * 0.1), joint="curve")
-    d.polygon(edge, fill="#FFC21A")
-    d.rounded_rectangle((s * 0.45, s * 0.35, s * 0.55, s * 0.65), s * 0.05, fill="#3A2400")
-    d.ellipse((s * 0.44, s * 0.70, s * 0.56, s * 0.82), fill="#3A2400")
+    edge = [(50 * k, 10 * k), (93 * k, 86 * k), (7 * k, 86 * k)]
+    for colour, width in (("#7A3D00", 15), ("#FFD21F", 7)):     # a dark rim, so it stands off the red
+        d.line(edge + edge[:2], fill=colour, width=round(width * k), joint="curve")
+        if width == 7:
+            d.polygon(edge, fill=colour)
+    ink = "#24150C"
+    d.ellipse((43 * k, 32 * k, 57 * k, 46 * k), fill=ink)       # the mark: a tapering stroke and its dot
+    d.polygon([(43 * k, 39 * k), (57 * k, 39 * k), (53.5 * k, 62 * k), (46.5 * k, 62 * k)], fill=ink)
+    d.ellipse((46.5 * k, 58.5 * k, 53.5 * k, 65.5 * k), fill=ink)
+    d.ellipse((43.5 * k, 68.5 * k, 56.5 * k, 81.5 * k), fill=ink)
     return ctk.CTkImage(light_image=img, dark_image=img, size=(size, size))
 
 
@@ -28,17 +33,19 @@ class UpdateBanner(ctk.CTkFrame):
     """Goes in row 0 of a page and takes no room until there is a newer release."""
 
     def __init__(self, page):
-        super().__init__(page, fg_color=_PINK, corner_radius=18)
+        super().__init__(page, fg_color=_PINK, corner_radius=18, border_width=2, border_color=_EDGE)
         self.grid(row=0, column=0, sticky="ew", padx=24, pady=(12, 0))
         self.grid_remove()
         self.grid_columnconfigure(1, weight=1)
-        ctk.CTkLabel(self, text="", image=_warning_sign()).grid(row=0, column=0, padx=(16, 12), pady=8)
-        self.text = ctk.CTkLabel(self, text="", text_color=_INK, font=ctk.CTkFont(size=15, weight="bold"),
-                                 anchor="w")
-        self.text.grid(row=0, column=1, sticky="w")
+        ctk.CTkLabel(self, text="", image=_warning_sign()).grid(row=0, column=0, rowspan=2, padx=(16, 14), pady=10)
+        self.text = ctk.CTkLabel(self, text="", text_color=_INK, font=ctk.CTkFont(size=16, weight="bold"),
+                                 anchor="w", height=22)
+        self.text.grid(row=0, column=1, sticky="sw")
+        ctk.CTkLabel(self, text=f"You have {__version__}.", text_color=_INK, font=ctk.CTkFont(size=13),
+                     anchor="w", height=18).grid(row=1, column=1, sticky="nw")
         ctk.CTkButton(self, text="Get the update", width=130, height=34, corner_radius=17, fg_color=_BUTTON,
                       hover_color=_BUTTON_OVER, text_color="#FFFFFF", font=ctk.CTkFont(size=14, weight="bold"),
-                      command=lambda: webbrowser.open(updates.PAGE)).grid(row=0, column=2, padx=12)
+                      command=lambda: webbrowser.open(updates.PAGE)).grid(row=0, column=2, rowspan=2, padx=14)
         self._latest, self._shown = updates.known(), ""
         self._ask()
         self._refresh()
@@ -54,7 +61,7 @@ class UpdateBanner(ctk.CTkFrame):
         if self._latest != self._shown:
             self._shown = self._latest
             if self._latest:
-                self.text.configure(text=f"New version {self._latest} is out (you have {__version__})")
+                self.text.configure(text=f"Version {self._latest} is out")
                 self.grid()
             else:
                 self.grid_remove()

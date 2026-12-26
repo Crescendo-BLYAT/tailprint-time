@@ -26,6 +26,10 @@ ready notices have not been tried on a real printer yet.
 
 - A new look for the Server and Client windows: a sidebar with icons, big status cards and rounder buttons.
 
+**Android app**
+
+- Fixed: on some phones the home screen kept flipping between the big logo and the small title bar while scrolling.
+
 ## 1.4.6
 
 **Windows setup**

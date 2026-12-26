@@ -61,6 +61,7 @@ class MainActivity : AppCompatActivity() {
     private var lastCollapsed: Boolean? = null
     private var wide = false  // logo beside the page instead of above it
     private var barsTop = 0
+    private var arranged: List<Int>? = null  // window size and top inset applyWindow() last laid out for
     private var openSheet: BottomSheetDialog? = null
     private var sheetState: (() -> Bundle)? = null  // what is typed in the open server sheet
 
@@ -210,6 +211,11 @@ class MainActivity : AppCompatActivity() {
      */
     private fun applyWindow() {
         val config = resources.configuration
+        // The insets arrive again without anything moving (on some phones whenever the status bar icons
+        // change colour). Opening the header on those made it flip between the logo and the title bar.
+        val size = listOf(config.screenWidthDp, config.screenHeightDp, barsTop)
+        if (size == arranged) return
+        arranged = size
         val width = dp(config.screenWidthDp)
         wide = config.screenWidthDp >= 720
 

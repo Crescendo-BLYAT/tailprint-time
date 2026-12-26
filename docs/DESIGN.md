@@ -91,8 +91,18 @@ window is resized. All sizes are in dp, after any scaling.
 - **Waiting prints**: one centred column, at most 720 wide.
 - **Very big windows** are drawn larger: scale = the smaller of width / 1440 and height / 760, kept between 1 and 1.4
   (about 1.3 in a maximised DeX window on a 1080p screen). Home and Waiting prints only.
-- **Print window**: two columns, Hold beside Print, at most 720 wide, when the window is big (above) and at least 720
-  wide, or short. It and the add-server sheet are not scaled.
+- **Print window**: see below. It and the add-server sheet are not scaled.
+
+## Print window on Android
+The window that opens from another app's Share menu. Page colour, 32 corners, 24-corner cards.
+
+- **Phone, upright**: a sheet along the bottom with a grab handle; dragging the title down closes it.
+- **Big windows** (above, at least 720 wide) **and short screens**: two columns in a window at most 720 wide. Server
+  and switches on the left, the other options on the right, Print under the right column.
+- Header: the printer sticker, "Print", and what is ready to print.
+- Server and printer are rows with a drawn icon on a chip tile. Lists (server, printer, sides, paper size) open inside
+  the card, one at a time. Copies has − and + around a number that can be typed. Pages per sheet is a 1 / 2 / 4 switch.
+- Black & white, skip blank pages and hold are 54 × 30 switches, green when on. Print is the gradient pill, 60 high.
 
 ## Desktop (CustomTkinter)
 Shared with Attendance Time. `app/tailprint/theme.py` holds it and restyles CustomTkinter's defaults, so plain widgets

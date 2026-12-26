@@ -69,7 +69,8 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:label="TailPrint Time"
             android:taskAffinity=""
-            android:theme="@style/Theme.TailPrint.Share">
+            android:theme="@style/Theme.TailPrint.Share"
+            android:windowSoftInputMode="adjustResize">
 
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

@@ -33,7 +33,8 @@
         <LinearLayout
             android:id="@+id/sideHome"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
             android:layout_marginTop="4dp"
             android:background="@drawable/bg_nav_on"
             android:clickable="true"
@@ -66,7 +67,8 @@
         <LinearLayout
             android:id="@+id/sideWaiting"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
             android:layout_marginTop="4dp"
             android:clickable="true"
             android:focusable="true"

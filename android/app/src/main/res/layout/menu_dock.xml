@@ -24,7 +24,8 @@
             <LinearLayout
                 android:id="@+id/dockHome"
                 android:layout_width="200dp"
-                android:layout_height="52dp"
+                android:layout_height="wrap_content"
+                android:minHeight="52dp"
                 android:layout_marginStart="4dp"
                 android:layout_marginEnd="4dp"
                 android:background="@drawable/bg_nav_dock_on"
@@ -58,7 +59,8 @@
             <LinearLayout
                 android:id="@+id/dockWaiting"
                 android:layout_width="200dp"
-                android:layout_height="52dp"
+                android:layout_height="wrap_content"
+                android:minHeight="52dp"
                 android:layout_marginStart="4dp"
                 android:layout_marginEnd="4dp"
                 android:clickable="true"

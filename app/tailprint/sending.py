@@ -62,14 +62,14 @@ def _write(path: Path, data):
 
 # ---------- sending ----------
 def send(server: cl.Server, path, printer="", copies=1, duplex="", mono=False, paper="", pages="",
-         orientation="", hold=False, nup=1, skip_blank=False) -> dict:
+         orientation="", nup=1, skip_blank=False) -> dict:
     """Sends one file. If the server can't be reached it is kept and the reply's status is "waiting"."""
     path = Path(path)
     if not path.is_file():
         raise cl.ClientError(f"File not found: {path}")
     job_id = secrets.token_hex(8)
     opts = dict(printer=printer, copies=copies, duplex=duplex, mono=mono, paper=paper, pages=pages,
-                orientation=orientation, hold=hold, nup=nup, skip_blank=skip_blank)
+                orientation=orientation, nup=nup, skip_blank=skip_blank)
     try:
         reply = _deliver(server, path, job_id, opts)
     except cl.Unreachable as e:
@@ -81,13 +81,10 @@ def send(server: cl.Server, path, printer="", copies=1, duplex="", mono=False, p
 
 
 def _deliver(server, path, job_id, opts, maybe_sent=False) -> dict:
-    wanted = {"hold"} if opts["hold"] else set()
-    if opts["duplex"].startswith("hand-"):
-        wanted.add("flip")
+    opts = {k: v for k, v in opts.items() if k != "hold"}     # a job kept by a build that could hold
     known = cl.features(server)
-    if wanted - known:      # an older server would ignore the switch and print at once
-        raise cl.ClientError(f"Update TailPrint Time on {server.name} first: it can't "
-                             + ("hold jobs" if "hold" in wanted - known else "print two-sided by hand") + " yet")
+    if opts["duplex"].startswith("hand-") and "flip" not in known:    # an older server would print at once
+        raise cl.ClientError(f"Update TailPrint Time on {server.name} first: it can't print two-sided by hand yet")
     if maybe_sent and "once" not in known:
         raise cl.ClientError(f"The connection to {server.name} broke while sending. Check the printer, then "
                              "send it again if it didn't print")
@@ -168,8 +165,6 @@ def flush(cfg: cl.ClientConfig) -> list:
 
 def _sent_event(server_name: str, reply: dict):
     name = reply.get("file", "Your file")
-    if reply.get("status") == "held":
-        return ("Held on the server", f"{name} comes out when you scan the QR code on the printer.", True)
     if reply.get("status") == "flip":
         return ("Turn the paper over", f"{name}: {reply.get('instructions', '')}", True)
     if reply.get("warning"):
@@ -237,15 +232,6 @@ def tick() -> list:
 
 
 # ---------- jobs waiting on a server ----------
-def release(cfg: cl.ClientConfig, server: cl.Server, code: str) -> dict:
-    reply = cl.release(server, code)
-    for r in reply.get("jobs", []):
-        follow(server.name, r)
-        if r.get("sheets_saved"):      # a held job's paper saving is only known now
-            cl.ClientConfig().add_saved(r["sheets_saved"])
-    return reply
-
-
 def flip_continue(server: cl.Server, job_id: str) -> dict:
     reply = cl.flip_continue(server, job_id)
     follow(server.name, reply)

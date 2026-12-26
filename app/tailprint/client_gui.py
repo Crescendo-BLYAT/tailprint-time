@@ -451,17 +451,14 @@ class ClientApp(ctk.CTk):
                                    command=self.save_prefs)
         self.p_ask.grid(row=0, column=0, columnspan=2, padx=16, pady=14, sticky="w")
 
-        self.p_hold = ctk.CTkSwitch(ask, text="Hold jobs until I scan the printer's QR",
-                                    command=self.save_prefs)
-        self.p_hold.grid(row=1, column=0, padx=16, pady=(0, 14), sticky="w")
         self.p_ready = ctk.CTkSwitch(ask, text="Tell me when my print is ready", command=self.save_notify)
-        self.p_ready.grid(row=1, column=1, padx=16, pady=(0, 14), sticky="w")
+        self.p_ready.grid(row=1, column=0, padx=16, pady=(0, 14), sticky="w")
         if self.cfg.data.get("notify_ready", True):
             self.p_ready.select()
 
         if IS_WIN or IS_MAC:  # on Linux the print plug-in logs to CUPS, so there is no file to turn on
             self.p_debug = ctk.CTkSwitch(ask, text="Save a debug log (for troubleshooting)", command=self.save_debug_log)
-            self.p_debug.grid(row=2, column=0, padx=16, pady=(0, 14), sticky="w")
+            self.p_debug.grid(row=1, column=1, padx=16, pady=(0, 14), sticky="w")
             if self.cfg.data.get("debug_log"):
                 self.p_debug.select()
 
@@ -485,7 +482,6 @@ class ClientApp(ctk.CTk):
         self.p_server.set(cur if cur in servers else (servers[0] if servers else "-"))
         self.p_opts.load(pr)
         (self.p_ask.deselect if self.cfg.data.get("agent_auto", True) else self.p_ask.select)()
-        (self.p_hold.select if pr["hold"] else self.p_hold.deselect)()
         self._loading_prefs = False
         self._load_printers_for(self.p_server.get())
 
@@ -518,30 +514,19 @@ class ClientApp(ctk.CTk):
             return
         printer = self.p_printer.get()
         self.cfg.set_prefs(server=self.p_server.get() if self.p_server.get() != "-" else "",
-                           printer="" if printer == "Server default" else printer, hold=bool(self.p_hold.get()), **vals)
+                           printer="" if printer == "Server default" else printer, **vals)
         self.cfg.data["agent_auto"] = not bool(self.p_ask.get())
         self.cfg.save()
         self._refresh_status()
 
     # ---------------------------------------------------------------- waiting page
     def _build_waiting(self, p):
-        self._title(p, "Waiting", "Jobs not finished yet: held until you're at the printer, waiting for you to turn "
-                                  "the paper over, or kept here while the server is off.")
+        self._title(p, "Waiting", "Jobs not finished yet: waiting for you to turn the paper over, or kept here "
+                                  "while the server is off.")
         p.grid_rowconfigure(2, weight=1)
         self.wait_box = Scroll(p)
         self.wait_box.grid(row=2, column=0, sticky="nsew", padx=(18, 24))
         self.wait_box.grid_columnconfigure(0, weight=1)
-
-        at = ctk.CTkFrame(p)
-        at.grid(row=3, column=0, sticky="ew", padx=24, pady=10)
-        at.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(at, text="At the printer? Type the code under its QR to print what you held.",
-                     anchor="w").grid(row=0, column=0, columnspan=2, sticky="w", padx=16, pady=(12, 4))
-        self.code_entry = ctk.CTkEntry(at, placeholder_text="XXXX-XXXX")
-        self.code_entry.grid(row=1, column=0, sticky="ew", padx=(16, 8), pady=(0, 14))
-        self.code_entry.bind("<Return>", lambda e: self.release_held())
-        ctk.CTkButton(at, text="Print held jobs", width=140, command=self.release_held).grid(
-            row=1, column=1, padx=(0, 16), pady=(0, 14))
 
     def load_waiting(self):
         servers = self.cfg.servers()
@@ -572,7 +557,8 @@ class ClientApp(ctk.CTk):
                 text = j.get("instructions", "")
                 go = lambda s=s, j=j: self._work(lambda: sending.flip_continue(s, j["id"]), "Back side sent ✔")
             else:
-                text, go = f"Held on {s.name} for {j['printer']} until you scan its QR code", None
+                # held by an earlier build of this app, which can't release it any more
+                text, go = f"Held on {s.name} for {j['printer']}. Cancel it and send it again to print.", None
             rows.append((j["file"], text, go,
                          lambda s=s, j=j: self._work(lambda: cl.cancel(s, j["id"]), "Cancelled ✔")))
         if not rows:
@@ -605,27 +591,6 @@ class ClientApp(ctk.CTk):
             self.q.put(("reload_waiting",))
         self.toast("Working…")
         threading.Thread(target=work, daemon=True).start()
-
-    def release_held(self):
-        code, servers = self.code_entry.get().strip(), self.cfg.servers()
-        if not code:
-            self.toast("Type the code under the printer's QR first.")
-            return
-
-        def action():
-            last = cl.ClientError("Add a server first")
-            for s in servers:            # the code says which printer; find the server it belongs to
-                try:
-                    reply = sending.release(self.cfg, s, code)
-                except cl.ClientError as e:
-                    last = e
-                    continue
-                n = len(reply["jobs"])
-                return {"warning": f"Printing {n} held job(s) on {reply['printer']} ✔" if n
-                        else f"Nothing of yours is held for {reply['printer']}"}
-            raise last
-        self.code_entry.delete(0, "end")
-        self._work(action, "")
 
     # ---------------------------------------------------------------- Windows: virtual printer page
     def _build_vprinter(self, p):
@@ -845,7 +810,7 @@ class JobDialog(ctk.CTk):
         self.q = queue.Queue()
         self.busy = False
         self.title("TailPrint Time · Print")
-        fixed_window(self, 580, 660)
+        fixed_window(self, 580, 620)
         self.after(250, lambda: _set_window_icon(self))
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(3, weight=1)     # keeps the buttons at the bottom
@@ -879,9 +844,7 @@ class JobDialog(ctk.CTk):
         self.opts = OptionsPanel(opts)
         self.opts.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 0))
         self.pages = ctk.CTkEntry(opts, placeholder_text="Pages: all (e.g. 1-3,5)")
-        self.pages.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 8))
-        self.hold = ctk.CTkSwitch(opts, text="Hold until I scan the printer's QR code")
-        self.hold.grid(row=2, column=0, sticky="w", padx=14, pady=(0, 14))
+        self.pages.grid(row=1, column=0, sticky="ew", padx=14, pady=(0, 14))
 
         self.status = ctk.CTkLabel(self, text="", text_color=GREY, anchor="w", wraplength=480, justify="left")
         self.status.grid(row=3, column=0, sticky="ew", padx=24, pady=(4, 0))
@@ -895,8 +858,6 @@ class JobDialog(ctk.CTk):
 
         pr = self.cfg.prefs()
         self.opts.load(pr)
-        if pr["hold"]:
-            self.hold.select()
         servers = [s.name for s in self.cfg.servers()]
         self.server_menu.configure(values=servers or ["(no servers: open TailPrint Time Client)"])
         want = pr["server"] if pr["server"] in servers else (self.cfg.data.get("default") or (servers[0] if servers else ""))
@@ -951,7 +912,7 @@ class JobDialog(ctk.CTk):
             self.status.configure(text=str(e))
             return
         opts.update(printer=self.printer_menu.get() if self.printer_menu.get() != "-" else "",
-                    pages=self.pages.get().strip(), hold=bool(self.hold.get()))
+                    pages=self.pages.get().strip())
         self.busy = True
         self.print_btn.enable(False)
         files = list(self.files)
@@ -972,9 +933,8 @@ class JobDialog(ctk.CTk):
                     return
                 if reply["status"] == "flip":
                     flips.append((s, reply))
-                elif reply["status"] in ("waiting", "held"):
-                    notes[reply["status"]] = reply.get("warning") or (
-                        "Held on the server. Scan the QR code on the printer to print it.")
+                elif reply["status"] == "waiting":
+                    notes["waiting"] = reply["warning"]
                 else:
                     warning = reply.get("warning") or warning
             if flips:

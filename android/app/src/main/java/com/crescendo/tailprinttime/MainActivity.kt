@@ -455,7 +455,7 @@ class MainActivity : AppCompatActivity() {
         val servers = Prefs.servers(this)
         servers.forEachIndexed { i, s ->
             val v = layoutInflater.inflate(R.layout.item_server, serversBox, false)
-            v.findViewById<TextView>(R.id.name).text = s.name.ifBlank { s.url }
+            v.findViewById<TextView>(R.id.name).text = ownLine(this, s.name.ifBlank { s.url })
             v.findViewById<TextView>(R.id.address).text = s.url
             val pi = s.name.contains("pi", ignoreCase = true) || s.name.contains("raspberry", ignoreCase = true)
             v.findViewById<View>(R.id.tile).setBackgroundResource(
@@ -505,7 +505,7 @@ class MainActivity : AppCompatActivity() {
                         when {
                             names.isEmpty() -> "Online · no printers shared"
                             names.size == 1 -> "Online · ${names[0]}"
-                            else -> "Online · ${short(names[0], 28)} +${names.size - 1}"
+                            else -> "Online · ${short(names[0])} +${names.size - 1}"
                         }
                     )
                 } catch (e: java.io.IOException) {

@@ -59,6 +59,6 @@ def ellipsize(text, width, measure) -> str:
     return text[:low].rstrip() + "…"
 
 
-def clip(name, most=40) -> str:
+def clip(name, most=30) -> str:
     """A name inside a sentence, at most `most` characters. Only for names: never for messages or addresses."""
     return ellipsize(name, most, len)

@@ -241,7 +241,7 @@ class WaitingActivity : AppCompatActivity() {
 
     private fun card(title: String, text: String, onContinue: (() -> Unit)?, onCancel: () -> Unit) {
         val v = layoutInflater.inflate(R.layout.item_waiting, list, false)
-        v.findViewById<TextView>(R.id.waitingName).text = title
+        v.findViewById<TextView>(R.id.waitingName).text = ownLine(this, title)
         v.findViewById<TextView>(R.id.waitingText).text = text
         val go = v.findViewById<Button>(R.id.waitingContinue)
         go.visibility = if (onContinue == null) View.GONE else View.VISIBLE

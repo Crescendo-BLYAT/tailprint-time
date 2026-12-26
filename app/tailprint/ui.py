@@ -1,4 +1,6 @@
 """Window behaviour shared by the Server and Client: one fixed size, and no scrollbars anywhere."""
+import tkinter
+
 import customtkinter as ctk
 
 from .util import IS_WIN, ellipsize
@@ -35,9 +37,47 @@ def fixed_window(win, width=WIDTH, height=HEIGHT):
     win.resizable(False, False)
 
 
+def _fitted(text, width, measure) -> str:
+    return ellipsize(text, min(width, 30 * measure("0")), measure)     # never more than 30 characters' width
+
+
 def short(text, width, size=14, bold=False) -> str:
     """A name for a label `width` units wide, on one line. Call it from the window's own thread only."""
-    return ellipsize(text, width, ctk.CTkFont(size=size, weight="bold" if bold else "normal").measure)
+    return _fitted(text, width, ctk.CTkFont(size=size, weight="bold" if bold else "normal").measure)
+
+
+def tip(widget, full):
+    """Pointing at a cut name shows all of it. `full` is the text, or a function for one that changes;
+    nothing shows while it is empty."""
+    box = []
+
+    def hide(_event=None):
+        while box:
+            box.pop().destroy()
+
+    def show(event):
+        hide()
+        text = full() if callable(full) else full
+        if not text:
+            return
+        dark = ctk.get_appearance_mode() == "Dark"
+        win = tkinter.Toplevel(widget)
+        win.wm_overrideredirect(True)
+        win.attributes("-topmost", True)
+        tkinter.Label(win, text=text, wraplength=460, justify="left", padx=10, pady=6,
+                      bg="#2A2A32" if dark else "#FFFFFF", fg="#F5F5F8" if dark else "#14141C",
+                      highlightthickness=1, highlightbackground="#3A3A44" if dark else "#D0D1DC").pack()
+        win.wm_geometry(f"+{event.x_root + 12}+{event.y_root + 18}")
+        box.append(win)
+
+    widget.bind("<Enter>", show, add="+")
+    widget.bind("<Leave>", hide, add="+")
+    widget.bind("<Destroy>", hide, add="+")
+
+
+def tip_if_cut(widget, full, shown):
+    if shown.endswith("…") and shown != full:
+        tip(widget, full)
 
 
 class NameMenu(ctk.CTkOptionMenu):
@@ -47,13 +87,14 @@ class NameMenu(ctk.CTkOptionMenu):
         kw.setdefault("dynamic_resizing", False)     # or a long name pushes the page wider than the window
         super().__init__(master, **kw)
         self.bind("<Configure>", lambda e: self._fit(), add="+")
+        tip(self, lambda: self._current_value if self._text_label.cget("text") != self._current_value else "")
         self._fit()
 
     def _fit(self):
         width = self.winfo_width()
         width = self._reverse_widget_scaling(width) if width > 1 else self._desired_width
         room = width - self._current_height - self._corner_radius - 8      # the arrow and the left edge
-        self._text_label.configure(text=ellipsize(self._current_value, room, self._font.measure))
+        self._text_label.configure(text=_fitted(self._current_value, room, self._font.measure))
 
     def set(self, value):
         super().set(value)

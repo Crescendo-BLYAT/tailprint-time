@@ -12,7 +12,7 @@ This folder stands on its own. Copy the whole of `docs/design/` into another app
 
 ![Desktop, tablet and phone layouts with the update warning](example-window.jpg)
 
-The people and computers in the pictures are made up.
+The people and computers in the pictures are made up. The first picture still has an older, shorter fade; see "example-fade.jpg" below for the current one.
 
 ## Rules that matter most
 
@@ -63,32 +63,94 @@ Inter (free, SIL Open Font License; ship the font file with the app), else the s
 
 ## Shape and parts
 
-- **Cards:** rounded, 28 radius on phones, 24 on desktop and tablet. A very soft shadow in light, none in dark.
+- **Typed names stay on one line.** Anything a person typed (names of rooms, people, phones, computers) never wraps or pushes the layout: it ends in "…". See [Long names](#long-names).
+- **Cards:** rounded, 28 radius on phones, 24 on desktop and tablet (TailPrint Time's [big Android screens](#android-big-screens-tailprint-times-layout-still-being-tested) keep 28). A very soft shadow in light, none in dark.
 - **Section header:** bold, left aligned, with an optional tinted chip on the right (such as `+ Add`).
 - **Main button:** full width pill, 56 to 64 high, cyan to blue, white bold text with an icon.
 - **Other buttons:** pills. Soft tint with accent text (small), quiet grey (second choice), warm tint with orange-brown text (delete).
 - **Icon tiles:** rounded squares of 46 to 52, corner about 30 % of the side, gradient with a white line icon.
 - **Line icons:** 24 grid, stroke about 1.9, round caps and joins.
 - **Switches:** 54 by 30, green when on.
+- **Suggestions while typing:** a rounded list (20 radius, hairline edge) right under the field, five at most. Each row has the photo (rounded square, 44 to 48; initials without one), the name with the typed part in accent text, and a caption that tells namesakes apart. It floats over the page on desktop and pushes content down on phones and in dialogs.
+- **People in lists:** their photo as a rounded square (36 on desktop, 42 on phones), initials until it loads or without one, an orange edge for unknown people. Load only rows near the screen.
 - **Adding to a list:** a dashed `+ Add another …` card at the end. Never empty placeholder rows.
 - **Touch targets:** at least 44, also where the button looks smaller.
 - **Support card:** real PayPal, Ko-fi and Reddit logos on white rounded chips, the same in light and dark.
+
+## Submenu in a card
+
+Choosing from a short list (such as the room) opens inside the card that shows the current choice. It does not open a panel over the page.
+
+- The section header has a chip: "Change" with a pencil, "Done" with a tick while open. The chip and the card both open and close it. The card's arrow points right when closed and down when open.
+- The list is a little narrower than the card's top, so it reads as its submenu: 14 in from each side. The open card is **one shape**: full width around the current choice, then its outline curves in on both sides to meet the list, with no frame left around the list.
+  - Corners: 24 at the top, 20 at the bottom of the list.
+  - The curve on each side is one cubic S over 36 of height, centred on the line between the choice and the list (`y`): from `(w, y - 18)`, control points `(w, y)` and `(w - 14, y)`, to `(w - 14, y + 18)`, and mirrored on the left.
+  - The list is filled with the text colour at 4 % (the same rule in light and dark), with 20 corners at its top. The card's edge and shadow follow the whole shape.
+- Rows are at least 62 high, padded 12 at the sides and 7 above and below, with a divider between them. Icon tile, then the name (16, semibold) on one line.
+- The chosen row has its name in accent text and a 22 tick at the end. Choosing closes the list.
+- A long list makes the page longer. It does not scroll inside the card.
+
+## Long names
+
+Applies to all text a person typed, wherever it is shown. Text the app wrote itself may still wrap.
+
+- One line, ending in "…". On a line of its own, it takes the space there is (phone) or at most 30 characters' width, whichever is less (desktop and tablet: `max-width: min(100%, 30ch); white-space: nowrap; overflow: hidden; text-overflow: ellipsis`).
+- Inside a sentence on a phone, cut after 29 characters and add "…", so the sentence stays readable.
+- On desktop, pointing at a cut name shows all of it.
+- The full text is kept: in the field where it is edited, in exports such as Excel, and in the data.
 
 ## Layout
 
 ### Phone
 
-- The sign fills a square at the top, as wide as the screen, and fades into the page colour. The fade starts under the word TIME and its glow.
-- On scrolling, the sign sinks and fades, and a title bar pins with a centred title: `Name [small icon] Name`. Status bar icons turn from light to dark in the light theme.
+- The sign fills a square at the top, as wide as the screen, and fades into the page colour. The fade is long and soft: it starts just under the middle drawing, passes over TIME and reaches the page colour at the bottom edge of the square. TIME stays readable but partly washed out. No black band and no visible line, in light or dark.
+
+  ![The soft fade in light and dark](example-fade.jpg)
+
+  - The fade is in the page colour, from 0.70 of the sign's height down to 1.00, the bottom edge. Its strength is `3t² - 2t³`, with `t` from 0 to 1 over that range. The last 2 px are solid page colour.
+  - The top of the lettering stays at least 8 dp below the status bar.
+- Scrolling folds the sign into a pinned title bar with a centred title: `Name [small icon] Name`. "Collapsed" goes from 0 (the whole sign) to 1 (only the title bar is left):
+
+  | What | When |
+  | --- | --- |
+  | sign's opacity | `1 - collapsed / 0.55`, so it is gone at 0.55 |
+  | status bar icons turn dark (light theme) | above 0.30 |
+  | title bar and title fade in | from 0.45 to 0.80 |
+
+  The fade stays on the bottom edge while the sign moves slower behind it (parallax).
 - One short tagline under the sign, then the main button.
 - One column, at most 600 wide.
 
 ### Desktop and tablet
 
-- Sidebar (about 236 wide): the sign in a rounded black tile at the top, then pages, each with a small icon tile. The open page is a card with a gradient tile. The computer's name or the version sits at the bottom.
+- Sidebar (about 236 wide): the sign in a rounded black tile at the top, then pages, each with a small icon tile. The open page is a card with a gradient tile. The computer's name or the version sits at the bottom. A long name stays on one line and ends in "…". A connected helper shows only the server's name beside a green dot; a lost one shows a hollow ring and "Not connected". On a low screen the pages sit closer together, so the sign stays large.
 - Status pages lead with a big card.
 - On a tablet held upright, the sign goes on top as on a phone and the menu becomes a bottom dock.
 - Check narrow and low windows, down to 640 by 520 and 588 by 364.
+
+### Android big screens (TailPrint Time's layout, still being tested)
+
+This is how TailPrint Time lays out tablets and Samsung DeX. It has been checked in an emulator only, not on real DeX, and may still change. It comes from [TailPrint Time pull request 29](https://github.com/Crescendo-BLYAT/tailprint-time/pull/29).
+
+One APK. The layout follows the window's size only, never the device model, and rearranges as the window is resized. All sizes are in dp, after scaling.
+
+| Window, checked in this order | Layout |
+| --- | --- |
+| at least 600 wide and 720 high, and taller than wide | **dock**: sign on top as on a phone, menu along the bottom |
+| at least 720 wide and 480 high | **side**: sign and menu at the side |
+| at least 600 wide and 720 high | dock |
+| anything smaller | phone layout (from 720 wide the sign sits beside the page) |
+
+- **Side menu:** 260 wide, padding 16. The whole sign in a black square of 228 with 24 corners, shrinking to 140 on low windows (window height minus 250). Items at least 56 high, 20 corners, a 36 icon tile with 11 corners, 15 bold text. The open page is a card with a gradient tile. The version at the bottom.
+- **Dock:** a floating pill, 36 corners, a 1 edge in the divider colour, elevation 6, 16 above the navigation bar. Two items, 200 wide and at least 52 high; the open one has the chip colour. The page leaves 104 free under it.
+- The menu stays on every page it lists.
+- **Home:** two equal columns, 24 apart, once the page beside the menu is at least 600 wide. At most 1200 wide with two columns, 600 with one. Side edges at least 20.
+- From 640 page width the update warning lies flat, with the button at the right. In the side layout it comes first.
+- In the dock layout the sign is at most 42 % of the window's height, with the same fade as the phone. Pages with one column are at most 720 wide.
+- **Very big windows** are drawn larger: the smaller of width / 1440 and height / 760, kept between 1 and 1.4 (about 1.3 in a maximised DeX window on a 1080p screen).
+- **Print window:** two columns, at most 720 wide. It and the bottom sheet are not scaled.
+
+**Open difference:** these screens keep the phone's 28 card corner, while this guide gives desktop and tablet cards 24. Neither has been chosen for Android big screens.
 
 ### Web
 
@@ -125,6 +187,28 @@ Tube colours: cyan `#25C9FF`, amber `#FF9A3C`, green `#35E67F`, white `#EAF6FF`.
 Sticker colours: cyan `#1BCBF2`, outline `#0B2A3C`, cup red `#FF2F48`, steam orange `#FF9A1F`.
 
 Ready-made: [Attendance Time sticker](sticker-attendance.svg), [TailPrint Time sticker](sticker-tailprint.svg).
+
+## Drawn icons
+
+Where a person picks or recognises a thing by its picture (such as a room), use our own drawings, not the system's emoji. The line icons on gradient tiles stay as they are for menus, buttons and settings.
+
+![The drawn icons in light and dark](icons.png)
+
+The SVG files are in [icons/](icons/). Copy them as they are.
+
+| Part | Rule |
+| --- | --- |
+| Grid | 48, with 2 more on every side for the white edge (`viewBox="-2 -2 52 52"`) |
+| Outline | `#0B2A3C`, 2.4 wide, round caps and joins. Small inner details 1.8 to 2.2 |
+| White edge | the whole drawing once more underneath, in white, each stroke 5 wider |
+| Fill | flat, no gradients or shadows: cyan `#1BCBF2`, red `#FF2F48`, orange `#FF9A1F`, yellow `#FFD21F`, green `#3DDC97`, teal `#12A58C`, blue `#2E78FF`, pink `#FF5478`, violet `#8B6CF0`. Grey, brown and skin tones only where the object needs them |
+| Shapes | one object, or two at most, chunky and filling most of the grid. A few large details, nothing thinner than the outline |
+| Light and dark | the same file in both. It sits on a tile in the chip colour; the white edge keeps it clear on dark |
+| Size | drawn 34 to 36 on a tile of 46 to 50. Never under 28 |
+
+**Stay neutral.** No religious symbols or places of worship (no cross, mosque or praying hands), and nothing else that takes a side.
+
+Where people may also type an emoji, keep that: store the emoji, show our drawing when there is one and the emoji itself when there is not.
 
 ## Update warning
 

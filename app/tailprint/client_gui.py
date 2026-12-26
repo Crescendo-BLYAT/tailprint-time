@@ -19,7 +19,7 @@ from .about_ui import build_about
 from .client_activity import ActivityLog
 from .paths import asset
 from .theme import GOOD, QUIET, SUB, WARN, GoButton, Sidebar, header, hero, section, tile
-from .ui import NameMenu, Scroll, fixed_window, scroll_keys, short
+from .ui import NameMenu, Scroll, fixed_window, scroll_keys, short, tip, tip_if_cut
 from .update_ui import UpdateBanner
 from .util import IS_MAC, IS_WIN, clip, notify, open_path
 
@@ -247,6 +247,8 @@ class ClientApp(ctk.CTk):
             return value
 
         self.dest_lbl = line(0, self._tiles[0], "Jobs are sent to", "Change", "printing")
+        self._dest_full = ""
+        tip(self.dest_lbl, lambda: self._dest_full)
         self.sys_lbl = line(2, self._tiles[1],
                             "Virtual printer" if IS_WIN else "Print menu" if IS_MAC else "System printers",
                             "Set up", "system")
@@ -290,8 +292,11 @@ class ClientApp(ctk.CTk):
             s = self.cfg.find(pr["server"] or None)
             h = self.health.get(s.name)
             printer = pr["printer"] or (h[3] if h and h[3] else "default printer")
-            self.dest_lbl.configure(text=f"{short(printer, 210, 16, True)}  on  {short(s.name, 160, 16, True)}")
+            text = f"{short(printer, 210, 16, True)}  on  {short(s.name, 160, 16, True)}"
+            self._dest_full = f"{printer}  on  {s.name}" if "…" in text else ""
+            self.dest_lbl.configure(text=text)
         except cl.ClientError:
+            self._dest_full = ""
             self.dest_lbl.configure(text="(add a server first)")
 
     def print_test_page(self):
@@ -376,8 +381,10 @@ class ClientApp(ctk.CTk):
             h = self.health.get(s.name)
             color = COLORS["off"] if h is None else (COLORS["ok"] if h[0] else COLORS["bad"])
             ctk.CTkLabel(card, text="●", font=f(20), text_color=color).grid(row=0, column=0, rowspan=2, padx=(16, 8), pady=12)
-            ctk.CTkLabel(card, text=short(s.name, 390, 16, True), font=f(16, True),
-                         anchor="w").grid(row=0, column=1, sticky="sw", pady=(10, 0))
+            shown = short(s.name, 390, 16, True)
+            label = ctk.CTkLabel(card, text=shown, font=f(16, True), anchor="w")
+            label.grid(row=0, column=1, sticky="sw", pady=(10, 0))
+            tip_if_cut(label, s.name, shown)
             sub = s.url + ("" if h is None else f"   ·   {h[1]}")
             ctk.CTkLabel(card, text=sub, text_color=GREY, anchor="w", justify="left", wraplength=420).grid(
                 row=1, column=1, sticky="nw", pady=(0, 10))
@@ -570,8 +577,10 @@ class ClientApp(ctk.CTk):
             card = ctk.CTkFrame(self.wait_box)
             card.grid(row=i, column=0, sticky="ew", pady=5)
             card.grid_columnconfigure(0, weight=1)
-            ctk.CTkLabel(card, text=short(name, 370, 15, True), font=f(15, True), anchor="w").grid(
-                row=0, column=0, sticky="w", padx=16, pady=(10, 0))
+            shown = short(name, 370, 15, True)
+            label = ctk.CTkLabel(card, text=shown, font=f(15, True), anchor="w")
+            label.grid(row=0, column=0, sticky="w", padx=16, pady=(10, 0))
+            tip_if_cut(label, name, shown)
             ctk.CTkLabel(card, text=text, text_color=GREY, anchor="w", justify="left", wraplength=380).grid(
                 row=1, column=0, sticky="w", padx=16, pady=(0, 10))
             if go:
@@ -788,7 +797,7 @@ class ClientApp(ctk.CTk):
                     self.sys_lbl.configure(text="✔ Installed" if msg[2] == "installed" else "Not installed yet")
                 elif kind == "sys_queues":
                     qs = msg[1]
-                    text = ("Added to Linux apps:\n" + "\n".join(f"  • {clip(q, 60)}" for q, _ in qs)) if qs else \
+                    text = ("Added to Linux apps:\n" + "\n".join(f"  • {clip(q)}" for q, _ in qs)) if qs else \
                         "None added yet. Run the first command below."
                     self.sys_list.configure(text=text)
                     self.sys_lbl.configure(text=f"{len(qs)} printer(s) added" if qs else "None added yet")
@@ -830,8 +839,11 @@ class JobDialog(ctk.CTk):
         box = ctk.CTkFrame(head, fg_color="transparent")
         box.pack(side="left", fill="x", expand=True)
         ctk.CTkLabel(box, text="Print", font=f(22, True), anchor="w").pack(anchor="w")
-        ctk.CTkLabel(box, text=shown if self.files else "No file", text_color=GREY, anchor="w", wraplength=380,
-                     justify="left").pack(anchor="w")
+        label = ctk.CTkLabel(box, text=shown if self.files else "No file", text_color=GREY, anchor="w", wraplength=380,
+                             justify="left")
+        label.pack(anchor="w")
+        if "…" in shown or more:
+            tip(label, "\n".join(names))
 
         where = ctk.CTkFrame(self)
         where.grid(row=1, column=0, sticky="ew", padx=20, pady=8)

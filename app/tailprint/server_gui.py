@@ -20,7 +20,7 @@ from .qr_ui import open_qr
 from .theme import GOOD, QUIET, SOFT, SUB, WARN, GoButton, Sidebar, header, hero, section
 from .tray import Tray
 from .update_ui import UpdateBanner
-from .ui import Scroll, fixed_window, scroll_keys, short
+from .ui import Scroll, fixed_window, scroll_keys, short, tip_if_cut
 from .util import IS_MAC, IS_WIN, clip, notify, open_path
 
 GREY = SUB
@@ -299,8 +299,10 @@ class App(ctk.CTk):
             info.grid(row=0, column=0, sticky="w", padx=12, pady=10)
             tag = "   (virtual)" if pr.virtual else ""
             driver = pr.driver or "Unknown driver"
-            ctk.CTkLabel(info, text=short(pr.name, 270 - (80 if tag else 0), 15, True) + tag, font=f(15, True),
-                         anchor="w").pack(anchor="w")
+            shown = short(pr.name, 270 - (80 if tag else 0), 15, True)
+            title = ctk.CTkLabel(info, text=shown + tag, font=f(15, True), anchor="w")
+            title.pack(anchor="w")
+            tip_if_cut(title, pr.name, shown)
             # the status matters most, so the driver and port give way to it
             ctk.CTkLabel(info, text=f"{short(driver + '  ·  ' + pr.port, 190)}  ·  {pr.status}",
                          text_color=GREY, anchor="w", justify="left", wraplength=270).pack(anchor="w")

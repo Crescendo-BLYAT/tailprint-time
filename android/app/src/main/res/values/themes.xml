@@ -12,11 +12,15 @@
         <item name="colorPrimary">@color/accent</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="android:windowNoTitle">true</item>
+        <!-- AppCompat reads its own attributes, not the android: one, or it draws the app name above the sheet -->
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionBar">false</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
     </style>
 
-    <!-- the print window's rows -->
+    <!-- the print window's rows; "Popup" is only the common parent their dotted names imply -->
+    <style name="Popup" parent="" />
     <style name="Popup.Card">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
@@ -96,6 +100,9 @@
         <item name="android:textSize">16sp</item>
         <item name="android:thumb">@drawable/switch_thumb</item>
         <item name="track">@drawable/switch_track</item>
+        <!-- keep the drawables' own colours: the theme tints the thumb dark otherwise -->
+        <item name="thumbTint">@null</item>
+        <item name="trackTint">@null</item>
         <item name="switchMinWidth">54dp</item>
         <item name="switchPadding">12dp</item>
         <item name="showText">false</item>

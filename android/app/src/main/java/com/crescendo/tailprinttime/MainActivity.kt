@@ -246,7 +246,15 @@ class MainActivity : AppCompatActivity() {
             page.scaleY = scale
             page.translationX = (w - dp(PHONE_WIDTH)) / 2f - (page.left - v.paddingLeft)
             page.translationY = (h - dp(PHONE_HEIGHT)) / 2f - (page.top - v.paddingTop)
+            v.post { openSheet?.let { fitSheet(it) } }  // an open sheet follows the new width
         }
+    }
+
+    /** In DeX a sheet is as wide as the page under it. */
+    private fun fitSheet(sheet: BottomSheetDialog) {
+        if (!inDex()) return
+        sheet.behavior.maxWidth = (dp(PHONE_WIDTH) * phoneScale).toInt()
+        sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.requestLayout()
     }
 
     /**
@@ -538,7 +546,7 @@ class MainActivity : AppCompatActivity() {
             true
         }
         sheet.setContentView(v)
-        if (inDex()) sheet.behavior.maxWidth = (dp(PHONE_WIDTH) * phoneScale).toInt()  // as wide as the page
+        fitSheet(sheet)
         // fully open: half open would hide Save in landscape and DeX windows
         sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         sheet.behavior.skipCollapsed = true

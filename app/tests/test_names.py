@@ -1,3 +1,7 @@
+import pytest
+import requests
+
+from tailprint import client
 from tailprint.util import clip, ellipsize
 
 
@@ -18,3 +22,13 @@ def test_line_breaks_are_flattened():
 def test_width_is_whatever_the_caller_measures():
     wide = lambda text: sum(2 if c == "W" else 1 for c in text)
     assert ellipsize("WWWWWWWW", 7, wide) == "WWW…"
+
+
+def test_an_error_names_a_long_server_in_short(monkeypatch):
+    def refuse(*args, **kw):
+        raise requests.ConnectionError("Connection refused")
+    monkeypatch.setattr(client.requests, "request", refuse)
+    name = "raspberry-pi-in-the-garage-behind-the-bicycles-and-the-old-paint-tins"
+    with pytest.raises(client.Unreachable) as error:
+        client.list_printers(client.Server(name, "100.64.0.2:8631", "t"))
+    assert clip(name) in str(error.value) and name not in str(error.value)

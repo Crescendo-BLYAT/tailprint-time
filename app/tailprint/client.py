@@ -8,6 +8,7 @@ from pathlib import Path
 import requests
 
 from .paths import data_dir
+from .util import clip
 
 SUPPORTED_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".txt",
                  ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".rtf"}
@@ -136,12 +137,12 @@ def _request(method, server: Server, path: str, **kw):
     try:
         r = requests.request(method, server.base + path, headers={"X-Token": server.token}, **kw)
     except requests.ConnectTimeout:
-        raise Unreachable(f"Timed out reaching {server.name}. Is Tailscale on, and is the server running?")
+        raise Unreachable(f"Timed out reaching {clip(server.name)}. Is Tailscale on, and is the server running?")
     except requests.ConnectionError as e:
-        raise Unreachable(f"Can't reach {server.name} at {server.url}. Is Tailscale on, and is the server running?",
+        raise Unreachable(f"Can't reach {clip(server.name)} at {server.url}. Is Tailscale on, and is the server running?",
                           maybe_sent=not _never_sent(e))
     except requests.ReadTimeout:
-        raise Unreachable(f"{server.name} took too long to answer", maybe_sent=True)
+        raise Unreachable(f"{clip(server.name)} took too long to answer", maybe_sent=True)
     except requests.RequestException as e:
         raise ClientError(str(e))
     if not r.ok:
@@ -178,7 +179,7 @@ def print_file(server: Server, path, printer="", copies=1, duplex="", mono=False
         result = _request("POST", server, "/print", data=data, files={"file": (p.name, fh, mime)},
                           timeout=(8, 300)).json()
     if (int(nup) > 1 or skip_blank) and "sheets_saved" not in result:
-        result["warning"] = (f"{server.name} runs an older TailPrint Time, so the paper saver wasn't used. "
+        result["warning"] = (f"{clip(server.name)} runs an older TailPrint Time, so the paper saver wasn't used. "
                              f"Update it there. {result.get('warning', '')}").strip()
     elif result.get("sheets_saved"):
         ClientConfig().add_saved(result["sheets_saved"])

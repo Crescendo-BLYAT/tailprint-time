@@ -59,8 +59,11 @@ covers resizable and small windows.
 Inter / system sans. Titles 20-22 sp bold, body 15-17 sp, captions 12-13 sp. Corners: cards 28 dp, chips 20 dp, pills 40 dp.
 
 ## Icons
-- App icon / sidebar logo: the full neon sign (logo.jpeg).
-- Tray, taskbar, notification and collapsed-title icon: the printer from the middle of the logo, with the red cup on
+- Desktop app icon / sidebar logo: the full neon sign (logo.jpeg).
+- Android launcher icon: the neon printer on the brick wall (`ic_launcher_foreground.png`).
+- Android collapsed title: the neon printer on a transparent background, 34 dp, no circle. In light it has a thin
+  `#0B2A3C` edge (`drawable-nodpi/title_neon.png`), in dark none (`drawable-night-nodpi/`).
+- Tray, taskbar, notification and print window icon: the printer from the middle of the logo, with the red cup on
   its page (transparent), with a thin dark outline so it reads on light bars. Android status-bar icon = its white
   silhouette. All drawn by `app/packaging/icons/make.py`.
 - Support card: the neon coffee cup.
@@ -103,6 +106,12 @@ The window that opens from another app's Share menu. Page colour, 32 corners, 24
 - Server and printer are rows with a drawn icon on a chip tile. Lists (server, printer, sides, paper size) open inside
   the card, one at a time. Copies has − and + around a number that can be typed. Pages per sheet is a 1 / 2 / 4 switch.
 - Black & white, skip blank pages and hold are 54 × 30 switches, green when on. Print is the gradient pill, 60 high.
+
+## Update page on Android
+The update warning opens a page that slides in from the right: "Version X is out", "You have Y.", one card of notes per
+missed version (newest first), and a pill pinned at the bottom: **Download**, then it fills while it says
+"Downloading… n%", then Android's install box; if that is closed the pill says **Install**. One centred column, at most
+720 wide, drawn larger on very big windows like the home page.
 
 ## Desktop (CustomTkinter)
 Shared with Attendance Time. `app/tailprint/theme.py` holds it and restyles CustomTkinter's defaults, so plain widgets

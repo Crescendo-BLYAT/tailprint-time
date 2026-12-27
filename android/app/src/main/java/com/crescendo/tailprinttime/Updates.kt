@@ -3,16 +3,27 @@ package com.crescendo.tailprinttime
 import android.content.Context
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/** One published version: what changed, and its app if the release has one. */
+class Release(
+    val version: String, val date: String, val notes: String,
+    val apk: String?, val size: Long, val sha256: String?
+)
 
 /**
  * Is there a newer release? GitHub is asked at most once a day, and the answer is remembered in between.
- * Nothing is downloaded: the banner only opens the Releases page.
+ * The app is only downloaded when its button on the update page is tapped.
  */
 object Updates {
     const val PAGE = "https://github.com/Crescendo-BLYAT/tailprint-time/releases/latest"
-    private const val API = "https://api.github.com/repos/Crescendo-BLYAT/tailprint-time/releases/latest"
+    private const val API = "https://api.github.com/repos/Crescendo-BLYAT/tailprint-time/releases"
     private const val DAY = 24 * 60 * 60 * 1000L
 
     private val client by lazy { OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build() }
@@ -28,26 +39,155 @@ object Updates {
         return a.indices.firstOrNull { a[it] != b[it] }?.let { a[it] > b[it] } ?: false
     }
 
+    fun current(c: Context): String =
+        try { c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+
     /** The newer version found by the last check, or null if this one is up to date. */
     fun known(c: Context, current: String): String? =
         sp(c).getString("latest", null)?.takeIf { newer(it, current) }
 
+    private fun get(url: String): String {
+        val req = Request.Builder().url(url).header("Accept", "application/vnd.github+json").build()
+        client.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("GitHub answered ${r.code}")
+            return r.body!!.string()
+        }
+    }
+
+    private fun remember(c: Context, latest: String) =
+        sp(c).edit().putString("latest", latest).putLong("checked", System.currentTimeMillis()).apply()
+
     /** Like [known], asking GitHub first if the last answer is a day old. Not for the UI thread. */
     fun check(c: Context, current: String): String? {
-        val now = System.currentTimeMillis()
-        if (now - sp(c).getLong("checked", 0) !in 0 until DAY) {
+        if (System.currentTimeMillis() - sp(c).getLong("checked", 0) !in 0 until DAY) {
             try {
-                val req = Request.Builder().url(API).header("Accept", "application/vnd.github+json").build()
-                client.newCall(req).execute().use { r ->
-                    if (r.isSuccessful) {
-                        val latest = JSONObject(r.body!!.string()).getString("tag_name").trim().removePrefix("v")
-                        sp(c).edit().putString("latest", latest).putLong("checked", now).apply()
-                    }
-                }
+                remember(c, JSONObject(get("$API/latest")).getString("tag_name").trim().removePrefix("v"))
             } catch (e: Exception) {
                 // no internet: say nothing and ask again next time
             }
         }
         return known(c, current)
+    }
+
+    /** Every release after [current], newest first. Throws without internet. Not for the UI thread. */
+    fun missed(c: Context, current: String): List<Release> {
+        val all = JSONArray(get("$API?per_page=50"))
+        val found = (0 until all.length()).map { all.getJSONObject(it) }
+            .filter { !it.optBoolean("draft") && !it.optBoolean("prerelease") }
+            .filter { newer(it.getString("tag_name"), current) }
+            .map { release(it) }
+            .sortedWith { a, b -> if (newer(a.version, b.version)) -1 else if (newer(b.version, a.version)) 1 else 0 }
+        remember(c, found.firstOrNull()?.version ?: current)
+        return found
+    }
+
+    private fun release(o: JSONObject): Release {
+        val version = o.getString("tag_name").trim().removePrefix("v")
+        val assets = o.getJSONArray("assets")
+        val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
+            .firstOrNull { it.getString("name") == "TailPrintTime-$version.apk" }
+        return Release(
+            version, o.optString("published_at").take(10),
+            if (o.isNull("body")) "" else o.getString("body"),
+            apk?.getString("browser_download_url"), apk?.optLong("size") ?: 0,
+            apk?.optString("digest")?.takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
+        )
+    }
+}
+
+/**
+ * The download of the new app. It lives outside the screen, so turning the phone, resizing the window
+ * or leaving the page doesn't stop or restart it.
+ */
+object Download {
+    enum class State { NONE, RUNNING, READY, FAILED }
+
+    var state = State.NONE
+        private set
+    var version = ""
+        private set
+    var percent = 0
+        private set
+
+    /** The open update page, told on the main thread whenever something above changes. */
+    var listener: (() -> Unit)? = null
+
+    private val client by lazy { OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build() }
+
+    private fun folder(c: Context) = File(c.cacheDir, "updates")
+
+    fun file(c: Context, version: String) = File(folder(c), "TailPrintTime-$version.apk")
+
+    /** Removes downloaded apps, once there is nothing left to install. */
+    fun tidy(c: Context) {
+        if (state == State.RUNNING) return
+        state = State.NONE
+        folder(c).deleteRecursively()
+    }
+
+    /** What is already here for [r]: a finished download survives the app being closed. */
+    fun look(c: Context, r: Release) {
+        if (state == State.RUNNING) return
+        val done = file(c, r.version)
+        state = if (done.isFile && done.length() == r.size) State.READY else if (version == r.version && state == State.FAILED) state else State.NONE
+        version = r.version
+    }
+
+    fun start(c: Context, r: Release) {
+        val url = r.apk ?: return
+        if (state == State.RUNNING) return
+        state = State.RUNNING
+        version = r.version
+        percent = 0
+        listener?.invoke()
+        val app = c.applicationContext
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        thread {
+            val ok = try {
+                fetch(app, url, r)
+                true
+            } catch (e: Exception) {
+                false
+            }
+            main.post {
+                state = if (ok) State.READY else State.FAILED
+                listener?.invoke()
+            }
+        }
+    }
+
+    private fun fetch(app: Context, url: String, r: Release) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        folder(app).deleteRecursively()  // older versions, and half a download from before
+        folder(app).mkdirs()
+        val part = File(folder(app), "download.part")
+        val hash = MessageDigest.getInstance("SHA-256")
+        client.newCall(Request.Builder().url(url).build()).execute().use { res ->
+            if (!res.isSuccessful) throw IOException("download answered ${res.code}")
+            val body = res.body!!
+            val total = if (r.size > 0) r.size else body.contentLength()
+            var done = 0L
+            part.outputStream().use { out ->
+                val buffer = ByteArray(64 * 1024)
+                val input = body.byteStream()
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                    hash.update(buffer, 0, n)
+                    done += n
+                    val now = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else 0
+                    if (now != percent) {
+                        percent = now
+                        main.post { listener?.invoke() }
+                    }
+                }
+            }
+        }
+        // a cut or altered file is never offered for installing
+        if (r.size > 0 && part.length() != r.size) throw IOException("the download is incomplete")
+        val got = hash.digest().joinToString("") { "%02x".format(it) }
+        if (r.sha256 != null && !got.equals(r.sha256, ignoreCase = true)) throw IOException("the download is damaged")
+        if (!part.renameTo(file(app, r.version))) throw IOException("could not save the download")
     }
 }

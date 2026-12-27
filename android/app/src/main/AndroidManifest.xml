@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- installing a newer version from the update page; Android asks the person first -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- "Your print is ready" and printer problems; asked for, and works without it -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Only for scanning the pairing QR code; the app also installs on devices without a camera -->
@@ -61,6 +63,22 @@
                 <data android:scheme="tailprint" android:host="release" />
             </intent-filter>
         </activity>
+
+        <!-- What's new, and the download of the newer version -->
+        <activity
+            android:name=".UpdateActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
 
         <activity
             android:name=".ShareActivity"

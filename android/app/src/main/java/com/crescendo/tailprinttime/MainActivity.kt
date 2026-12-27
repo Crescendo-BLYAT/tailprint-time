@@ -143,7 +143,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btnScan).setOnClickListener { scanQr() }
-        findViewById<View>(R.id.updateBanner).setOnClickListener { openUrl(Updates.PAGE) }
+        findViewById<View>(R.id.updateBanner).setOnClickListener {
+            startActivity(Intent(this, UpdateActivity::class.java))
+            @Suppress("DEPRECATION")
+            overridePendingTransition(R.anim.page_in, R.anim.page_under)
+        }
         findViewById<View>(R.id.btnAdd).setOnClickListener { showServerSheet(null) }
         addCard.setOnClickListener { showServerSheet(null) }
         for (id in listOf(R.id.cardWaiting, R.id.sideWaiting, R.id.dockWaiting)) {
@@ -218,7 +222,8 @@ class MainActivity : AppCompatActivity() {
     /** The banner for a newer release: what was last heard at once, then GitHub if that is a day old. */
     private fun checkForUpdate() {
         val app = applicationContext
-        val current = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        val current = Updates.current(app)
+        if (Updates.known(app, current) == null) Download.tidy(app)  // installed, or never needed
         fun show(latest: String?) {
             findViewById<View>(R.id.updateBanner).visibility = if (latest == null) View.GONE else View.VISIBLE
             if (latest != null) {

@@ -50,7 +50,7 @@ class WaitingActivity : AppCompatActivity() {
 
         val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !night
+        darkBarIcons(!night)
 
         // big windows keep the home page's menu; a resize rebuilds this screen, so once is enough
         val config = resources.configuration

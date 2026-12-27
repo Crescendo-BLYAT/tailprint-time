@@ -3,6 +3,14 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## Unreleased
+
+**Android app**
+
+- **Update inside the app:** the new-version banner now opens a page with what changed in every version you missed and a
+  **Download** button, then Android's own install box. The first time, Android asks you to allow installs from TailPrint Time.
+- New app icon (the neon printer) and the same printer in the small title bar.
+
 ## 1.4.8
 
 **Android app**

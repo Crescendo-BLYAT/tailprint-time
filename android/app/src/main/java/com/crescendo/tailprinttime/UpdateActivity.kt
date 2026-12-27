@@ -57,7 +57,7 @@ class UpdateActivity : AppCompatActivity() {
         installWhenReady = savedInstanceState?.getBoolean("installWhenReady") ?: false
 
         val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !night
+        darkBarIcons(!night)
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.updatePage)) { page, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())

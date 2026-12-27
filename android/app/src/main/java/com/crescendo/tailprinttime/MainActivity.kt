@@ -412,7 +412,7 @@ class MainActivity : AppCompatActivity() {
         if (lastCollapsed == collapsed) return
         lastCollapsed = collapsed
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = collapsed && !night
+        darkBarIcons(collapsed && !night)
     }
 
     private fun snack(text: String, icon: Int = 0) = showSnack(root, text, icon)

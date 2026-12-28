@@ -207,7 +207,7 @@ def _request(method, server: Server, path: str, **kw):
     return r
 
 
-# the newest release any server has mentioned since this app started; the update banner looks into it
+# the newest release any server has mentioned since this app started; the update banner shows it
 server_latest = ""
 
 

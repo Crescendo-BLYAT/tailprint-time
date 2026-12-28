@@ -132,8 +132,8 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
         ip = "" if guest else netutil.lan_ip()
         if ip:
             reply["local"] = f"{ip}:{cfg.get('port')}"   # so paired apps keep up when the address changes
-        if not guest and updates.latest():
-            reply["latest"] = updates.latest()     # so a connected app hears of a new release sooner
+        if updates.latest():
+            reply["latest"] = updates.latest()     # every app that connects hears of a new release
         return reply
 
     @app.post("/print")

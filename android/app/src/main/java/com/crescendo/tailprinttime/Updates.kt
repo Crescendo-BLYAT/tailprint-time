@@ -22,8 +22,8 @@ class Release(
  * the page is pulled to refresh, and the answer is remembered in between. It reads the small version file in the
  * repository, and asks GitHub's release list if that doesn't work. A version only counts once its app can be
  * downloaded.
- * A print server can also say that a newer version is out. That only makes the app ask GitHub sooner (once an
- * hour at most); the server is never taken at its word.
+ * A print server can also say that a newer version is out, and that is shown at once. The app itself still only
+ * ever comes from GitHub.
  * The app is only downloaded when its button on the update page is tapped.
  */
 object Updates {
@@ -49,9 +49,18 @@ object Updates {
     fun current(c: Context): String =
         try { c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
 
-    /** The newer version found by the last check, or null if this one is up to date. */
+    /** The newer version GitHub or a print server has told of, or null if this one is up to date. */
     fun known(c: Context, current: String): String? =
-        sp(c).getString("latest", null)?.takeIf { newer(it, current) }
+        listOfNotNull(sp(c).getString("latest", null), sp(c).getString("served", null))
+            .filter { newer(it, current) }
+            .reduceOrNull { a, b -> if (newer(b, a)) b else a }
+
+    /** A print server says [version] is out. True if that is news. */
+    fun hear(c: Context, version: String, current: String): Boolean {
+        if (!newer(version, known(c, current) ?: current)) return false
+        sp(c).edit().putString("served", version).apply()
+        return true
+    }
 
     private fun get(url: String): String {
         val req = Request.Builder().url(url).header("Accept", "application/vnd.github+json").build()
@@ -61,39 +70,50 @@ object Updates {
         }
     }
 
-    private fun remember(c: Context, latest: String) =
-        sp(c).edit().putString("latest", latest).putLong("checked", System.currentTimeMillis()).apply()
+    /** [settled] starts the hour and the day over; without it the next time asks again. */
+    private fun remember(c: Context, latest: String, settled: Boolean = true) {
+        val edit = sp(c).edit().putString("latest", latest)
+        if (settled) edit.putLong("checked", System.currentTimeMillis())
+        edit.apply()
+    }
 
     private fun downloadable(url: String) =
         client.newCall(Request.Builder().url(url).head().build()).execute().use { it.isSuccessful }
 
-    /** The newest version there is an app for, or null if that can't be told. Throws without internet. */
-    private fun latest(current: String): String? {
+    /**
+     * The newest version there is an app for (null if that can't be told), and whether that answer is settled: it
+     * isn't while the version file names a release that can't be downloaded yet. Throws without internet.
+     */
+    private fun latest(current: String): Pair<String?, Boolean> {
+        var coming = false
         try {
             val file = JSONObject(get(VERSION_FILE))
             val version = file.getString("version")
             // the file is changed just before a release is published, so make sure the app is really there
-            if (!newer(version, current) || downloadable(file.getString("apk"))) return version
+            if (!newer(version, current)) return version to true
+            coming = true
+            if (downloadable(file.getString("apk"))) return version to true
         } catch (e: Exception) {
             // ask the release list instead
         }
-        return release(JSONObject(get("$API/latest"))).takeIf { it.apk != null }?.version
+        val found = release(JSONObject(get("$API/latest"))).takeIf { it.apk != null }?.version
+        return found to (!coming || newer(found ?: "", current))
     }
 
     /**
      * Like [known], asking GitHub first if the last answer is a day old. With [pulled] (the person asked for a
      * refresh) it also asks if no pull has done so in the last hour; further pulls are ignored. [always] is for
-     * the daily background check, which always asks; [heard] is the version a print server mentioned. Not for the UI thread.
+     * the daily background check, which always asks. Not for the UI thread.
      */
-    fun check(c: Context, current: String, pulled: Boolean = false, always: Boolean = false, heard: String = ""): String? {
+    fun check(c: Context, current: String, pulled: Boolean = false, always: Boolean = false): String? {
         val now = System.currentTimeMillis()
         val daily = now - sp(c).getLong("checked", 0) !in 0 until DAY
         val asked = pulled && now - sp(c).getLong("pulled", 0) !in 0 until HOUR
-        val told = newer(heard, known(c, current) ?: current) && now - sp(c).getLong("checked", 0) !in 0 until HOUR
-        if (daily || asked || told || always) {
+        if (daily || asked || always) {
             try {
-                latest(current)?.let { remember(c, it) }
-                if (pulled) sp(c).edit().putLong("pulled", now).apply()
+                val (found, settled) = latest(current)
+                found?.let { remember(c, it, settled) }
+                if (pulled && settled) sp(c).edit().putLong("pulled", now).apply()
             } catch (e: Exception) {
                 // no internet: say nothing and ask again next time
             }
@@ -116,6 +136,7 @@ object Updates {
             .filter { newer(it.getString("tag_name"), current) }
             .map { release(it) }
             .sortedWith { a, b -> if (newer(a.version, b.version)) -1 else if (newer(b.version, a.version)) 1 else 0 }
+        sp(c).edit().remove("served").apply()  // GitHub's own list settles what there is to download
         remember(c, found.firstOrNull()?.version ?: current)
         return found
     }

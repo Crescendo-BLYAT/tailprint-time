@@ -30,7 +30,10 @@ ios/        the iPhone and iPad app (SwiftUI)
 
 ## Download
 The Windows, Linux, Mac and Android apps look for a newer release once a day. When there is one, a red banner appears
-(at the top of the Status page; on Android, above your servers). On the computers its button opens the Releases page.
+(at the top of the Status page; on Android, above your servers). On Windows its button opens an update window listing
+what changed in every version you missed, with a **Download** button: the installer is downloaded, checked against
+GitHub's size and fingerprint, and then **Install** starts it (Windows asks for permission). On Linux and Mac the button
+opens the Releases page.
 On Android it opens an update page listing what changed in every version you missed, with a **Download** button: the app
 is downloaded, checked against GitHub's size and fingerprint, and Android asks you to install it (the first time, it also
 asks you to allow installs from TailPrint Time). Nothing is downloaded or installed until you tap. On Android it also checks once a day in the background and sends a
@@ -38,9 +41,9 @@ notification for a new release, and pulling down to refresh checks at most once 
 repository (written at each release), with GitHub's release list as the fallback. The checks are plain
 requests to GitHub and send nothing about you or your printing.
 
-A print server looks every hour (also with no window open) and mentions the newest release to the apps connected to it,
-so they can hear of it sooner; a device that was off hears it the next time it connects. An app takes that only as a
-reason to ask GitHub early, and always downloads from GitHub.
+A print server looks every quarter hour (also with no window open) and tells every app that connects to it the newest
+release; a device that was off hears it the next time it connects. The app shows that at once, and always downloads
+from GitHub.
 
 Downloads are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases): the Windows installer, the
 Android app and, from 1.4.6, Linux packages (`amd64` for PCs, `arm64` or `armhf` for a 64-bit or 32-bit Raspberry Pi OS).

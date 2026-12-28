@@ -59,7 +59,11 @@ object Work {
 class UpdateWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
     override fun doWork(): Result {
         val c = applicationContext
-        val found = Updates.check(c, Updates.current(c), always = true) ?: return Result.success()
+        val current = Updates.current(c)
+        for (s in Prefs.servers(c)) {
+            try { Updates.hear(c, Api.printers(s).latest, current) } catch (e: Exception) { }
+        }
+        val found = Updates.check(c, current, always = true) ?: return Result.success()
         // only remembered as told if it could be shown
         if (Notify.allowed(c) && Updates.firstTold(c, found)) Notify.update(c, found)
         return Result.success()

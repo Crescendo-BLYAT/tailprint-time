@@ -233,7 +233,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** The banner for a newer release: what was last heard at once, then GitHub if it is time to ask again. */
-    private fun checkForUpdate(pulled: Boolean = false, heard: String = "") {
+    private fun checkForUpdate(pulled: Boolean = false) {
         val app = applicationContext
         val current = Updates.current(app)
         if (Updates.known(app, current) == null) {  // installed, or never needed
@@ -249,7 +249,7 @@ class MainActivity : AppCompatActivity() {
         }
         show(Updates.known(app, current))
         Thread {
-            val latest = Updates.check(app, current, pulled, heard = heard)
+            val latest = Updates.check(app, current, pulled)
             runOnUiThread { if (!isFinishing && !isDestroyed) show(latest) }
         }.start()
     }
@@ -542,8 +542,7 @@ class MainActivity : AppCompatActivity() {
                     renderServers()
                     if (--pending == 0) swipe.isRefreshing = false
                     // the server knows of a newer version than this phone does
-                    val current = Updates.current(this)
-                    if (Updates.newer(latest, Updates.known(this, current) ?: current)) checkForUpdate(heard = latest)
+                    if (Updates.hear(this, latest, Updates.current(this))) checkForUpdate()
                 }
             }.start()
         }

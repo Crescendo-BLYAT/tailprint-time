@@ -51,11 +51,11 @@ class PrintService:
 
     @staticmethod
     def _watch_releases(server):
-        """The server stays on, so it looks for a new release every hour (also with no window open) and tells
-        the apps that connect to it."""
+        """The server stays on, so it looks for a new release every quarter hour (also with no window open) and
+        tells the apps that connect to it."""
         while not server.should_exit:
-            updates.check(max_age=updates.HOUR)
-            end = time.time() + updates.HOUR
+            updates.check(max_age=updates.HOUR / 4)
+            end = time.time() + updates.HOUR / 4
             while time.time() < end and not server.should_exit:
                 time.sleep(1)
 

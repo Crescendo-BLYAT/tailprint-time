@@ -3,6 +3,20 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## Unreleased
+
+**Android app**
+
+- **Pull down to refresh** now also checks for a new version, at most once an hour.
+- **New version notification:** the phone checks once a day in the background, even with the app closed, and tells you when a
+  release is out. Tap it to update.
+
+**Server and apps**
+
+- A print server now looks for new releases every hour and mentions the newest one to the apps connected to it, so
+  they hear of it sooner. A device that was off hears it the next time it connects. The download still comes from
+  GitHub only.
+
 ## 1.4.9
 
 **Android app**

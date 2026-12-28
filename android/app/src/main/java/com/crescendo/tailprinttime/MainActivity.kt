@@ -1,5 +1,6 @@
 package com.crescendo.tailprinttime
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -9,6 +10,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
@@ -22,6 +24,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
@@ -76,6 +79,8 @@ class MainActivity : AppCompatActivity() {
     private var openSheet: BottomSheetDialog? = null
     private var sheetState: (() -> Bundle)? = null  // what is typed in the open server sheet
 
+    private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -101,7 +106,10 @@ class MainActivity : AppCompatActivity() {
         swipe.setColorSchemeResources(R.color.accent)
         swipe.setProgressBackgroundColorSchemeResource(R.color.card_bg)
         swipe.setOnChildScrollUpCallback { _, _ -> !pullFromTop || !atTop() }
-        swipe.setOnRefreshListener { refreshHealth() }
+        swipe.setOnRefreshListener {
+            refreshHealth()
+            checkForUpdate(pulled = true)
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(frame) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -173,6 +181,11 @@ class MainActivity : AppCompatActivity() {
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         findViewById<TextView>(R.id.footer).text = "Made by Crescendo_BLYAT · v$version"
         BigMenu.select(this, waiting = false)
+        Work.watchForUpdates(this)
+        // for the new-version notice; asked once, here or at the first share
+        if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33 && !Notify.allowed(this) && Prefs.firstNotifyAsk(this)) {
+            askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
 
         // Moving between the phone and DeX, or switching dark mode, rebuilds the screen: put the sheet back
         val typed = savedInstanceState?.getBundle("sheet")
@@ -219,11 +232,14 @@ class MainActivity : AppCompatActivity() {
         if (Sender.kept(this).isNotEmpty()) Work.sendLater(this)
     }
 
-    /** The banner for a newer release: what was last heard at once, then GitHub if that is a day old. */
-    private fun checkForUpdate() {
+    /** The banner for a newer release: what was last heard at once, then GitHub if it is time to ask again. */
+    private fun checkForUpdate(pulled: Boolean = false, heard: String = "") {
         val app = applicationContext
         val current = Updates.current(app)
-        if (Updates.known(app, current) == null) Download.tidy(app)  // installed, or never needed
+        if (Updates.known(app, current) == null) {  // installed, or never needed
+            Download.tidy(app)
+            Notify.updated(app)
+        }
         fun show(latest: String?) {
             findViewById<View>(R.id.updateBanner).visibility = if (latest == null) View.GONE else View.VISIBLE
             if (latest != null) {
@@ -233,7 +249,7 @@ class MainActivity : AppCompatActivity() {
         }
         show(Updates.known(app, current))
         Thread {
-            val latest = Updates.check(app, current)
+            val latest = Updates.check(app, current, pulled, heard = heard)
             runOnUiThread { if (!isFinishing && !isDestroyed) show(latest) }
         }.start()
     }
@@ -402,6 +418,7 @@ class MainActivity : AppCompatActivity() {
         if (keyCode == KeyEvent.KEYCODE_F5 || (keyCode == KeyEvent.KEYCODE_R && event.isCtrlPressed)) {
             swipe.isRefreshing = true
             refreshHealth()
+            checkForUpdate(pulled = true)
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -504,8 +521,11 @@ class MainActivity : AppCompatActivity() {
         if (pending == 0) swipe.isRefreshing = false
         for (s in list) {
             Thread {
+                var latest = ""
                 val h = try {
-                    val names = Api.printers(s).names
+                    val answer = Api.printers(s)
+                    latest = answer.latest
+                    val names = answer.names
                     when {
                         names.isEmpty() -> Health(true, "Online · no printers shared")
                         names.size == 1 -> Health(true, "Online · ${ownLine(this, names[0])}")
@@ -521,6 +541,9 @@ class MainActivity : AppCompatActivity() {
                     health[s.url] = h
                     renderServers()
                     if (--pending == 0) swipe.isRefreshing = false
+                    // the server knows of a newer version than this phone does
+                    val current = Updates.current(this)
+                    if (Updates.newer(latest, Updates.known(this, current) ?: current)) checkForUpdate(heard = latest)
                 }
             }.start()
         }

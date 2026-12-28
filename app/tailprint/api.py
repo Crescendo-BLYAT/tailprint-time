@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
-from . import devices, guests, netutil, papersaver, printers, printing, waiting, webprint
+from . import devices, guests, netutil, papersaver, printers, printing, updates, waiting, webprint
 from .jobs import Job
 
 log = logging.getLogger("tailprint.api")
@@ -120,7 +120,10 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
             names, default = shared_printers(guest)
         except Exception as e:
             raise HTTPException(500, "Couldn't list printers" if guest else f"Couldn't list printers: {e}")
-        return {"printers": names, "default": default}
+        reply = {"printers": names, "default": default}
+        if not guest and updates.latest():
+            reply["latest"] = updates.latest()     # so a connected app hears of a new release sooner
+        return reply
 
     @app.post("/print")
     def print_job(request: Request, file: UploadFile = File(...), printer: str = Form(""),

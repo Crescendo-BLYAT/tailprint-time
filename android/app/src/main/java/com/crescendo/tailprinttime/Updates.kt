@@ -18,13 +18,20 @@ class Release(
 )
 
 /**
- * Is there a newer release? GitHub is asked at most once a day, and the answer is remembered in between.
+ * Is there a newer release? GitHub is asked once a day (in the background too), plus at most once an hour when
+ * the page is pulled to refresh, and the answer is remembered in between. It reads the small version file in the
+ * repository, and asks GitHub's release list if that doesn't work. A version only counts once its app can be
+ * downloaded.
+ * A print server can also say that a newer version is out. That only makes the app ask GitHub sooner (once an
+ * hour at most); the server is never taken at its word.
  * The app is only downloaded when its button on the update page is tapped.
  */
 object Updates {
     const val PAGE = "https://github.com/Crescendo-BLYAT/tailprint-time/releases/latest"
     private const val API = "https://api.github.com/repos/Crescendo-BLYAT/tailprint-time/releases"
+    private const val VERSION_FILE = "https://raw.githubusercontent.com/Crescendo-BLYAT/tailprint-time/main/update.json"
     private const val DAY = 24 * 60 * 60 * 1000L
+    private const val HOUR = 60 * 60 * 1000L
 
     private val client by lazy { OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build() }
 
@@ -33,7 +40,7 @@ object Updates {
     private fun numbers(version: String): List<Int>? =
         Regex("""v?(\d+)\.(\d+)\.(\d+)""").matchEntire(version.trim())?.groupValues?.drop(1)?.map { it.toInt() }
 
-    private fun newer(latest: String, current: String): Boolean {
+    fun newer(latest: String, current: String): Boolean {
         val a = numbers(latest) ?: return false
         val b = numbers(current) ?: return false
         return a.indices.firstOrNull { a[it] != b[it] }?.let { a[it] > b[it] } ?: false
@@ -57,16 +64,48 @@ object Updates {
     private fun remember(c: Context, latest: String) =
         sp(c).edit().putString("latest", latest).putLong("checked", System.currentTimeMillis()).apply()
 
-    /** Like [known], asking GitHub first if the last answer is a day old. Not for the UI thread. */
-    fun check(c: Context, current: String): String? {
-        if (System.currentTimeMillis() - sp(c).getLong("checked", 0) !in 0 until DAY) {
+    private fun downloadable(url: String) =
+        client.newCall(Request.Builder().url(url).head().build()).execute().use { it.isSuccessful }
+
+    /** The newest version there is an app for, or null if that can't be told. Throws without internet. */
+    private fun latest(current: String): String? {
+        try {
+            val file = JSONObject(get(VERSION_FILE))
+            val version = file.getString("version")
+            // the file is changed just before a release is published, so make sure the app is really there
+            if (!newer(version, current) || downloadable(file.getString("apk"))) return version
+        } catch (e: Exception) {
+            // ask the release list instead
+        }
+        return release(JSONObject(get("$API/latest"))).takeIf { it.apk != null }?.version
+    }
+
+    /**
+     * Like [known], asking GitHub first if the last answer is a day old. With [pulled] (the person asked for a
+     * refresh) it also asks if no pull has done so in the last hour; further pulls are ignored. [always] is for
+     * the daily background check, which always asks; [heard] is the version a print server mentioned. Not for the UI thread.
+     */
+    fun check(c: Context, current: String, pulled: Boolean = false, always: Boolean = false, heard: String = ""): String? {
+        val now = System.currentTimeMillis()
+        val daily = now - sp(c).getLong("checked", 0) !in 0 until DAY
+        val asked = pulled && now - sp(c).getLong("pulled", 0) !in 0 until HOUR
+        val told = newer(heard, known(c, current) ?: current) && now - sp(c).getLong("checked", 0) !in 0 until HOUR
+        if (daily || asked || told || always) {
             try {
-                remember(c, JSONObject(get("$API/latest")).getString("tag_name").trim().removePrefix("v"))
+                latest(current)?.let { remember(c, it) }
+                if (pulled) sp(c).edit().putLong("pulled", now).apply()
             } catch (e: Exception) {
                 // no internet: say nothing and ask again next time
             }
         }
         return known(c, current)
+    }
+
+    /** True the first time it is asked about [version], so each release is announced once. */
+    fun firstTold(c: Context, version: String): Boolean {
+        if (sp(c).getString("told", null) == version) return false
+        sp(c).edit().putString("told", version).apply()
+        return true
     }
 
     /** Every release after [current], newest first. Throws without internet. Not for the UI thread. */

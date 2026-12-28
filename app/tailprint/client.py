@@ -7,6 +7,7 @@ from pathlib import Path
 
 import requests
 
+from . import __version__, updates
 from .paths import data_dir
 from .util import clip
 
@@ -150,9 +151,17 @@ def _request(method, server: Server, path: str, **kw):
     return r
 
 
+# the newest release any server has mentioned since this app started; the update banner looks into it
+server_latest = ""
+
+
 def list_printers(server: Server):
     """-> (printer names, default printer)"""
+    global server_latest
     data = _request("GET", server, "/printers", timeout=(6, 30)).json()
+    said = str(data.get("latest", ""))          # older servers don't say
+    if updates.newer(said, server_latest or __version__):
+        server_latest = said
     return data.get("printers", []), data.get("default", "")
 
 

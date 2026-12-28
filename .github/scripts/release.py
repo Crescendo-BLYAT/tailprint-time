@@ -75,6 +75,9 @@ def stamp(version):
         sys.exit(f"{path.name}: expected one versionCode, found {count}")
     path.write_bytes(data.encode("utf-8"))
     print(f"versionCode: {code}")
+    # the Android app reads this to hear of a new version; it waits for the APK to exist before offering it
+    apk = f"https://github.com/Crescendo-BLYAT/tailprint-time/releases/download/v{version}/TailPrintTime-{version}.apk"
+    (ROOT / "update.json").write_bytes(f'{{"version": "{version}", "apk": "{apk}"}}\n'.encode("utf-8"))
     path = ROOT / "ios/project.yml"  # the iOS build number goes up with it
     data, count = re.subn(r'(CURRENT_PROJECT_VERSION: ")\d+', rf"\g<1>{code}", path.read_bytes().decode("utf-8"))
     if count != 1:

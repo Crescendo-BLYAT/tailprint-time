@@ -127,6 +127,11 @@ if ($commit -ne (& $git rev-parse origin/main)) {
 $version = & py -3 "$repo\.github\scripts\release.py" version
 if ($LASTEXITCODE -ne 0 -or -not $version) { Stop-Release "Could not read the version from CHANGELOG.md." }
 $tag = "v$version"
+# installed apps read update.json from main first: left at an older version, they never hear of this release
+$told = try { (Get-Content -LiteralPath "$repo\update.json" -Raw | ConvertFrom-Json).version } catch { "" }
+if ($told -ne $version) {
+    Stop-Release "update.json says '$told', not $version. Run: py -3 .github\scripts\release.py stamp $version  then commit and push the files to main."
+}
 $tagThere = & $git -c "credential.helper=" -c "credential.helper=!'$helperPath' auth git-credential" ls-remote --tags origin "refs/tags/$tag"
 if ($LASTEXITCODE -ne 0) { Stop-Release "Could not ask GitHub about the tag $tag." }
 if ($tagThere -or (Test-Quietly { & $gh release view $tag --repo $GitHubRepo })) {

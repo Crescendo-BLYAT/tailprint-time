@@ -40,7 +40,7 @@ class Unreachable(message: String, val maybeSent: Boolean) : java.io.IOException
 /** The server is still working on this very job. */
 class Busy(message: String) : Exception(message)
 
-data class PrinterList(val names: List<String>, val default: String)
+data class PrinterList(val names: List<String>, val default: String, val latest: String = "")
 
 object Api {
     private val client = OkHttpClient.Builder()
@@ -124,7 +124,8 @@ object Api {
             if (!r.isSuccessful) throw Exception(errorOf(r))
             val json = JSONObject(r.body!!.string())
             val arr = json.getJSONArray("printers")
-            return PrinterList(List(arr.length()) { arr.getString(it) }, json.optString("default", ""))
+            return PrinterList(List(arr.length()) { arr.getString(it) }, json.optString("default", ""),
+                json.optString("latest", ""))
         }
     }
 

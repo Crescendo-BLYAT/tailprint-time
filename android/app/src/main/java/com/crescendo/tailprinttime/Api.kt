@@ -194,6 +194,25 @@ object Api {
         call(quick, s, "/waiting/$id") { delete() }
     }
 
+    /**
+     * Stays connected to the server: [beat] is called for every "still here" line, with the newest release it
+     * knows. Returns or throws when the server is gone. [started] gets the call, to cancel it with.
+     */
+    fun events(s: Server, started: (okhttp3.Call) -> Unit, beat: (String) -> Unit) {
+        val live = client.newBuilder().readTimeout(25, TimeUnit.SECONDS).build()
+        val to = route(live, s)
+        val call = to.client.newCall(Request.Builder().url("${to.base}/events").header("X-Token", s.token).build())
+        started(call)
+        call.execute().use { r ->
+            if (!r.isSuccessful) throw Exception(errorOf(r))
+            val source = r.body!!.source()
+            while (true) {
+                val line = source.readUtf8Line() ?: return
+                beat(JSONObject(line).optString("latest", ""))
+            }
+        }
+    }
+
     /** Lists printers. Also doubles as a connection + token test. */
     fun printers(s: Server): PrinterList {
         val to = route(quick, s)

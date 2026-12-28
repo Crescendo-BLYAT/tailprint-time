@@ -5,6 +5,11 @@ release, so write it for the people who install the app. Start each section with
 
 ## Unreleased
 
+**Server and apps**
+
+- **Live server status:** while an app is open, it shows a server going off or coming back by itself, within about
+  half a minute at most. Update the server as well.
+
 **Computer apps**
 
 - **Update notification:** the computer tells you once when a new version is out.

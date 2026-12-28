@@ -42,8 +42,9 @@ class PrintService:
         if self._thread and self._thread.is_alive():
             return
         self.error = ""
-        app = create_app(self.cfg, self.jobs, lambda j: self.on_job(j))
-        config = uvicorn.Config(app, host="0.0.0.0", port=int(self.cfg.get("port")), log_config=None)
+        app = self._app = create_app(self.cfg, self.jobs, lambda j: self.on_job(j))
+        config = uvicorn.Config(app, host="0.0.0.0", port=int(self.cfg.get("port")), log_config=None,
+                                timeout_graceful_shutdown=3)
         self._server = uvicorn.Server(config)
         self._thread = threading.Thread(target=self._run, daemon=True, name="tailprint-http")
         self._thread.start()
@@ -75,6 +76,7 @@ class PrintService:
 
     def stop(self):
         if self._server:
+            self._app.state.closing.set()
             self._server.should_exit = True
         if self._thread:
             self._thread.join(timeout=12)

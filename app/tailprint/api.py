@@ -1,23 +1,28 @@
+import asyncio
 import datetime
+import json
 import logging
 import platform
 import secrets
 import shutil
 import tempfile
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import devices, guests, netutil, papersaver, printers, printing, updates, waiting, webprint
 from .jobs import Job
 
 log = logging.getLogger("tailprint.api")
+BEAT = 10      # seconds between the "still here" lines sent to connected apps
 
 
 def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
     app = FastAPI(title="TailPrint", docs_url=None, redoc_url=None, openapi_url=None)
 
+    app.state.closing = threading.Event()     # set when the server stops, so the open streams end
     throttle = guests.Throttle()
     store = waiting.Store()
     codes = guests.Throttle()      # wrong release codes
@@ -120,6 +125,22 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
             info.update(name=guest.name, jobs_left=guest.jobs_left, time_left=guest.time_left(),
                         types=list(guests.TYPES), max_copies=guests.MAX_COPIES, max_bytes=guests.MAX_BYTES)
         return info
+
+    @app.get("/events")
+    async def events(x_token: str = Header(None)):
+        """A paired app keeps this open while it is on screen. A line every BEAT seconds tells it the server is
+        still there (and the newest release); when the lines stop, or it can connect again, it looks."""
+        mine(x_token)
+
+        async def beats():
+            while not app.state.closing.is_set() and devices.valid(x_token):
+                yield json.dumps({"latest": updates.latest()}) + "\n"
+                waited = 0.0
+                while waited < BEAT and not app.state.closing.is_set():
+                    await asyncio.sleep(0.2)
+                    waited += 0.2
+
+        return StreamingResponse(beats(), media_type="application/x-ndjson")
 
     @app.get("/printers")
     def get_printers(x_token: str = Header(None)):

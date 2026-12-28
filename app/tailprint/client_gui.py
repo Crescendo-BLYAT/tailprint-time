@@ -112,6 +112,7 @@ class ClientApp(ctk.CTk):
         self.activity = ActivityLog()
         self.q = queue.Queue()
         self.health = {}          # server name -> (ok, text, printer names, default printer)
+        self._watched = {}        # server -> the event that ends its live connection
         self._act_stamp = -1
         self._manual_open = False
         self._loading_prefs = False
@@ -206,8 +207,20 @@ class ClientApp(ctk.CTk):
         self.after(30000, self._periodic)
 
     # ---------------------------------------------------------------- health
+    def watch_servers(self, servers):
+        """One live connection per saved server, so a server going off or coming back shows by itself."""
+        wanted = {(s.url, s.token): s for s in servers}
+        for key in [k for k in self._watched if k not in wanted]:
+            self._watched.pop(key).set()
+        for key, server in wanted.items():
+            if key not in self._watched:
+                stop = self._watched[key] = threading.Event()
+                threading.Thread(target=cl.watch, args=(server, lambda: self.q.put(("changed",)), stop),
+                                 daemon=True).start()
+
     def check_servers(self):
         servers = self.cfg.servers()
+        self.watch_servers(servers)
 
         def work():
             res = {}
@@ -794,6 +807,8 @@ class ClientApp(ctk.CTk):
                     self.render_waiting()
                 elif kind == "reload_waiting":
                     self.load_waiting()
+                elif kind == "changed":
+                    self.check_servers()
                 elif kind == "health":
                     self.health = msg[1]
                     self.render_servers()

@@ -15,6 +15,7 @@ $GitHubRepo = "Crescendo-BLYAT/tailprint-time"
 $ExpectedCert = "6706e081380c371b2db0f0b1e9293fa82bc82c52eb49d262fa5ef647292456a2"
 $repo = (Resolve-Path "$PSScriptRoot\..").Path
 $settings = "$env:APPDATA\TailPrint-release\signing-file.txt"
+. "$PSScriptRoot\signing-file.ps1"
 
 function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
 function Stop-Release($text) { Write-Host "`nStopped: $text" -ForegroundColor Red; exit 1 }
@@ -45,15 +46,16 @@ function Find-Gh {
 function Select-SigningFile {
     Add-Type -AssemblyName System.Windows.Forms
     $dialog = New-Object System.Windows.Forms.OpenFileDialog
-    $dialog.Title = "Choose tailprint-time-signing-secrets.txt"
-    $dialog.Filter = "Signing file (*.txt)|*.txt|All files|*.*"
+    $dialog.Title = "Choose tailprint-time.zip or tailprint-time-signing-secrets.txt"
+    $dialog.Filter = "Signing file (*.zip;*.txt)|*.zip;*.txt|All files|*.*"
     if ($dialog.ShowDialog() -ne "OK") { Stop-Release "No signing file chosen." }
     return $dialog.FileName
 }
 
 # the key is checked before the long build, not after it
 function Test-SigningKey($file) {
-    $lines = Get-Content -LiteralPath $file
+    try { $lines = Read-SigningLines $file }
+    catch { Write-Host $_ -ForegroundColor Yellow; return $false }
     $values = @{}
     for ($i = 0; $i -lt $lines.Count - 2; $i++) {
         if ($lines[$i] -match '^Name: (\S+)') { $values[$Matches[1]] = $lines[$i + 2].Trim() }
@@ -140,7 +142,7 @@ if ($tagThere -or (Test-Quietly { & $gh release view $tag --repo $GitHubRepo }))
 
 Step "Signing key"
 # only this one file is ever looked at: the folder may hold keys for other projects
-$default = "X:\My Drive\CrescendoTime\GitHub signing keys\tailprint-time-signing-secrets.txt"
+$default = "X:\My Drive\CrescendoTime\GitHub signing keys\tailprint-time.zip"
 $signing = $null
 if ($PickKey) {
     $signing = Select-SigningFile

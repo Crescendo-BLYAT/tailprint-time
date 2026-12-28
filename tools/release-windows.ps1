@@ -77,7 +77,7 @@ if (-not $SkipLinux) {
 New-Item -ItemType Directory -Force $out | Out-Null
 
 # write the version into the apps for this build only; the files are put back afterwards
-$stamped = "app\tailprint\__init__.py", "app\packaging\windows\installer.iss", "android\app\build.gradle.kts", "ios\project.yml"
+$stamped = "app\tailprint\__init__.py", "app\packaging\windows\installer.iss", "android\app\build.gradle.kts", "ios\project.yml", "update.json"
 $original = @{}
 foreach ($f in $stamped) { $original[$f] = [IO.File]::ReadAllBytes("$repo\$f") }
 $keystore = $null

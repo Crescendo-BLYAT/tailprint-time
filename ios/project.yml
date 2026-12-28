@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.4.9"
-    CURRENT_PROJECT_VERSION: "1040900"
+    MARKETING_VERSION: "1.4.10"
+    CURRENT_PROJECT_VERSION: "1041000"
     TARGETED_DEVICE_FAMILY: "1,2"
 targets:
   TailPrintTime:

@@ -249,7 +249,7 @@ class MainActivity : AppCompatActivity() {
         }
         show(Updates.known(app, current))
         Thread {
-            val latest = Updates.check(app, current, pulled, heard)
+            val latest = Updates.check(app, current, pulled, heard = heard)
             runOnUiThread { if (!isFinishing && !isDestroyed) show(latest) }
         }.start()
     }

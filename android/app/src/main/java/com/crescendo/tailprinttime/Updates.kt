@@ -82,15 +82,15 @@ object Updates {
 
     /**
      * Like [known], asking GitHub first if the last answer is a day old. With [pulled] (the person asked for a
-     * refresh) it also asks if no pull has done so in the last hour; further pulls are ignored. [heard] is the
-     * version a print server mentioned. Not for the UI thread.
+     * refresh) it also asks if no pull has done so in the last hour; further pulls are ignored. [always] is for
+     * the daily background check, which always asks; [heard] is the version a print server mentioned. Not for the UI thread.
      */
-    fun check(c: Context, current: String, pulled: Boolean = false, heard: String = ""): String? {
+    fun check(c: Context, current: String, pulled: Boolean = false, always: Boolean = false, heard: String = ""): String? {
         val now = System.currentTimeMillis()
         val daily = now - sp(c).getLong("checked", 0) !in 0 until DAY
         val asked = pulled && now - sp(c).getLong("pulled", 0) !in 0 until HOUR
         val told = newer(heard, known(c, current) ?: current) && now - sp(c).getLong("checked", 0) !in 0 until HOUR
-        if (daily || asked || told) {
+        if (daily || asked || told || always) {
             try {
                 latest(current)?.let { remember(c, it) }
                 if (pulled) sp(c).edit().putLong("pulled", now).apply()

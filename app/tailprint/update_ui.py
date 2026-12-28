@@ -5,7 +5,7 @@ import webbrowser
 import customtkinter as ctk
 from PIL import Image, ImageDraw
 
-from . import __version__, updates
+from . import __version__, client, updates
 
 # the same pastel red in light and dark mode, with dark text on it
 _PINK, _EDGE, _INK, _BUTTON, _BUTTON_OVER = "#FFD1D4", "#F29BA0", "#4E0A10", "#B3261E", "#8F1D17"
@@ -46,7 +46,7 @@ class UpdateBanner(ctk.CTkFrame):
         ctk.CTkButton(self, text="Get the update", width=130, height=34, corner_radius=17, fg_color=_BUTTON,
                       hover_color=_BUTTON_OVER, text_color="#FFFFFF", font=ctk.CTkFont(size=14, weight="bold"),
                       command=lambda: webbrowser.open(updates.PAGE)).grid(row=0, column=2, rowspan=2, padx=14)
-        self._latest, self._shown = updates.known(), ""
+        self._latest, self._shown, self._said = updates.known(), "", ""
         self._ask()
         self._refresh()
 
@@ -57,7 +57,17 @@ class UpdateBanner(ctk.CTkFrame):
         threading.Thread(target=work, daemon=True).start()
         self.after(60 * 60 * 1000, self._ask)
 
+    def _hear(self):
+        # a server we print to knows of a newer release: confirm it with GitHub now, not tomorrow
+        said = client.server_latest
+        if said and said != self._said:
+            self._said = said
+            def work():
+                self._latest = updates.heard(said)
+            threading.Thread(target=work, daemon=True).start()
+
     def _refresh(self):
+        self._hear()
         if self._latest != self._shown:
             self._shown = self._latest
             if self._latest:

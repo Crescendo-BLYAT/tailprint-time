@@ -4,7 +4,7 @@ import time
 
 import uvicorn
 
-from . import keepawake
+from . import keepawake, updates
 from .api import create_app
 
 
@@ -47,6 +47,17 @@ class PrintService:
         self._server = uvicorn.Server(config)
         self._thread = threading.Thread(target=self._run, daemon=True, name="tailprint-http")
         self._thread.start()
+        threading.Thread(target=self._watch_releases, args=(self._server,), daemon=True).start()
+
+    @staticmethod
+    def _watch_releases(server):
+        """The server stays on, so it looks for a new release every hour (also with no window open) and tells
+        the apps that connect to it."""
+        while not server.should_exit:
+            updates.check(max_age=updates.HOUR)
+            end = time.time() + updates.HOUR
+            while time.time() < end and not server.should_exit:
+                time.sleep(1)
 
     def _run(self):
         wait_for_port(int(self.cfg.get("port")), 8)

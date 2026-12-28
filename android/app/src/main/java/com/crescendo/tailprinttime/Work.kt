@@ -21,7 +21,7 @@ object Work {
     fun watchForUpdates(c: Context) {
         WorkManager.getInstance(c).enqueueUniquePeriodicWork(
             "updates", ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.DAYS).setConstraints(online).build()
+            PeriodicWorkRequestBuilder<UpdateWorker>(6, TimeUnit.HOURS).setConstraints(online).build()
         )
     }
 
@@ -59,7 +59,14 @@ object Work {
 class UpdateWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
     override fun doWork(): Result {
         val c = applicationContext
-        val found = Updates.check(c, Updates.current(c), always = true) ?: return Result.success()
+        val current = Updates.current(c)
+        // paired servers are asked every time; GitHub once a day, or sooner when a server has news
+        var heard = ""
+        for (s in Prefs.servers(c)) {
+            val said = try { Api.printers(s).latest } catch (e: Exception) { "" }
+            if (Updates.newer(said, heard.ifEmpty { current })) heard = said
+        }
+        val found = Updates.check(c, current, heard = heard) ?: return Result.success()
         // only remembered as told if it could be shown
         if (Notify.allowed(c) && Updates.firstTold(c, found)) Notify.update(c, found)
         return Result.success()

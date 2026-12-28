@@ -233,7 +233,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** The banner for a newer release: what was last heard at once, then GitHub if it is time to ask again. */
-    private fun checkForUpdate(pulled: Boolean = false) {
+    private fun checkForUpdate(pulled: Boolean = false, heard: String = "") {
         val app = applicationContext
         val current = Updates.current(app)
         if (Updates.known(app, current) == null) {  // installed, or never needed
@@ -249,7 +249,7 @@ class MainActivity : AppCompatActivity() {
         }
         show(Updates.known(app, current))
         Thread {
-            val latest = Updates.check(app, current, pulled)
+            val latest = Updates.check(app, current, pulled, heard)
             runOnUiThread { if (!isFinishing && !isDestroyed) show(latest) }
         }.start()
     }
@@ -521,8 +521,11 @@ class MainActivity : AppCompatActivity() {
         if (pending == 0) swipe.isRefreshing = false
         for (s in list) {
             Thread {
+                var latest = ""
                 val h = try {
-                    val names = Api.printers(s).names
+                    val answer = Api.printers(s)
+                    latest = answer.latest
+                    val names = answer.names
                     when {
                         names.isEmpty() -> Health(true, "Online · no printers shared")
                         names.size == 1 -> Health(true, "Online · ${ownLine(this, names[0])}")
@@ -538,6 +541,9 @@ class MainActivity : AppCompatActivity() {
                     health[s.url] = h
                     renderServers()
                     if (--pending == 0) swipe.isRefreshing = false
+                    // the server knows of a newer version than this phone does
+                    val current = Updates.current(this)
+                    if (Updates.newer(latest, Updates.known(this, current) ?: current)) checkForUpdate(heard = latest)
                 }
             }.start()
         }

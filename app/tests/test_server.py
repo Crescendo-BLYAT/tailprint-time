@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from tailprint import devices, netutil, printers, printing
+from tailprint import devices, netutil, printers, printing, updates
 from tailprint.api import create_app
 from tailprint.config import Config
 from tailprint.jobs import JobLog
@@ -47,6 +47,14 @@ def test_print_passes_the_options_on(server):
     assert reply.json()["status"] == "sent" and "warning" not in reply.json()
     ext, opts = printed[0]
     assert (ext, opts.printer, opts.copies, opts.duplex, opts.mono) == (".pdf", "L310", 2, "long", True)
+
+
+def test_apps_hear_of_a_new_release(server, monkeypatch):
+    _, client, _ = server
+    monkeypatch.setattr(updates, "latest", lambda: "")
+    assert "latest" not in client().get("/printers").json()
+    monkeypatch.setattr(updates, "latest", lambda: "9.9.9")
+    assert client().get("/printers").json()["latest"] == "9.9.9"
 
 
 def test_unsupported_file_and_unknown_printer(server):

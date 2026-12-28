@@ -22,6 +22,8 @@ class Release(
  * the page is pulled to refresh, and the answer is remembered in between. It reads the small version file in the
  * repository, and asks GitHub's release list if that doesn't work. A version only counts once its app can be
  * downloaded.
+ * A print server can also say that a newer version is out. That only makes the app ask GitHub sooner (once an
+ * hour at most); the server is never taken at its word.
  * The app is only downloaded when its button on the update page is tapped.
  */
 object Updates {
@@ -38,7 +40,7 @@ object Updates {
     private fun numbers(version: String): List<Int>? =
         Regex("""v?(\d+)\.(\d+)\.(\d+)""").matchEntire(version.trim())?.groupValues?.drop(1)?.map { it.toInt() }
 
-    private fun newer(latest: String, current: String): Boolean {
+    fun newer(latest: String, current: String): Boolean {
         val a = numbers(latest) ?: return false
         val b = numbers(current) ?: return false
         return a.indices.firstOrNull { a[it] != b[it] }?.let { a[it] > b[it] } ?: false
@@ -80,14 +82,15 @@ object Updates {
 
     /**
      * Like [known], asking GitHub first if the last answer is a day old. With [pulled] (the person asked for a
-     * refresh) it also asks if no pull has done so in the last hour; further pulls are ignored. [always] is for
-     * the daily background check, which always asks. Not for the UI thread.
+     * refresh) it also asks if no pull has done so in the last hour; further pulls are ignored. [heard] is the
+     * version a print server mentioned. Not for the UI thread.
      */
-    fun check(c: Context, current: String, pulled: Boolean = false, always: Boolean = false): String? {
+    fun check(c: Context, current: String, pulled: Boolean = false, heard: String = ""): String? {
         val now = System.currentTimeMillis()
         val daily = now - sp(c).getLong("checked", 0) !in 0 until DAY
         val asked = pulled && now - sp(c).getLong("pulled", 0) !in 0 until HOUR
-        if (daily || asked || always) {
+        val told = newer(heard, known(c, current) ?: current) && now - sp(c).getLong("checked", 0) !in 0 until HOUR
+        if (daily || asked || told) {
             try {
                 latest(current)?.let { remember(c, it) }
                 if (pulled) sp(c).edit().putLong("pulled", now).apply()

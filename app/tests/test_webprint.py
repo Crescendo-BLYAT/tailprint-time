@@ -122,7 +122,8 @@ def test_guest_can_do_nothing_but_print(server):
     routes = {r.path for r in c.app.routes if hasattr(r, "methods")}
     owners_only = {"/jobs/{job_id}", "/waiting", "/waiting/release", "/waiting/{job_id}",
                    "/waiting/{job_id}/continue"}
-    assert routes == {"/", "/web/{name}", "/session", "/printers", "/print"} | owners_only
+    assert routes == {"/", "/web/{name}", "/session", "/printers", "/print", "/prove"} | owners_only
+    assert c.get("/prove", params={"id": "x", "nonce": "y"}).status_code == 401   # says nothing to a stranger
     job = "a" * 16
     for method, path, form in (("GET", f"/jobs/{job}", None), ("GET", "/waiting", None),
                                ("POST", "/waiting/release", {"code": "AAAAAAAA"}),

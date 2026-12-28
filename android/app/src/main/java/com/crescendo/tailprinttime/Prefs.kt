@@ -4,7 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Server(val name: String, val url: String, val token: String)
+/** [local]: "ip:port" on the local network, for when Tailscale or the internet is down ("" if unknown). */
+data class Server(val name: String, val url: String, val token: String, val local: String = "")
 
 /** Servers are a dynamic list (any number), stored as JSON. Old 2-slot installs are migrated on first read. */
 object Prefs {
@@ -17,7 +18,7 @@ object Prefs {
                 val arr = JSONArray(raw)
                 List(arr.length()) { i ->
                     val o = arr.getJSONObject(i)
-                    Server(o.optString("name"), o.optString("url"), o.optString("token"))
+                    Server(o.optString("name"), o.optString("url"), o.optString("token"), o.optString("local"))
                 }.filter { it.url.isNotBlank() }
             } catch (e: Exception) {
                 emptyList()
@@ -37,7 +38,7 @@ object Prefs {
     fun saveAll(c: Context, list: List<Server>) {
         val arr = JSONArray()
         list.forEach {
-            arr.put(JSONObject().put("name", it.name.trim()).put("url", it.url.trim().trimEnd('/')).put("token", it.token.trim()))
+            arr.put(JSONObject().put("name", it.name.trim()).put("url", it.url.trim().trimEnd('/')).put("token", it.token.trim()).put("local", it.local.trim()))
         }
         sp(c).edit().putString("servers_json", arr.toString()).apply()
     }
@@ -52,12 +53,19 @@ object Prefs {
         var n = 2
         val base = name
         while (clash(name)) name = "$base ($n)".also { n++ }
-        val fixed = s.copy(name = name, url = s.url.trim().trimEnd('/'), token = s.token.trim())
+        val fixed = s.copy(name = name, url = s.url.trim().trimEnd('/'), token = s.token.trim(), local = s.local.trim().trimEnd('/'))
         if (idx >= 0) list[idx] = fixed else list.add(fixed)
         saveAll(c, list)
     }
 
     fun remove(c: Context, url: String) = saveAll(c, servers(c).filter { it.url != url })
+
+    /** Remembers a saved server's new local address. */
+    fun setLocal(c: Context, s: Server, local: String) {
+        val list = servers(c)
+        if (list.none { it.url == s.url && it.token == s.token && it.local != local }) return
+        saveAll(c, list.map { if (it.url == s.url && it.token == s.token) it.copy(local = local) else it })
+    }
 
     fun sheetsSaved(c: Context) = sp(c).getInt("sheets_saved", 0)
     fun addSheetsSaved(c: Context, n: Int) = sp(c).edit().putInt("sheets_saved", sheetsSaved(c) + n).apply()

@@ -555,17 +555,19 @@ class MainActivity : AppCompatActivity() {
         val fName = v.findViewById<TextInputEditText>(R.id.fName)
         val fUrl = v.findViewById<TextInputEditText>(R.id.fUrl)
         val fToken = v.findViewById<TextInputEditText>(R.id.fToken)
+        val fLocal = v.findViewById<TextInputEditText>(R.id.fLocal)
         val err = v.findViewById<TextView>(R.id.sheetError)
         val remove = v.findViewById<View>(R.id.btnRemove)
         v.findViewById<TextView>(R.id.sheetTitle).text = if (existing == null) "Add a server" else "Edit server"
         if (existing != null) {
-            fName.setText(existing.name); fUrl.setText(existing.url); fToken.setText(existing.token)
+            fName.setText(existing.name); fUrl.setText(existing.url); fToken.setText(existing.token); fLocal.setText(existing.local)
             remove.visibility = View.VISIBLE
         }
         if (typed != null) {
             fName.setText(typed.getString("name"))
             fUrl.setText(typed.getString("url"))
             fToken.setText(typed.getString("token"))
+            fLocal.setText(typed.getString("local"))
         }
         openSheet = sheet
         sheetState = {
@@ -574,17 +576,19 @@ class MainActivity : AppCompatActivity() {
                 putString("name", fName.text.toString())
                 putString("url", fUrl.text.toString())
                 putString("token", fToken.text.toString())
+                putString("local", fLocal.text.toString())
             }
         }
         v.findViewById<View>(R.id.btnSave).setOnClickListener {
-            val url = fUrl.text.toString().trim()
+            val local = fLocal.text.toString().trim()
+            val url = fUrl.text.toString().trim().ifEmpty { local }   // with no Tailscale there is only the local one
             val token = fToken.text.toString().trim()
             if (url.isEmpty() || token.isEmpty()) {
-                err.text = "Address and token are required"
+                err.text = "Address (or Local IP) and token are required"
                 err.visibility = View.VISIBLE
                 return@setOnClickListener
             }
-            Prefs.upsert(this, existing?.url, Server(fName.text.toString().trim().ifBlank { "Server" }, url, token))
+            Prefs.upsert(this, existing?.url, Server(fName.text.toString().trim().ifBlank { "Server" }, url, token, local))
             health.clear()
             sheet.dismiss()
             renderServers()
@@ -635,7 +639,7 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    /** tailprint://pair?name=..&url=host:port&token=.. */
+    /** tailprint://pair?name=..&url=host:port&token=..&local=ip:port */
     private fun applyPairing(uri: Uri) {
         if (uri.scheme != "tailprint") {
             snack("That's not a TailPrint Time QR code")
@@ -652,7 +656,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val name = uri.getQueryParameter("name") ?: "My PC"
-        Prefs.upsert(this, url, Server(name, url, token))
+        Prefs.upsert(this, url, Server(name, url, token, uri.getQueryParameter("local").orEmpty()))
         health.clear()
         renderServers()
         refreshHealth()

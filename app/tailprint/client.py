@@ -1,13 +1,15 @@
 """TailPrint Time client core: talk to a TailPrint Time server (Windows app, Linux/Pi server, or the same API)."""
 import json
 import mimetypes
+import secrets
+import socket
 import urllib.parse
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import requests
 
-from . import __version__, updates
+from . import __version__, devices, netutil, updates
 from .paths import data_dir
 from .util import clip
 
@@ -32,11 +34,16 @@ class Server:
     name: str
     url: str
     token: str
+    local: str = ""     # "ip:port" on the local network, for when Tailscale or the internet is down
 
     @property
     def base(self) -> str:
-        u = self.url.strip().rstrip("/")
-        return u if u.startswith(("http://", "https://")) else f"http://{u}"
+        return _base(self.url)
+
+
+def _base(address: str) -> str:
+    u = address.strip().rstrip("/")
+    return u if not u or u.startswith(("http://", "https://")) else f"http://{u}"
 
 
 def parse_pair_link(text: str) -> Server:
@@ -45,7 +52,8 @@ def parse_pair_link(text: str) -> Server:
     q = urllib.parse.parse_qs(u.query)
     if u.scheme != "tailprint" or "url" not in q or "token" not in q:
         raise ClientError("That isn't a TailPrint pairing link")
-    return Server((q.get("name") or ["Server"])[0], q["url"][0], q["token"][0])
+    return Server((q.get("name") or ["Server"])[0], q["url"][0], q["token"][0],
+                  (q.get("local") or [""])[0])
 
 
 class ClientConfig:
@@ -98,6 +106,13 @@ class ClientConfig:
             self.data["default"] = self.data["servers"][0]["name"] if self.data["servers"] else ""
         self.save()
 
+    def set_local(self, server: Server):
+        """Remembers a saved server's new local address."""
+        for s in self.data["servers"]:
+            if s["url"] == server.url and s["token"] == server.token and s.get("local", "") != server.local:
+                s["local"] = server.local
+                self.save()
+
     def set_default(self, name: str):
         self.data["default"] = name
         self.save()
@@ -134,9 +149,50 @@ def _never_sent(e: requests.ConnectionError) -> bool:
                                      "ConnectTimeoutError", "Failed to establish a new connection"))
 
 
-def _request(method, server: Server, path: str, **kw):
+def _answers(base: str) -> bool:
+    u = urllib.parse.urlparse(base)
     try:
-        r = requests.request(method, server.base + path, headers={"X-Token": server.token}, **kw)
+        socket.create_connection((u.hostname, u.port or 80), timeout=4).close()
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _check_local(server: Server, base: str):
+    """The local address is plain HTTP and, on another network, may belong to a stranger. So whoever is
+    there has to show it already holds our token before we send it."""
+    name, nonce = clip(server.name), secrets.token_hex(16)
+    try:
+        r = requests.get(base + "/prove", params={"id": devices.token_id(server.token), "nonce": nonce},
+                         timeout=(4, 10), allow_redirects=False)
+    except requests.RequestException:
+        raise Unreachable(f"Can't reach {name} through Tailscale or on the local network. Is the server running?")
+    if r.status_code == 403:
+        raise Unreachable(f"{name} is on this network but refuses local devices. Turn on 'home Wi-Fi' in the "
+                          "server's Settings")
+    if r.status_code == 401:
+        raise Unreachable("Wrong token")
+    try:
+        answer = str(r.json()["proof"])
+    except (ValueError, KeyError, TypeError):
+        answer = ""
+    if not secrets.compare_digest(answer.encode(), devices.proof(server.token, nonce).encode()):
+        raise Unreachable(f"Whatever answers at {server.local or server.url} isn't {name}, so nothing was sent")
+
+
+def _pick(server: Server) -> str:
+    """The address to use now: the usual one, or the local one while that can't be reached."""
+    usual, local = server.base, _base(server.local)
+    if not local or (usual != local and _answers(usual)):
+        return usual
+    _check_local(server, local)
+    return local
+
+
+def _request(method, server: Server, path: str, **kw):
+    base = _pick(server)
+    try:
+        r = requests.request(method, base + path, headers={"X-Token": server.token}, **kw)
     except requests.ConnectTimeout:
         raise Unreachable(f"Timed out reaching {clip(server.name)}. Is Tailscale on, and is the server running?")
     except requests.ConnectionError as e:
@@ -159,6 +215,10 @@ def list_printers(server: Server):
     """-> (printer names, default printer)"""
     global server_latest
     data = _request("GET", server, "/printers", timeout=(6, 30)).json()
+    local = str(data.get("local", ""))
+    if netutil.is_lan_ip(local.rsplit(":", 1)[0]) and local != server.local:
+        server.local = local
+        ClientConfig().set_local(server)
     said = str(data.get("latest", ""))          # older servers don't say
     if updates.newer(said, server_latest or __version__):
         server_latest = said

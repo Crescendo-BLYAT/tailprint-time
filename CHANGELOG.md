@@ -8,7 +8,7 @@ release, so write it for the people who install the app. Start each section with
 **Android app**
 
 - **Update inside the app:** the new-version banner now opens a page with what changed in every version you missed and a
-  **Download** button, then Android's own install box. The first time, Android asks you to allow installs from TailPrint Time.
+  **Download** button that fills as it downloads, then Android's own install box. The first time, Android asks you to allow installs from TailPrint Time.
 - New app icon (the neon printer) and the same printer in the small title bar.
 
 ## 1.4.8

@@ -108,10 +108,9 @@ The window that opens from another app's Share menu. Page colour, 32 corners, 24
 - Black & white, skip blank pages and hold are 54 × 30 switches, green when on. Print is the gradient pill, 60 high.
 
 ## Update page on Android
-The update warning opens a page that slides in from the right: "Version X is out", "You have Y.", one card of notes per
-missed version (newest first), and a pill pinned at the bottom: **Download**, then it fills while it says
-"Downloading… n%", then Android's install box; if that is closed the pill says **Install**. One centred column, at most
-720 wide, drawn larger on very big windows like the home page.
+Follows "Update page" in the shared guide. TailPrint's own: the caption is "Your servers and settings stay as they are.",
+the "‹ Back" pill shows from 600 dp wide (tablets, DeX, wide windows), and very big windows are drawn larger like the
+home page. If the install box is closed the button says **Install**.
 
 ## Desktop (CustomTkinter)
 Shared with Attendance Time. `app/tailprint/theme.py` holds it and restyles CustomTkinter's defaults, so plain widgets

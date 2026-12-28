@@ -64,8 +64,8 @@ def test_a_servers_word_only_brings_the_check_forward(github):
     github["tag"] = "v1.1.0"
     assert updates.heard("9.9.9", "1.0.0", now + 60) == ""                  # asked under an hour ago
     assert updates.heard("1.0.0", "1.0.0", now + updates.HOUR) == ""        # nothing new in what it says
-    assert len(asked) == 1
+    assert github["asked"] == 1
     assert updates.heard("9.9.9", "1.0.0", now + updates.HOUR) == "1.1.0"   # GitHub's answer, not the server's
     assert updates.latest() == "1.1.0"
     assert updates.heard("1.1.0", "1.0.0", now + 3 * updates.HOUR) == "1.1.0"
-    assert len(asked) == 2
+    assert github["asked"] == 2

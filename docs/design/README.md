@@ -77,18 +77,18 @@ Inter (free, SIL Open Font License; ship the font file with the app), else the s
 - **Touch targets:** at least 44, also where the button looks smaller.
 - **Support card:** real PayPal, Ko-fi and Reddit logos on white rounded chips, the same in light and dark.
 
-## Submenu in a card
+## Moving between pages
 
-Choosing from a short list (such as the room) opens inside the card that shows the current choice. It does not open a panel over the page.
+On the phone, a page that is opened slides in from the right over the one before it, and going back slides it out to the right, both in 300 ms. The page underneath moves a quarter as far. A page you go back to is where you left it. Between pairing and home the two only fade.
 
-- The section header has a chip: "Change" with a pencil, "Done" with a tick while open. The chip and the card both open and close it. The card's arrow points right when closed and down when open.
-- The list is a little narrower than the card's top, so it reads as its submenu: 14 in from each side. The open card is **one shape**: full width around the current choice, then its outline curves in on both sides to meet the list, with no frame left around the list.
-  - Corners: 24 at the top, 20 at the bottom of the list.
-  - The curve on each side is one cubic S over 36 of height, centred on the line between the choice and the list (`y`): from `(w, y - 18)`, control points `(w, y)` and `(w - 14, y)`, to `(w - 14, y + 18)`, and mirrored on the left.
-  - The list is filled with the text colour at 4 % (the same rule in light and dark), with 20 corners at its top. The card's edge and shadow follow the whole shape.
-- Rows are at least 62 high, padded 12 at the sides and 7 above and below, with a divider between them. Icon tile, then the name (16, semibold) on one line.
-- The chosen row has its name in accent text and a 22 tick at the end. Choosing closes the list.
-- A long list makes the page longer. It does not scroll inside the card.
+## Picking from a short list
+
+Choosing from a short list (such as the room) opens a panel from the bottom of the screen.
+
+- The section header has a chip, "Choose room". The chip and the card both open the panel; the card's arrow points right.
+- The panel has 30 corners at the top and is at most 560 wide. It holds the question as its title, the choices, and one line of help. A tick marks the current choice. Choosing, or tapping outside, closes it.
+- A panel from the bottom slides up into place over 250 ms while the page behind it dims, and slides back down over 200 ms however it is closed. This goes for every menu that opens from the bottom. Turning animations off in the system turns this off too.
+- On the phone the panel reaches the screen's bottom edge and keeps its content above the navigation bar. A dialog must draw behind the system bars for this (`decorFitsSystemWindows = false`), or Android leaves a strip of the page showing under the panel.
 
 ## Long names
 
@@ -118,12 +118,13 @@ Applies to all text a person typed, wherever it is shown. Text the app wrote its
   | title bar and title fade in | from 0.45 to 0.80 |
 
   The fade stays on the bottom edge while the sign moves slower behind it (parallax).
+- **The small icon** in the title is 34 dp: the neon picture on a transparent background, with no circle or tile behind it. In light, the neon itself has a thin dark edge (`#0B2A3C`, about half a dp around the tubes, under the picture) so it reads on the light bar. In dark it has none.
 - One short tagline under the sign, then the main button.
 - One column, at most 600 wide.
 
 ### Desktop and tablet
 
-- Sidebar (about 236 wide): the sign in a rounded black tile at the top, then pages, each with a small icon tile. The open page is a card with a gradient tile. The computer's name or the version sits at the bottom. A long name stays on one line and ends in "…". A connected helper shows only the server's name beside a green dot; a lost one shows a hollow ring and "Not connected". On a low screen the pages sit closer together, so the sign stays large.
+- Sidebar (about 236 wide): the sign in a rounded black tile at the top, then pages, each with a small icon tile. The open page is a card with a gradient tile. The computer's name sits at the bottom left, with the app's version under it ("Version 1.2.0"). A long name stays on one line and ends in "…". A connected helper shows only the server's name beside a green dot; a lost one shows a hollow ring and "Not connected". On a low screen the pages sit closer together, so the sign stays large.
 - Status pages lead with a big card.
 - On a tablet held upright, the sign goes on top as on a phone and the menu becomes a bottom dock.
 - Check narrow and low windows, down to 640 by 520 and 588 by 364.
@@ -179,10 +180,11 @@ Tube colours: cyan `#25C9FF`, amber `#FF9A3C`, green `#35E67F`, white `#EAF6FF`.
 
 | Where | What |
 | --- | --- |
-| Phone app icon, desktop sidebar | The whole sign: name, drawing and TIME, fully inside the icon shape. Android shows only the middle 288 of a 432 picture |
+| Phone app icon | The clock and cup alone on the brick wall, the whole ring inside the icon shape (ring 252 across in a 432 picture). Android shows only the middle 288 of a 432 picture |
+| Desktop sidebar | The whole sign: name, drawing and TIME |
 | Program file, window, taskbar, tray | A flat sticker of the middle drawing with the red cup, dark outline so it reads on light bars |
 | Phone notification | The same drawing in one colour |
-| Collapsed title | A small version of the drawing |
+| Collapsed title | The neon clock on a transparent background, nothing behind it; a thin dark edge on the neon in light |
 
 Sticker colours: cyan `#1BCBF2`, outline `#0B2A3C`, cup red `#FF2F48`, steam orange `#FF9A1F`.
 
@@ -220,6 +222,16 @@ Shown on the first page when a newer release is out. It is the same pastel red i
 - Sign: [warning-sign.svg](warning-sign.svg), a yellow rounded triangle with a brown outline and a near-black exclamation mark. Do not use the emoji or a red triangle.
 
 <img src="warning-sign.svg" width="96" alt="Yellow warning sign">
+
+### Update page
+
+On Android, "Get the update" opens a page in the app (slides in like any other).
+
+- From the top: a card with the app's sign as a rounded 58 to 64 tile, "Version X", and "You have Y · N MB"; one centred caption; then each missed version, newest first, with its number, a tinted "New" chip and the date over a card of points.
+- One main button stays at the bottom, clear of the navigation bar or dock: **Download**, then **Install**. What scrolls under it fades into the page colour over the 48 above the button, never a hard cut; scrolled to the end, the last card is clear of the fade.
+- While downloading, the button is the progress bar: a tinted pill filled with the main gradient from the left, "Downloading… 46%" in accent over the tint and white over the fill.
+- When the download ends, Android's own install box opens. A failure is one short line over the button.
+- On tablets the page is at most 720 wide, with a "‹ Back" pill beside its title.
 
 ## Where the apps differ today
 

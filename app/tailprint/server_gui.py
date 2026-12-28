@@ -389,7 +389,7 @@ class App(ctk.CTk):
                 *([("start_minimized", f"Start hidden in the {'menu bar' if IS_MAC else 'system tray'}")]
                   if IS_WIN or IS_MAC else []),
                 ("notifications", "Show a notification when something prints"),
-                ("allow_lan", "Also allow phones on my home Wi-Fi (not just Tailscale)"),
+                ("allow_lan", "Also allow devices on my home Wi-Fi (not just Tailscale)"),
                 ("keep_awake", "Keep this computer awake while the server is running"),
                 ("debug_log", "Save a debug log (for troubleshooting)")]):
             var = ctk.BooleanVar(value=bool(self.cfg.get(key)))

@@ -3,17 +3,6 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
-## Unreleased
-
-**Android app**
-
-- Checking while a new release is still being put up no longer counts, so the next pull or check finds it.
-
-**Windows apps**
-
-- **Update inside the app:** the new-version banner's button now opens a window with what changed in every version you
-  missed, downloads the installer and starts it.
-
 ## 1.4.10
 
 **Printing without Tailscale or internet**
@@ -32,10 +21,15 @@ release, so write it for the people who install the app. Start each section with
 - **New version notification:** the phone checks once a day in the background, even with the app closed, and tells you when a
   release is out. Tap it to update.
 
+**Windows apps**
+
+- **Update inside the app:** the new-version banner's button now opens a window with what changed in every version you
+  missed, downloads the installer and starts it.
+
 **Server and apps**
 
-- A print server now looks for new releases every hour and mentions the newest one to the apps connected to it, so
-  they hear of it sooner. A device that was off hears it the next time it connects. The download still comes from
+- A print server now looks for new releases every quarter hour and tells every app that connects to it the newest one,
+  which shows it at once. A device that was off hears it the next time it connects. The download still comes from
   GitHub only.
 
 ## 1.4.9

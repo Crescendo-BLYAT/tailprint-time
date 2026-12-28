@@ -40,27 +40,32 @@ def _state() -> dict:
 
 
 def known(current: str = __version__) -> str:
-    """The newer version found by the last check, or "" if this one is up to date."""
-    latest = _state().get("latest", "")
-    return latest if newer(latest, current) else ""
+    """The newer version GitHub or a server has told of, or "" if this one is up to date."""
+    state = _state()
+    found = [v for v in (state.get("latest", ""), state.get("served", "")) if newer(v, current)]
+    return max(found, key=_numbers, default="")
 
 
 def latest() -> str:
-    """The newest release the last check saw, or "": what a server passes on to the apps that connect to it."""
+    """The newest release GitHub showed the last check, or "": what a server passes on to the apps that connect."""
     value = _state().get("latest", "")
     return value if _numbers(value) else ""
 
 
-def heard(version: str, current: str = __version__, now: float = None) -> str:
-    """A server says `version` is out. Only GitHub is believed, so ask it now rather than when the day is over,
-    once an hour at most."""
-    if not newer(version, known(current) or current):
-        return known(current)
-    return check(current, now, max_age=HOUR)
+def hear(version: str, current: str = __version__) -> str:
+    """A server says `version` is out: show that at once, whenever GitHub was last asked. The download itself
+    still only ever comes from GitHub. Returns known()."""
+    if newer(version, known(current) or current):
+        _save(served=version)
+    return known(current)
+
+
+def _save(**values):
+    (data_dir() / "update.json").write_text(json.dumps({**_state(), **values}), encoding="utf-8")
 
 
 def _remember(latest: str, now: float):
-    (data_dir() / "update.json").write_text(json.dumps({"checked": now, "latest": latest}), encoding="utf-8")
+    _save(checked=now, latest=latest)
 
 
 def check(current: str = __version__, now: float = None, max_age: float = DAY) -> str:
@@ -106,6 +111,7 @@ def missed(current: str = __version__) -> list:
     r.raise_for_status()
     found = [_release(d) for d in r.json() if not d.get("draft") and not d.get("prerelease")]
     found = sorted((x for x in found if newer(x.version, current)), key=lambda x: _numbers(x.version), reverse=True)
+    _save(served="")      # GitHub's own list settles what there is to download
     _remember(found[0].version if found else current, time.time())
     return found
 

@@ -226,13 +226,11 @@ class UpdateBanner(ctk.CTkFrame):
         self.after(60 * 60 * 1000, self._ask)
 
     def _hear(self):
-        # a server we print to knows of a newer release: confirm it with GitHub now, not tomorrow
+        # a server we print to knows of a newer release: show it now
         said = client.server_latest
         if said and said != self._said:
             self._said = said
-            def work():
-                self._latest = updates.heard(said)
-            threading.Thread(target=work, daemon=True).start()
+            self._latest = updates.hear(said)
 
     def _refresh(self):
         self._hear()

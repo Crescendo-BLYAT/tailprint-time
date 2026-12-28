@@ -59,18 +59,15 @@ def test_offline_is_quiet_and_tried_again(github):
     assert updates.check("1.4.7", now=1001) == "1.5.0"
 
 
-def test_a_servers_word_only_brings_the_check_forward(github):
-    now = 1_000_000.0
+def test_a_servers_word_shows_at_once(github):
     github["tag"] = "v1.0.0"
-    assert updates.check("1.0.0", now) == ""
-    github["tag"] = "v1.1.0"
-    assert updates.heard("9.9.9", "1.0.0", now + 60) == ""                  # asked under an hour ago
-    assert updates.heard("1.0.0", "1.0.0", now + updates.HOUR) == ""        # nothing new in what it says
+    assert updates.check("1.0.0", now=1000) == ""
+    assert updates.hear("1.1.0", "1.0.0") == "1.1.0"      # no waiting, and GitHub isn't asked
     assert github["asked"] == 1
-    assert updates.heard("9.9.9", "1.0.0", now + updates.HOUR) == "1.1.0"   # GitHub's answer, not the server's
-    assert updates.latest() == "1.1.0"
-    assert updates.heard("1.1.0", "1.0.0", now + 3 * updates.HOUR) == "1.1.0"
-    assert github["asked"] == 2
+    assert updates.check("1.0.0", now=1000 + updates.DAY) == "1.1.0"   # a slower GitHub answer doesn't hide it
+    assert updates.latest() == "1.0.0"                    # only GitHub's answer is passed on
+    assert updates.known("1.1.0") == ""
+    assert updates.hear("nonsense", "1.1.0") == ""
 
 
 def test_missed_releases_newest_first_with_their_installer(tmp_path, monkeypatch):

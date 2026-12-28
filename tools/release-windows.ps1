@@ -1,7 +1,7 @@
 <#
  Builds the files for a release on your own Windows computer, without GitHub Actions.
 
-   powershell -ExecutionPolicy Bypass -File tools\release-windows.ps1 -SigningFile "D:\keys\tailprint-time-signing-secrets.txt"
+   powershell -ExecutionPolicy Bypass -File tools\release-windows.ps1 -SigningFile "D:\keys\tailprint-time.zip"
 
  Output: dist\release\<version>\
    TailPrintTime-Setup-<version>.exe   the Windows installer
@@ -25,6 +25,7 @@ $ErrorActionPreference = "Stop"
 $ExpectedCert = "6706e081380c371b2db0f0b1e9293fa82bc82c52eb49d262fa5ef647292456a2"
 $repo = (Resolve-Path "$PSScriptRoot\..").Path
 $helper = "$repo\.github\scripts\release.py"
+. "$PSScriptRoot\signing-file.ps1"
 
 function Read-Secret([string[]]$lines, [string]$name) {
     for ($i = 0; $i -lt $lines.Count - 2; $i++) {
@@ -56,7 +57,7 @@ if ($LASTEXITCODE -ne 0) { throw "The donation links are not the approved ones (
 # check everything the APK needs before spending time on the Windows build
 if (-not $SkipApk) {
     if (-not $SigningFile -or -not (Test-Path -LiteralPath $SigningFile)) {
-        throw "Give the signing file: -SigningFile <path to tailprint-time-signing-secrets.txt>"
+        throw "Give the signing file: -SigningFile <path to tailprint-time.zip or tailprint-time-signing-secrets.txt>"
     }
     $sdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk") |
         Where-Object { $_ -and (Test-Path "$_\build-tools") } | Select-Object -First 1
@@ -97,7 +98,7 @@ try {
 
     if (-not $SkipApk) {
         Write-Host "==> Android APK" -ForegroundColor Cyan
-        $lines = Get-Content -LiteralPath $SigningFile
+        $lines = Read-SigningLines $SigningFile
         $keystore = Join-Path ([IO.Path]::GetTempPath()) ("tailprint-" + [guid]::NewGuid() + ".jks")
         [IO.File]::WriteAllBytes($keystore, [Convert]::FromBase64String((Read-Secret $lines "ANDROID_KEYSTORE_BASE64")))
         $env:ANDROID_KEYSTORE_PASSWORD = Read-Secret $lines "ANDROID_KEYSTORE_PASSWORD"

@@ -121,11 +121,11 @@ def test_guest_can_do_nothing_but_print(server):
     c = client(token=guests.create().token)
     routes = {r.path for r in c.app.routes if hasattr(r, "methods")}
     owners_only = {"/jobs/{job_id}", "/waiting", "/waiting/release", "/waiting/{job_id}",
-                   "/waiting/{job_id}/continue"}
+                   "/waiting/{job_id}/continue", "/events"}
     assert routes == {"/", "/web/{name}", "/session", "/printers", "/print", "/prove"} | owners_only
     assert c.get("/prove", params={"id": "x", "nonce": "y"}).status_code == 401   # says nothing to a stranger
     job = "a" * 16
-    for method, path, form in (("GET", f"/jobs/{job}", None), ("GET", "/waiting", None),
+    for method, path, form in (("GET", f"/jobs/{job}", None), ("GET", "/waiting", None), ("GET", "/events", None),
                                ("POST", "/waiting/release", {"code": "AAAAAAAA"}),
                                ("POST", f"/waiting/{job}/continue", None), ("DELETE", f"/waiting/{job}", None)):
         assert c.request(method, path, data=form).status_code in (403, 413), path   # 413: no length sent

@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import client as cl
-from . import logs, papers, sending, spool
+from . import logs, papers, sending, spool, update_notify, updates
 from .client_activity import ActivityLog
 from .paths import asset
 
@@ -135,6 +135,12 @@ class Agent:
             except Exception:
                 log.exception("follow up")
 
+    def watch_releases(self):
+        """Says when a newer release is out, also with the window closed."""
+        while not self.stop_event.wait(60):
+            update_notify.announce(updates.check(), self.notify if self.icon else None)
+            self.stop_event.wait(60 * 60)
+
     def cleanup(self, days=3):
         cutoff = time.time() - days * 86400
         for f in spool.jobs_dir().glob("job-*.pdf"):
@@ -186,6 +192,7 @@ class Agent:
     def run(self):
         threading.Thread(target=self.watch, daemon=True).start()
         threading.Thread(target=self.follow_up, daemon=True).start()
+        threading.Thread(target=self.watch_releases, daemon=True).start()
         if pystray is None:
             while not self.stop_event.wait(1):
                 pass

@@ -1,7 +1,11 @@
+import json
+import threading
+
 import pytest
 from fastapi.testclient import TestClient
 
-from tailprint import devices, netutil, printers, printing, updates
+from tailprint import client as cl
+from tailprint import api, devices, netutil, printers, printing, updates
 from tailprint.api import create_app
 from tailprint.config import Config
 from tailprint.jobs import JobLog
@@ -79,3 +83,36 @@ def test_paper_saver_options(server):
     assert send(client(), nup="4", skip_blank="true").json()["sheets_saved"] == 0
     assert (printed[-1][1].nup, printed[-1][1].skip_blank) == (4, True)
     assert send(client(), nup="3").status_code == 400
+
+
+def test_the_watch_reports_each_change_once(monkeypatch):
+    turns = iter(["off", "off", "old", "old", "off", "on", "off"])
+    stop, told, turn = threading.Event(), [], [""]
+
+    def events(server):
+        turn[0] = next(turns, None)
+        if turn[0] is None:
+            stop.set()
+            turn[0] = "off"
+        if turn[0] == "off":
+            raise cl.Unreachable("off")
+        if turn[0] == "old":
+            raise cl.ClientError("Not Found")
+        yield
+        yield
+
+    monkeypatch.setattr(cl, "events", events)
+    cl.watch(None, lambda: told.append(turn[0]), stop, retry=0, old=0)
+    assert told == ["off", "old", "off", "on", "on"]     # the second "on" is the stream ending
+
+
+def test_a_connected_app_hears_that_the_server_is_there(server, monkeypatch):
+    cfg, client, _ = server
+    monkeypatch.setattr(api, "BEAT", 0.2)
+    monkeypatch.setattr(updates, "latest", lambda: "9.9.9")
+    app = create_app(cfg, JobLog())
+    threading.Timer(1, app.state.closing.set).start()      # the test client waits for the stream to end
+    with TestClient(app, client=("100.64.0.1", 1), headers={"X-Token": devices.pairing_token()}) as c:
+        lines = c.get("/events").text.splitlines()
+    assert len(lines) >= 2 and all(json.loads(line) == {"latest": "9.9.9"} for line in lines)
+    assert client(token="wrong").get("/events").status_code == 401

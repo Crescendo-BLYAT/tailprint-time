@@ -8,7 +8,7 @@ import webbrowser
 import customtkinter as ctk
 from PIL import Image, ImageDraw
 
-from . import __version__, client, updates
+from . import __version__, client, update_notify, updates
 from .paths import asset
 from .theme import SUB, GoButton, header
 from .ui import fixed_window
@@ -212,6 +212,11 @@ class UpdateBanner(ctk.CTkFrame):
         self._ask()
         self._refresh()
 
+    def _tell(self, version):
+        app = self.winfo_toplevel()
+        tray = getattr(app, "tray", None) if getattr(app, "tray_ok", False) else None
+        update_notify.announce(version, tray.notify if tray else None)
+
     def _get(self):
         if IS_WIN:
             open_update(self.winfo_toplevel())
@@ -239,6 +244,7 @@ class UpdateBanner(ctk.CTkFrame):
             if self._latest:
                 self.text.configure(text=f"Version {self._latest} is out")
                 self.grid()
+                self._tell(self._latest)
             else:
                 self.grid_remove()
                 if IS_WIN and Download.state != "running":

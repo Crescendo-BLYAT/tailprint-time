@@ -68,6 +68,8 @@ class MainActivity : AppCompatActivity() {
     private var headerOffset = 0
     private var pullFromTop = false  // was the page fully at the top when this touch began?
     private var healthRound = 0
+    private var watch: Watch? = null
+    private var started = false
     private val health = HashMap<String, Health>()
     private var lastCollapsed: Boolean? = null
     private var wide = false  // no logo above the page: it is beside it, or in the menu
@@ -519,33 +521,60 @@ class MainActivity : AppCompatActivity() {
         val round = ++healthRound  // answers from an earlier check are dropped
         var pending = list.size    // only touched on the UI thread
         if (pending == 0) swipe.isRefreshing = false
-        for (s in list) {
-            Thread {
-                var latest = ""
-                val h = try {
-                    val answer = Api.printers(s)
-                    latest = answer.latest
-                    val names = answer.names
-                    when {
-                        names.isEmpty() -> Health(true, "Online · no printers shared")
-                        names.size == 1 -> Health(true, "Online · ${ownLine(this, names[0])}")
-                        else -> Health(true, "Online · ${short(names[0])}", " +${names.size - 1}")
-                    }
-                } catch (e: java.io.IOException) {
-                    Health(false, "Offline")  // switched off, asleep or not reachable
-                } catch (e: Exception) {
-                    Health(false, e.message ?: "Offline")
+        if (started) watchServers(list)
+        for (s in list) checkServer(s, round) { if (--pending == 0) swipe.isRefreshing = false }
+    }
+
+    /** Asks one server how it is; the answer is dropped if a newer full check has started meanwhile. */
+    private fun checkServer(s: Server, round: Int, done: () -> Unit = {}) {
+        Thread {
+            var latest = ""
+            val h = try {
+                val answer = Api.printers(s)
+                latest = answer.latest
+                val names = answer.names
+                when {
+                    names.isEmpty() -> Health(true, "Online · no printers shared")
+                    names.size == 1 -> Health(true, "Online · ${ownLine(this, names[0])}")
+                    else -> Health(true, "Online · ${short(names[0])}", " +${names.size - 1}")
                 }
-                runOnUiThread {
-                    if (round != healthRound || isFinishing) return@runOnUiThread
-                    health[s.url] = h
-                    renderServers()
-                    if (--pending == 0) swipe.isRefreshing = false
-                    // the server knows of a newer version than this phone does
-                    if (Updates.hear(this, latest, Updates.current(this))) checkForUpdate()
-                }
-            }.start()
+            } catch (e: java.io.IOException) {
+                Health(false, "Offline")  // switched off, asleep or not reachable
+            } catch (e: Exception) {
+                Health(false, e.message ?: "Offline")
+            }
+            runOnUiThread {
+                if (round != healthRound || isFinishing) return@runOnUiThread
+                health[s.url] = h
+                renderServers()
+                done()
+                // the server knows of a newer version than this phone does
+                if (Updates.hear(this, latest, Updates.current(this))) checkForUpdate()
+            }
+        }.start()
+    }
+
+    /** Keeps a live connection to each server while the app is on screen. */
+    private fun watchServers(list: List<Server>) {
+        fun key(servers: List<Server>) = servers.map { Triple(it.url, it.token, it.local) }
+        val now = watch
+        if (now != null && key(now.servers) == key(list)) return
+        now?.stop()
+        watch = Watch(list, changed = { s -> runOnUiThread { if (started) checkServer(s, healthRound) } }) { version ->
+            runOnUiThread { if (started && Updates.hear(this, version, Updates.current(this))) checkForUpdate() }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        started = true  // onResume follows and connects
+    }
+
+    override fun onStop() {
+        started = false
+        watch?.stop()
+        watch = null
+        super.onStop()
     }
 
     private fun showServerSheet(existing: Server?, typed: Bundle? = null) {

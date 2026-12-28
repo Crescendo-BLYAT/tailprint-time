@@ -211,17 +211,59 @@ def _request(method, server: Server, path: str, **kw):
 server_latest = ""
 
 
+def _hear(said):
+    global server_latest
+    said = str(said)
+    if updates.newer(said, server_latest or __version__):
+        server_latest = said
+
+
+def events(server: Server):
+    """Stays connected to the server, yielding once for every "still here" line. Ends or raises when it goes."""
+    with _request("GET", server, "/events", stream=True, timeout=(6, 25)) as r:
+        try:
+            for line in r.iter_lines(chunk_size=1):
+                if line:
+                    _hear(json.loads(line).get("latest", ""))
+                    yield
+        except (requests.RequestException, ValueError) as e:
+            raise Unreachable(f"Lost {clip(server.name)}: {e}")
+
+
+def watch(server: Server, changed, stop, retry=5, old=30):
+    """Calls `changed()` when the server is found and when it is lost, until `stop` is set."""
+    there = None        # what `changed()` last reported; nothing yet
+    while not stop.is_set():
+        up, answers, wait = False, False, retry
+        try:
+            for _ in events(server):
+                if stop.is_set():
+                    return
+                if not up:
+                    up = there = True
+                    changed()
+        except Unreachable:
+            pass
+        except ClientError:         # it answers but has no such page (an older server), or refuses us
+            wait, answers = old, True
+            if there is not True:
+                there = True
+                changed()
+        # lost, or not found at the first try (the window may still say Online from just before)
+        if not answers and there is not False and not stop.is_set():
+            there = False
+            changed()
+        stop.wait(wait)
+
+
 def list_printers(server: Server):
     """-> (printer names, default printer)"""
-    global server_latest
     data = _request("GET", server, "/printers", timeout=(6, 30)).json()
     local = str(data.get("local", ""))
     if netutil.is_lan_ip(local.rsplit(":", 1)[0]) and local != server.local:
         server.local = local
         ClientConfig().set_local(server)
-    said = str(data.get("latest", ""))          # older servers don't say
-    if updates.newer(said, server_latest or __version__):
-        server_latest = said
+    _hear(data.get("latest", ""))             # older servers don't say
     return data.get("printers", []), data.get("default", "")
 
 

@@ -2,7 +2,7 @@ import hashlib
 
 import pytest
 
-from tailprint import updates
+from tailprint import update_notify, updates
 
 
 class Answer:
@@ -99,3 +99,11 @@ def test_only_a_whole_installer_is_run(tmp_path, monkeypatch):
     assert updates.whole(release)
     updates.tidy()
     assert not updates.installer(release).exists()
+
+
+def test_each_release_is_announced_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(updates, "data_dir", lambda: tmp_path)
+    said = []
+    for version in ("", "1.5.0", "1.5.0", "1.6.0"):
+        update_notify.announce(version, lambda title, text: said.append(title))
+    assert said == ["Version 1.5.0 is out", "Version 1.6.0 is out"]

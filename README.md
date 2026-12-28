@@ -34,6 +34,8 @@ The Windows, Linux, Mac and Android apps look for a newer release once a day. Wh
 what changed in every version you missed, with a **Download** button: the installer is downloaded, checked against
 GitHub's size and fingerprint, and then **Install** starts it (Windows asks for permission). On Linux and Mac the button
 opens the Releases page.
+The computer also shows a system notification, once for each new version, while a TailPrint window or its tray icon is
+running.
 On Android it opens an update page listing what changed in every version you missed, with a **Download** button: the app
 is downloaded, checked against GitHub's size and fingerprint, and Android asks you to install it (the first time, it also
 asks you to allow installs from TailPrint Time). Nothing is downloaded or installed until you tap. On Android it also checks once a day in the background and sends a
@@ -257,7 +259,7 @@ You can share PDFs, pictures, Word, Excel and PowerPoint documents, OpenDocument
 ## iPhone and iPad
 Needs iOS 16 or later and Tailscale on the device. There's no download for it at the moment: `bash ios/build.sh` on a Mac makes the `.ipa`, which isn't signed and isn't on the App Store. To install it, sign it with your own Apple ID, for example with [Sideloadly](https://sideloadly.io) on a Windows PC or Mac with the device plugged in. With a free Apple ID it stops working after 7 days and has to be installed again. TestFlight needs a paid Apple Developer account.
 
-Open the app, add your server (scan the QR or paste the pairing link), then print from any app with Share → TailPrint Time. Server status updates when you come back to the app, and you can pull down to check again. If the Share sheet screen asks for the server again, paste the pairing link there once.
+Open the app, add your server (scan the QR or paste the pairing link), then print from any app with Share → TailPrint Time. While the app is on screen it stays connected to your servers (a line every 10 seconds), so one going off or coming back shows by itself; you can also pull down to check again. A closed app gets nothing until you open it. If the Share sheet screen asks for the server again, paste the pairing link there once.
 
 ## Security
 The server only accepts Tailscale addresses (100.64.0.0/10) and needs a paired device's token (or a guest pass) on every request.

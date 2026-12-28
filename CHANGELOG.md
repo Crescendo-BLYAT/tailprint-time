@@ -5,6 +5,16 @@ release, so write it for the people who install the app. Start each section with
 
 ## 1.4.10
 
+**Printing without Tailscale or internet**
+
+- The pairing code now also carries the server's **Local IP** and port. When the server can't be reached through
+  Tailscale, the Android, Windows, Linux and Mac apps use the local network by themselves. Turn on **Also allow devices
+  on my home Wi-Fi** in the server's Settings (and accept the firewall update) for this to work.
+- Devices paired earlier learn the Local IP the next time they connect, once the server is updated.
+- The server's Status page shows **Address**, **Local IP** and **Token**. The Address reads
+  **(no Tailscale connection)** while Tailscale or the internet is down.
+- An app only sends its token to the local address after the computer there has shown that it is your server.
+
 **Android app**
 
 - **Pull down to refresh** now also checks for a new version, at most once an hour.

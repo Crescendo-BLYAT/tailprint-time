@@ -1,7 +1,6 @@
 """Web print: a page served by the print server itself, so anything with a browser can print
 (iPhone, iPad, Chromebook, a friend's phone) without installing an app."""
 import platform
-import socket
 import urllib.parse
 
 from fastapi.responses import FileResponse
@@ -38,23 +37,10 @@ def register(app):
         return FileResponse(asset(FILES[name]), media_type="image/png")
 
 
-def lan_ip() -> str:
-    """This computer's address on the home network ("" if it can't be told)."""
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("192.0.2.1", 9))  # picks the outgoing interface; nothing is sent
-            ip = s.getsockname()[0]
-        if not netutil.allowed(ip, False) and netutil.allowed(ip, True):
-            return ip
-    except OSError:
-        pass
-    return ""
-
-
 def link(cfg, token: str, lan: bool = False, host: str = "") -> str:
     """The address to open in a browser. The secret is after '#', so it is never sent in a URL."""
     if lan:
-        host = lan_ip() or host
+        host = netutil.lan_ip() or host
     if not host:
         ts = netutil.tailscale_info()
         host = ts.dns or ts.ip or platform.node()

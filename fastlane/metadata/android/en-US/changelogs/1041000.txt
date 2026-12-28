@@ -1,1 +1,1 @@
-TailPrint now checks for new versions in the background and notifies you, and pull to refresh checks too.
+TailPrint now checks for new versions in the background and notifies you, and pull to refresh checks too. Prints over your local network when Tailscale or the internet is down.

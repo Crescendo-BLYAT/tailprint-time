@@ -97,6 +97,18 @@ Each phone, computer or browser gets its own token, so you can remove one withou
 
 **Updating from 1.4.x:** devices you already paired keep working, on the old token they all shared. The list marks them *old shared token*, and they can only be removed together. To get full control, pair each device again, then click **Turn off…** on the Devices page (`devices remove old`). That also cuts off old devices that never show up.
 
+## Without Tailscale or internet
+The server's Status page shows its **Address** (through Tailscale), its **Local IP** (on your network) and the **Token**, and
+the pairing code carries all three. When the server can't be reached through Tailscale, the apps try the Local IP by
+themselves. For that, turn on **Also allow devices on my home Wi-Fi** in the server's Settings
+(`tailprint-time-server set lan on`) and let it update the firewall. With it off, only Tailscale devices get in, as before.
+
+The local network connection is plain HTTP, so use it on a network you trust. Before an app sends its token to a local
+address, the computer there has to prove it already holds that token. The files you print are not encrypted on the way.
+If the server gets a new local address while Tailscale is down and your app hasn't connected since, type the new
+**Local IP** into the app, or give the server a fixed address in your router. The web print page, guest passes and the
+iPhone app don't switch by themselves.
+
 ## Held jobs: print when you're there
 On the phone, turn on **Hold until I scan the printer's QR** and the job waits on the server. It comes out only when you, at the
 printer, scan its QR code, so nobody else picks up your pages.

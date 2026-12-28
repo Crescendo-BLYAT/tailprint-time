@@ -84,6 +84,14 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
 
     webprint.register(app)
 
+    @app.get("/prove")
+    def prove(id: str = "", nonce: str = ""):
+        """Asked by an app before it sends its token to the local address: see devices.prove."""
+        answer = devices.prove(id[:64], nonce[:64]) if nonce else ""
+        if not answer:
+            raise HTTPException(401, "Wrong token")
+        return {"proof": answer}
+
     @app.exception_handler(waiting.Refused)
     def refused(request: Request, e: waiting.Refused):
         return refuse(e.status, str(e))
@@ -121,6 +129,9 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
         except Exception as e:
             raise HTTPException(500, "Couldn't list printers" if guest else f"Couldn't list printers: {e}")
         reply = {"printers": names, "default": default}
+        ip = "" if guest else netutil.lan_ip()
+        if ip:
+            reply["local"] = f"{ip}:{cfg.get('port')}"   # so paired apps keep up when the address changes
         if not guest and updates.latest():
             reply["latest"] = updates.latest()     # so a connected app hears of a new release sooner
         return reply

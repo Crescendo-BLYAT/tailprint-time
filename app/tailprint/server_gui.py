@@ -42,6 +42,7 @@ class App(ctk.CTk):
         self.cfg, self.service, self.jobs = cfg, service, jobs
         self.cmds = queue.Queue()
         self.ts = netutil.TailscaleInfo()
+        self.lan = ""                 # this computer's address on the local network
         self._ts_busy, self._ts_checked = False, 0.0
         self._qr_link, self._qr_img = None, None
         self._jobs_version = -1
@@ -143,7 +144,8 @@ class App(ctk.CTk):
 
     # ---------------------------------------------------------------- status page
     def _host(self):
-        return self.ts.dns or self.ts.ip or platform.node()
+        # the Tailscale name stays usable after an outage; without one, the local address
+        return self.ts.dns or self.ts.ip or self.lan or platform.node()
 
     def _build_status(self, p):
         p.grid_columnconfigure(0, weight=1)
@@ -164,11 +166,12 @@ class App(ctk.CTk):
         left = ctk.CTkFrame(conn, fg_color="transparent")
         left.grid(row=0, column=0, sticky="nsew", padx=(20, 8), pady=14)
         ctk.CTkLabel(left, justify="left", anchor="w", wraplength=390, text_color=GREY, font=f(13),
-                     text="In the Android app tap “Scan QR from computer”, or type these. Your phone needs "
-                          "Tailscale on. Each device gets its own token, so the code changes once one has "
-                          "connected.").pack(anchor="w", pady=(0, 6))
-        self.addr_var, self.token_var = ctk.StringVar(), ctk.StringVar()
-        for label, var, secret in (("Address", self.addr_var, False), ("Token", self.token_var, True)):
+                     text="In the Android app tap “Scan QR to connect”, or type these. Address works from "
+                          "anywhere with Tailscale, Local IP on this network. The code changes after each "
+                          "new device.").pack(anchor="w", pady=(0, 6))
+        self.addr_var, self.local_var, self.token_var = ctk.StringVar(), ctk.StringVar(), ctk.StringVar()
+        for label, var, secret in (("Address", self.addr_var, False), ("Local IP", self.local_var, False),
+                                   ("Token", self.token_var, True)):
             row = ctk.CTkFrame(left, fg_color="transparent")
             row.pack(fill="x", pady=3)
             ctk.CTkLabel(row, text=label, width=64, anchor="w", text_color=GREY).pack(side="left")
@@ -180,7 +183,7 @@ class App(ctk.CTk):
                                                **QUIET)
                 self._show_btn.pack(side="left", padx=(0, 4))
             ctk.CTkButton(row, text="Copy", width=56, height=32,
-                          command=lambda v=var, l=label: self.copy(v.get(), f"{l} copied")).pack(side="left")
+                          command=lambda v=var, l=label: self.copy_field(l, v.get())).pack(side="left")
         self.qr_lbl = ctk.CTkLabel(conn, text="")
         self.qr_lbl.grid(row=0, column=1, padx=(8, 20), pady=14)
 
@@ -202,15 +205,20 @@ class App(ctk.CTk):
                               "sudo systemctl enable --now tailprint-time-server@$USER"
                          ).grid(row=8, column=0, sticky="w", padx=28)
 
+    def copy_field(self, label, value):
+        if value.startswith("("):       # "(no Tailscale connection)" and the like
+            self.toast("There is nothing to copy yet")
+        else:
+            self.copy(value, f"{label} copied")
+
     def toggle_token(self):
         hidden = self.token_entry.cget("show") == "•"
         self.token_entry.configure(show="" if hidden else "•")
         self._show_btn.configure(text="Hide" if hidden else "Show")
 
     def _pair_link(self):
-        q = urllib.parse.urlencode({"name": platform.node(), "url": f"{self._host()}:{self.cfg.get('port')}",
-                                    "token": devices.pairing_token()})
-        return f"tailprint://pair?{q}"
+        return netutil.pair_link(platform.node(), self._host(), self.lan, self.cfg.get("port"),
+                                 devices.pairing_token())
 
     def _refresh_status(self):
         st = self.service.state
@@ -227,7 +235,12 @@ class App(ctk.CTk):
         self.dot.configure(text_color=COLORS[st], text="●  On" if st == "running" else "●  Off")
         busy = st in ("running", "starting")
         self.toggle_btn.configure(text="Stop server" if busy else "Start server", **(WARN if busy else SOFT))
-        self.addr_var.set(f"{self._host()}:{port}")
+        if not self._ts_checked:
+            self.addr_var.set("Checking…")
+            self.local_var.set("Checking…")
+        else:
+            self.addr_var.set(f"{self.ts.dns or self.ts.ip}:{port}" if self.ts.online else "(no Tailscale connection)")
+            self.local_var.set(f"{self.lan}:{port}" if self.lan else "(no local network)")
         self.token_var.set(devices.pairing_token())
 
         link = self._pair_link()
@@ -240,17 +253,25 @@ class App(ctk.CTk):
             self._qr_img = ctk.CTkImage(light_image=img, dark_image=img, size=(170, 170))
             self.qr_lbl.configure(image=self._qr_img)
 
+        if self._ts_checked and self.lan and not self.cfg.get("allow_lan"):
+            local_off = "\nLocal IP works only with “home Wi-Fi” switched on in Settings."
+        else:
+            local_off = ""
         if not self.ts.installed:
             self.ts_hint.configure(text="Tailscale isn't installed on this computer. Install it and sign in, "
-                                        "then use the same account on your phone.")
+                                        "then use the same account on your phone." + local_off)
             self.ts_hint.grid()
             self.ts_btn.pack(side="left", padx=(10, 0))
         elif not self.ts.running:
-            self.ts_hint.configure(text="Tailscale is installed but not connected. Open it and sign in.")
+            self.ts_hint.configure(text="Tailscale is installed but not connected. Open it and sign in." + local_off)
             self.ts_hint.grid()
             self.ts_btn.pack_forget()
         else:
-            self.ts_hint.grid_remove()
+            if local_off:
+                self.ts_hint.configure(text=local_off.strip())
+                self.ts_hint.grid()
+            else:
+                self.ts_hint.grid_remove()
             self.ts_btn.pack_forget()
 
     def toggle_server(self):
@@ -471,7 +492,7 @@ class App(ctk.CTk):
         elif kind == "toast":
             self.toast(cmd[1])
         elif kind == "ts":
-            self.ts, self._ts_busy, self._ts_checked = cmd[1], False, time.time()
+            (self.ts, self.lan), self._ts_busy, self._ts_checked = cmd[1], False, time.time()
         elif kind == "testpage":
             self.print_test_page()
         elif kind == "job":
@@ -498,5 +519,5 @@ class App(ctk.CTk):
             self._render_jobs()
         if not self._ts_busy and time.time() - self._ts_checked > 6:
             self._ts_busy = True
-            threading.Thread(target=lambda: self.cmds.put(("ts", netutil.tailscale_info())), daemon=True).start()
+            threading.Thread(target=lambda: self.cmds.put(("ts", (netutil.tailscale_info(), netutil.lan_ip()))), daemon=True).start()
         self.after(500, self.poll)

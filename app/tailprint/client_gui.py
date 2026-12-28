@@ -361,13 +361,14 @@ class ClientApp(ctk.CTk):
                                         command=self.toggle_manual)
         self.manual_btn.grid(row=3, column=0, sticky="w", padx=10, pady=(0, 10))
         self.manual = ctk.CTkFrame(add, fg_color="transparent")
-        self.manual.grid_columnconfigure((0, 1, 2), weight=1)
+        self.manual.grid_columnconfigure((0, 1, 2, 3), weight=1)
         self.m_name = ctk.CTkEntry(self.manual, placeholder_text="Name (e.g. Laptop)")
         self.m_url = ctk.CTkEntry(self.manual, placeholder_text="Address (host:8631)")
+        self.m_local = ctk.CTkEntry(self.manual, placeholder_text="Local IP (optional)")
         self.m_token = ctk.CTkEntry(self.manual, placeholder_text="Token")
-        for i, w in enumerate((self.m_name, self.m_url, self.m_token)):
-            w.grid(row=0, column=i, sticky="ew", padx=6)
-        ctk.CTkButton(self.manual, text="Add", width=70, command=self.add_manual).grid(row=0, column=3, padx=6)
+        for i, w in enumerate((self.m_name, self.m_url, self.m_local, self.m_token)):
+            w.grid(row=0, column=i, sticky="ew", padx=4)
+        ctk.CTkButton(self.manual, text="Add", width=70, command=self.add_manual).grid(row=0, column=4, padx=4)
 
     def toggle_manual(self):
         self._manual_open = not self._manual_open
@@ -411,10 +412,12 @@ class ClientApp(ctk.CTk):
 
     def add_manual(self):
         name, url, token = self.m_name.get().strip(), self.m_url.get().strip(), self.m_token.get().strip()
+        local = self.m_local.get().strip()
+        url = url or local          # with no Tailscale there is only the local address
         if not (name and url and token):
-            self.toast("Fill in name, address and token.")
+            self.toast("Fill in name, address (or local IP) and token.")
             return
-        self._verify_and_add(cl.Server(name, url, token))
+        self._verify_and_add(cl.Server(name, url, token, local))
 
     def _verify_and_add(self, server):
         self.toast(f"Checking {clip(server.name)}…")

@@ -78,7 +78,8 @@ def add(server: cl.Server, only=None) -> list:
         raise cl.ClientError("That server has no printers enabled")
     key = _key(server.name)
     conf = _read_conf()
-    conf.setdefault("servers", {})[key] = {"name": server.name, "url": server.url, "token": server.token}
+    conf.setdefault("servers", {})[key] = {"name": server.name, "url": server.url, "token": server.token,
+                                    "local": server.local}
     _write_conf(conf)
     created = []
     for p in names:

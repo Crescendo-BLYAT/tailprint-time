@@ -1,6 +1,8 @@
 package com.crescendo.tailprinttime
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.OpenableColumns
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -11,6 +13,10 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.Response
 import org.json.JSONObject
 import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import java.util.concurrent.TimeUnit
 
 data class PrintOptions(
@@ -52,11 +58,81 @@ object Api {
     // Listing printers is also the online check, so an unreachable server has to give up soon.
     private val quick = client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
 
-    private fun base(s: Server) = if (s.url.startsWith("http")) s.url else "http://${s.url}"
+    /** Set when the app starts (TailPrintApp), for the Wi-Fi connection and to remember local addresses. */
+    lateinit var app: Context
+
+    private fun base(address: String) =
+        if (address.isBlank() || address.startsWith("http")) address.trimEnd('/') else "http://${address.trimEnd('/')}"
+
+    /** Where to send a request now, and the client that can get there. */
+    private class Route(val base: String, val client: OkHttpClient)
+
+    /**
+     * The usual address, or the local one while that can't be reached. With the internet down Android
+     * prefers mobile data over the Wi-Fi, so local requests are tied to the Wi-Fi (or cable) network.
+     */
+    private fun route(client: OkHttpClient, s: Server): Route {
+        val usual = base(s.url)
+        val local = base(s.local)
+        if (local.isEmpty() || (usual != local && answers(usual))) return Route(usual, client)
+        val there = onHomeNetwork(client)
+        checkLocal(there, s, local)
+        return Route(local, there)
+    }
+
+    private fun answers(base: String): Boolean = try {
+        val u = java.net.URI(base)
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(u.host, if (u.port < 0) 80 else u.port), 4000) }
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    @Suppress("DEPRECATION")     // allNetworks: the replacement only reports changes, we need the list now
+    private fun onHomeNetwork(client: OkHttpClient): OkHttpClient {
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val home = cm.allNetworks.firstOrNull { n ->
+            val c = cm.getNetworkCapabilities(n) ?: return@firstOrNull false
+            !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+        } ?: return client
+        return client.newBuilder().socketFactory(home.socketFactory).build()
+    }
+
+    private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+    /**
+     * The local address is plain HTTP and, on another network, may belong to a stranger. So whoever is
+     * there has to show it already holds our token before we send it (see devices.prove on the server).
+     */
+    private fun checkLocal(client: OkHttpClient, s: Server, local: String) {
+        val nonce = hex(ByteArray(16).also { SecureRandom().nextBytes(it) })
+        val id = hex(MessageDigest.getInstance("SHA-256").digest("tailprint-id:${s.token}".toByteArray())).take(16)
+        val want = hex(Mac.getInstance("HmacSHA256").run {
+            init(SecretKeySpec(s.token.toByteArray(), "HmacSHA256"))
+            doFinal("tailprint-prove:$nonce".toByteArray())
+        })
+        val name = short(s.name)
+        val req = Request.Builder().url("$local/prove?id=$id&nonce=$nonce").build()
+        val (code, body) = try {
+            client.newBuilder().followRedirects(false).callTimeout(10, TimeUnit.SECONDS).build()
+                .newCall(req).execute().use { it.code to it.body?.string().orEmpty() }
+        } catch (e: java.io.IOException) {
+            throw Unreachable("Can't reach $name through Tailscale or on the local network", false)
+        }
+        if (code == 403) {
+            throw Unreachable("$name is on this network but refuses local devices. Turn on 'home Wi-Fi' on the server", false)
+        }
+        if (code == 401) throw Unreachable("Wrong token", false)
+        val got = try { JSONObject(body).optString("proof") } catch (e: Exception) { "" }
+        if (!MessageDigest.isEqual(got.toByteArray(), want.toByteArray())) {
+            throw Unreachable("Whatever answers at ${s.local} isn't $name, so nothing was sent", false)
+        }
+    }
 
     private fun errorOf(r: Response): String {
         if (r.code == 401) return "Wrong token"
-        if (r.code == 403) return "Server refused this device (use Tailscale)"
+        if (r.code == 403) return "Server refused this device (use Tailscale, or turn on 'home Wi-Fi' on the server)"
         val body = r.body?.string().orEmpty()
         val detail = try { JSONObject(body).optString("detail", body) } catch (e: Exception) { body }
         return detail.ifBlank { "HTTP ${r.code}" }
@@ -71,9 +147,10 @@ object Api {
         e is java.net.NoRouteToHostException || e.message?.contains("failed to connect", ignoreCase = true) == true
 
     private fun call(client: OkHttpClient, s: Server, path: String, build: Request.Builder.() -> Unit = {}): JSONObject {
-        val req = Request.Builder().url("${base(s)}$path").header("X-Token", s.token).apply(build).build()
+        val to = route(client, s)
+        val req = Request.Builder().url("${to.base}$path").header("X-Token", s.token).apply(build).build()
         try {
-            client.newCall(req).execute().use { r ->
+            to.client.newCall(req).execute().use { r ->
                 if (r.code == 409) throw Busy(errorOf(r))
                 if (!r.isSuccessful) throw Exception(errorOf(r))
                 return JSONObject(r.body!!.string())
@@ -119,11 +196,14 @@ object Api {
 
     /** Lists printers. Also doubles as a connection + token test. */
     fun printers(s: Server): PrinterList {
-        val req = Request.Builder().url("${base(s)}/printers").header("X-Token", s.token).build()
-        quick.newCall(req).execute().use { r ->
+        val to = route(quick, s)
+        val req = Request.Builder().url("${to.base}/printers").header("X-Token", s.token).build()
+        to.client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw Exception(errorOf(r))
             val json = JSONObject(r.body!!.string())
             val arr = json.getJSONArray("printers")
+            val local = json.optString("local")
+            if (local.isNotBlank()) Prefs.setLocal(app, s, local)     // it may have changed since pairing
             return PrinterList(List(arr.length()) { arr.getString(it) }, json.optString("default", ""),
                 json.optString("latest", ""))
         }

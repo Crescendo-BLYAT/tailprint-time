@@ -25,7 +25,7 @@ def cmd_pair(cfg, a):
 
 
 def cmd_add(cfg, a):
-    s = cl.Server(a.name, a.url, a.token)
+    s = cl.Server(a.name, a.url, a.token, a.local)
     names, default = cl.list_printers(s)  # verifies address + token before saving
     cfg.add(s)
     print(f"Added '{s.name}'. Printers: {', '.join(names) or '(none enabled)'}")
@@ -166,6 +166,7 @@ def main(argv=None):
     sp.add_argument("--name", help="call the server something else")
     sp = sub.add_parser("add", help="add a server by hand")
     sp.add_argument("name"); sp.add_argument("url", help="host:port"); sp.add_argument("token")
+    sp.add_argument("--local", default="", help="the server's Local IP (ip:port), used when Tailscale is down")
     sub.add_parser("servers", help="list saved servers")
     sub.add_parser("about", help="version, support and links")
     sp = sub.add_parser("remove", help="forget a server"); sp.add_argument("name")

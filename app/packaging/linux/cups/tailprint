@@ -5,10 +5,13 @@ Device URI:  tailprint://<server-key>/<printer>
 Servers are listed in /etc/tailprint-time/cups-servers.json (root:lp, mode 0640).
 Create queues with:  tailprint-time cups add
 """
+import hashlib
+import hmac
 import json
 import os
 import re
 import shlex
+import socket
 import sys
 import urllib.error
 import urllib.parse
@@ -86,6 +89,41 @@ def multipart(fields, filename, data):
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
+def with_scheme(address):
+    address = address.strip().rstrip("/")
+    return address if not address or address.startswith("http") else "http://" + address
+
+
+def answers(base):
+    u = urllib.parse.urlparse(base)
+    try:
+        socket.create_connection((u.hostname, u.port or 80), timeout=4).close()
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def is_our_server(base, token):
+    """Same check as the apps make (client.py): the token only goes to a local address that knows it."""
+    nonce = uuid.uuid4().hex
+    ident = hashlib.sha256(f"tailprint-id:{token}".encode()).hexdigest()[:16]
+    want = hmac.new(token.encode(), f"tailprint-prove:{nonce}".encode(), hashlib.sha256).hexdigest()
+    try:
+        url = f"{base}/prove?" + urllib.parse.urlencode({"id": ident, "nonce": nonce})
+        got = json.loads(urllib.request.urlopen(url, timeout=10).read().decode())["proof"]
+        return hmac.compare_digest(str(got).encode(), want.encode())
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def pick(server):
+    """The usual address, or the local one while that can't be reached. None: neither can be used."""
+    usual, local = with_scheme(server["url"]), with_scheme(server.get("local", ""))
+    if not local or (usual != local and answers(usual)):
+        return usual
+    return local if is_our_server(local, server["token"]) else None
+
+
 def main(argv):
     if len(argv) == 1:  # device discovery
         print('network tailprint "Unknown" "TailPrint Time remote printer"')
@@ -111,8 +149,11 @@ def main(argv):
               "duplex": want_duplex(o), "mono": "true" if want_mono(o) else "false",
               "paper": want_paper(o), "pages": "", "orientation": ""}
     body, ctype = multipart(fields, name + ".pdf", data)
-    base = server["url"] if server["url"].startswith("http") else "http://" + server["url"]
-    req = urllib.request.Request(base.rstrip("/") + "/print", data=body, method="POST",
+    base = pick(server)
+    if base is None:
+        log("ERROR", f"Can't reach {server.get('name', key)} through Tailscale or on the local network")
+        return 6  # CUPS_BACKEND_RETRY
+    req = urllib.request.Request(base + "/print", data=body, method="POST",
                                  headers={"X-Token": server["token"], "Content-Type": ctype})
     log("INFO", f"Sending to {server.get('name', key)} / {printer}")
     try:

@@ -6,6 +6,8 @@ everything; that "old shared token" keeps working until it is turned off.
 
 Everything is kept in devices.json, which is read again on every request (like guests.json), so removing a
 device from the command line applies at once to a running server."""
+import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -119,6 +121,26 @@ def valid(token: str) -> bool:
     with _locked():
         s = _load()
     return any(_same(token, t) for t in [s["next"], s["shared"], *(d.token for d in s["devices"])])
+
+
+def token_id(token: str) -> str:
+    """Names a token without giving it away."""
+    return hashlib.sha256(f"tailprint-id:{token}".encode()).hexdigest()[:16]
+
+
+def proof(token: str, nonce: str) -> str:
+    return hmac.new(token.encode(), f"tailprint-prove:{nonce}".encode(), hashlib.sha256).hexdigest()
+
+
+def prove(ident: str, nonce: str) -> str:
+    """Shows that this server holds the token named `ident`, so that a device only sends its token to a
+    local address that really is its server. "" if no device has that token."""
+    with _locked():
+        s = _load()
+    for t in [s["next"], s["shared"], *(d.token for d in s["devices"])]:
+        if t and _same(ident, token_id(t)):
+            return proof(t, nonce)
+    return ""
 
 
 def kind_of(user_agent: str) -> str:

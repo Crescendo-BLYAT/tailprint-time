@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- to reach the server on the Wi-Fi when the internet is down -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- installing a newer version from the update page; Android asks the person first -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- "Your print is ready" and printer problems; asked for, and works without it -->
@@ -14,6 +16,7 @@
 
     <!-- Plain HTTP is fine: Tailscale (WireGuard) already encrypts the traffic -->
     <application
+        android:name=".TailPrintApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

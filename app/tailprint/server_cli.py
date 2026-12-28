@@ -14,19 +14,21 @@ from .service import PrintService
 
 def _pairing(cfg, token):
     ts = netutil.tailscale_info()
-    host = ts.dns or ts.ip or platform.node()
-    q = urllib.parse.urlencode({"name": platform.node(), "url": f"{host}:{cfg.get('port')}",
-                                "token": token})
-    return f"tailprint://pair?{q}", host, ts
+    lan = netutil.lan_ip()
+    host = ts.dns or ts.ip or lan or platform.node()
+    return netutil.pair_link(platform.node(), host, lan, cfg.get("port"), token), host, ts
 
 
 def cmd_info(cfg, args):
     token = devices.pairing_token()
     link, host, ts = _pairing(cfg, token)
     print(f"{APP_NAME} server {__version__}")
-    print(f"  Address : {host}:{cfg.get('port')}")
+    lan = netutil.lan_ip()
+    port = cfg.get("port")
+    print(f"  Address : {f'{ts.dns or ts.ip}:{port}' if ts.online else '(no Tailscale connection)'}")
+    print(f"  Local IP: {f'{lan}:{port}' if lan else '(no local network)'}")
     print(f"  Token   : {token}  (for one new device)")
-    print(f"  Network : Tailscale only" + (" + home LAN" if cfg.get("allow_lan") else ""))
+    print(f"  Network : Tailscale only" + (" + home LAN" if cfg.get("allow_lan") else "  (for Local IP: tailprint-time-server set lan on)"))
     if not ts.installed:
         print("  ! Tailscale isn't installed on this computer (https://tailscale.com/download)")
     elif not ts.running:

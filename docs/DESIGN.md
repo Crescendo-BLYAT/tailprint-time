@@ -113,7 +113,7 @@ the "‹ Back" pill shows from 600 dp wide (tablets, DeX, wide windows), and ver
 home page. If the install box is closed the button says **Install**.
 
 ## Update window on Windows
-The banner's "Get the update" opens a window of its own (the guide only describes the Android page so far). Linux and
+Follows "Update window on Windows" in the shared guide. The banner's "Get the update" opens it. Linux and
 Mac still open the Releases page. Code: `app/tailprint/update_ui.py`.
 
 - 520 x 600, fixed, on top of the app. From the top: the page title "Update", "Version X is out. You have Y.", then one

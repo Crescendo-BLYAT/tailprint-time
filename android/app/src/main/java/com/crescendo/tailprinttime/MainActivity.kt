@@ -1,5 +1,6 @@
 package com.crescendo.tailprinttime
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -9,6 +10,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
@@ -22,6 +24,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
@@ -75,6 +78,8 @@ class MainActivity : AppCompatActivity() {
     private var arranged: List<Int>? = null  // window size and top inset applyWindow() last laid out for
     private var openSheet: BottomSheetDialog? = null
     private var sheetState: (() -> Bundle)? = null  // what is typed in the open server sheet
+
+    private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -176,6 +181,11 @@ class MainActivity : AppCompatActivity() {
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         findViewById<TextView>(R.id.footer).text = "Made by Crescendo_BLYAT · v$version"
         BigMenu.select(this, waiting = false)
+        Work.watchForUpdates(this)
+        // for the new-version notice; asked once, here or at the first share
+        if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33 && !Notify.allowed(this) && Prefs.firstNotifyAsk(this)) {
+            askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
 
         // Moving between the phone and DeX, or switching dark mode, rebuilds the screen: put the sheet back
         val typed = savedInstanceState?.getBundle("sheet")
@@ -226,7 +236,10 @@ class MainActivity : AppCompatActivity() {
     private fun checkForUpdate(pulled: Boolean = false) {
         val app = applicationContext
         val current = Updates.current(app)
-        if (Updates.known(app, current) == null) Download.tidy(app)  // installed, or never needed
+        if (Updates.known(app, current) == null) {  // installed, or never needed
+            Download.tidy(app)
+            Notify.updated(app)
+        }
         fun show(latest: String?) {
             findViewById<View>(R.id.updateBanner).visibility = if (latest == null) View.GONE else View.VISIBLE
             if (latest != null) {

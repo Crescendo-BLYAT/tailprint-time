@@ -14,9 +14,16 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
-/** Background work: send what is kept on the phone, and hear when a print is ready. */
+/** Background work: send what is kept on the phone, hear when a print is ready, and look for a new version. */
 object Work {
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+    fun watchForUpdates(c: Context) {
+        WorkManager.getInstance(c).enqueueUniquePeriodicWork(
+            "updates", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.DAYS).setConstraints(online).build()
+        )
+    }
 
     fun sendLater(c: Context) {
         val work = WorkManager.getInstance(c)
@@ -46,6 +53,16 @@ object Work {
                     .putString("file", reply.file).build())
                 .setBackoffCriteria(BackoffPolicy.LINEAR, 1, TimeUnit.MINUTES).build()
         )
+    }
+}
+
+class UpdateWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
+    override fun doWork(): Result {
+        val c = applicationContext
+        val found = Updates.check(c, Updates.current(c), always = true) ?: return Result.success()
+        // only remembered as told if it could be shown
+        if (Notify.allowed(c) && Updates.firstTold(c, found)) Notify.update(c, found)
+        return Result.success()
     }
 }
 

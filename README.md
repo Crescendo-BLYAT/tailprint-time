@@ -45,7 +45,8 @@ A print server looks every quarter hour (also with no window open) and tells eve
 release; a device that was off hears it the next time it connects. The app shows that at once, and always downloads
 from GitHub.
 
-On Windows, uninstalling asks the same question as setup when both are installed: remove the Server, the Client, or both.
+On Windows a PC is a **Server or a Client**: setup asks which, and updates keep it. A PC that had both is asked once which to
+keep, and settings and paired devices stay. To change it later, uninstall and run setup again.
 
 Downloads are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases): the Windows installer, the
 Android app and, from 1.4.6, Linux packages (`amd64` for PCs, `arm64` or `armhf` for a 64-bit or 32-bit Raspberry Pi OS).
@@ -62,7 +63,7 @@ code is here (`app/`, `ios/`), so you can build them yourself on a Mac: `bash ap
 
 | Workflow | Produces |
 |---|---|
-| Build Windows installer | `TailPrintTime-Setup-<version>.exe` (choose Server, Client or both) |
+| Build Windows installer | `TailPrintTime-Setup-<version>.exe` (choose Server or Client) |
 | Build Android APK | `app-release.apk` |
 | Build Linux packages, Build macOS installer, Build iOS app | paused |
 

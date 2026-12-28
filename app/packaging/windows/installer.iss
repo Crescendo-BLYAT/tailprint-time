@@ -297,5 +297,7 @@ begin
     // remove the "start with Windows" entry the server app created for the current user
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'TailPrint');
     DeleteFile(ExpandConstant('{userappdata}\TailPrint\background-task'));
+    // the name under which update notifications are shown
+    RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, 'Software\Classes\AppUserModelId\Crescendo.TailPrintTime');
   end;
 end;

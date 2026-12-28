@@ -116,6 +116,15 @@ def missed(current: str = __version__) -> list:
     return found
 
 
+def first_told(version: str) -> bool:
+    """True the first time it is asked about `version`, so each release is announced once, by whichever of the
+    window and the tray helper sees it first."""
+    if not version or _state().get("told") == version:
+        return False
+    _save(told=version)
+    return True
+
+
 def _folder() -> Path:
     return data_dir() / "updates"
 

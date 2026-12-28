@@ -219,6 +219,150 @@ begin
   Result := '';
 end;
 
+// The uninstaller offers the same choice as setup. Removing both is the normal uninstall; removing one part
+// takes out only that part's files, shortcuts and start-up entries, and leaves TailPrint installed.
+// /REMOVE=server or /REMOVE=client on the command line does the same without asking.
+const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1B7C52-3D0A-4E8B-9C57-7A1E2B9D4F10}_is1';
+
+procedure Run(Exe, Params: String);
+var
+  Code: Integer;
+begin
+  Exec(Exe, Params, '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+procedure DeleteShortcuts(Name: String);
+begin
+  DeleteFile(ExpandConstant('{commonprograms}\{#MyAppName}\') + Name + '.lnk');
+  DeleteFile(ExpandConstant('{autodesktop}\') + Name + '.lnk');
+end;
+
+// so that an update, or setup run again, doesn't quietly bring the removed part back
+procedure RememberOnly(Kept, Removed: String);
+begin
+  RegWriteStringValue(HKA, UninstallKey, 'Inno Setup: Selected Components', Kept);
+  RegWriteStringValue(HKA, UninstallKey, 'Inno Setup: Deselected Components', Removed);
+end;
+
+procedure RemoveServer;
+begin
+  Run(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "TailPrint Time Server"');
+  Run(ExpandConstant('{sys}\schtasks.exe'), '/delete /f /tn "TailPrint Time Server"');
+  Run(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#ServerExe}');
+  Run(ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall delete rule name=TailPrint');
+  RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'TailPrint');
+  DeleteFile(ExpandConstant('{userappdata}\TailPrint\background-task'));
+  DelTree(ExpandConstant('{app}\server'), True, True, True);
+  DeleteShortcuts('TailPrint Time Server');
+  RememberOnly('client', 'server');
+end;
+
+procedure RemoveClient;
+begin
+  Run(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#ClientExe}');
+  // while its script is still there
+  Run('powershell.exe', ExpandConstant('-NoProfile -ExecutionPolicy Bypass -File "{app}\client\scripts\remove-printer.ps1"'));
+  RegDeleteValue(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'TailPrintTimeAgent');
+  DelTree(ExpandConstant('{app}\client'), True, True, True);
+  DeleteShortcuts('TailPrint Time Client');
+  DeleteFile(ExpandConstant('{usersendto}\TailPrint Time.lnk'));
+  RememberOnly('server', 'client');
+end;
+
+function AddChoice(Form: TSetupForm; Top: Integer; Title: String): TNewRadioButton;
+begin
+  Result := TNewRadioButton.Create(Form);
+  Result.Parent := Form;
+  Result.Left := ScaleX(20);
+  Result.Top := ScaleY(Top);
+  Result.Width := Form.ClientWidth - ScaleX(40);
+  Result.Height := ScaleY(22);
+  Result.Caption := Title;
+end;
+
+// 'server', 'client', 'both', or '' for Cancel
+function AskWhatToRemove: String;
+var
+  Form: TSetupForm;
+  Question: TNewStaticText;
+  Server, Client, Both: TNewRadioButton;
+  Ok, Cancel: TNewButton;
+begin
+  Result := '';
+  // unscaled: Inno 6.7 scales the form itself
+  Form := CreateCustomForm(400, 190, True, True);
+  try
+    Form.Caption := 'Uninstall {#MyAppName}';
+    Question := TNewStaticText.Create(Form);
+    Question.Parent := Form;
+    Question.Left := ScaleX(20);
+    Question.Top := ScaleY(16);
+    Question.Caption := 'What do you want to remove? Your settings are kept.';
+    Server := AddChoice(Form, 48, 'Server: stop sharing this PC''s printers');
+    Client := AddChoice(Form, 76, 'Client: stop printing to other computers from this PC');
+    Both := AddChoice(Form, 104, 'Both: remove TailPrint Time completely');
+    Both.Checked := True;
+
+    Ok := TNewButton.Create(Form);
+    Ok.Parent := Form;
+    Ok.Caption := 'Uninstall';
+    Ok.ModalResult := mrOk;
+    Ok.Default := True;
+    Ok.SetBounds(Form.ClientWidth - ScaleX(196), Form.ClientHeight - ScaleY(44), ScaleX(84), ScaleY(28));
+    Cancel := TNewButton.Create(Form);
+    Cancel.Parent := Form;
+    Cancel.Caption := 'Cancel';
+    Cancel.ModalResult := mrCancel;
+    Cancel.Cancel := True;
+    Cancel.SetBounds(Form.ClientWidth - ScaleX(104), Form.ClientHeight - ScaleY(44), ScaleX(84), ScaleY(28));
+
+    if Form.ShowModal = mrOk then
+    begin
+      if Server.Checked then
+        Result := 'server'
+      else if Client.Checked then
+        Result := 'client'
+      else
+        Result := 'both';
+    end;
+  finally
+    Form.Free;
+  end;
+end;
+
+function InitializeUninstall: Boolean;
+var
+  Choice: String;
+begin
+  Result := True;
+  // only one part installed: there is nothing to choose
+  if not (FileExists(ExpandConstant('{app}\server\{#ServerExe}')) and
+          FileExists(ExpandConstant('{app}\client\{#ClientExe}'))) then
+    exit;
+  Choice := Lowercase(ExpandConstant('{param:REMOVE}'));
+  if (Choice = '') and not UninstallSilent then
+  begin
+    Choice := AskWhatToRemove;
+    if Choice = '' then
+    begin
+      Result := False;
+      exit;
+    end;
+  end;
+  if (Choice <> 'server') and (Choice <> 'client') then
+    exit;   // both: carry on with the normal uninstall
+  if Choice = 'server' then
+    RemoveServer
+  else
+    RemoveClient;
+  if Choice = 'server' then
+    SuppressibleMsgBox('TailPrint Time Server was removed. The Client is still installed.', mbInformation, MB_OK, IDOK)
+  else
+    SuppressibleMsgBox('TailPrint Time Client was removed. The Server is still installed.', mbInformation, MB_OK, IDOK);
+  Result := False;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then

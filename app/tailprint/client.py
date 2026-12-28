@@ -232,20 +232,26 @@ def events(server: Server):
 
 def watch(server: Server, changed, stop, retry=5, old=30):
     """Calls `changed()` when the server is found and when it is lost, until `stop` is set."""
+    there = None        # what `changed()` last reported; nothing yet
     while not stop.is_set():
-        up, wait = False, retry
+        up, answers, wait = False, False, retry
         try:
             for _ in events(server):
                 if stop.is_set():
                     return
                 if not up:
-                    up = True
+                    up = there = True
                     changed()
         except Unreachable:
             pass
         except ClientError:         # it answers but has no such page (an older server), or refuses us
-            wait = old
-        if up and not stop.is_set():
+            wait, answers = old, True
+            if there is not True:
+                there = True
+                changed()
+        # lost, or not found at the first try (the window may still say Online from just before)
+        if not answers and there is not False and not stop.is_set():
+            there = False
             changed()
         stop.wait(wait)
 

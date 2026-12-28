@@ -17,13 +17,16 @@ class Watch(
     private val threads = servers.map { s -> Thread { follow(s) }.apply { isDaemon = true; start() } }
 
     private fun follow(s: Server) {
+        var there: Boolean? = null  // what [changed] last reported; nothing yet
         while (!stopped) {
             var up = false
+            var answers = false
             var wait = 5_000L
             try {
                 Api.events(s, { calls[s.url] = it; if (stopped) it.cancel() }) { version ->
                     if (!up) {
                         up = true
+                        there = true
                         if (!stopped) changed(s)
                     }
                     if (version.isNotEmpty() && !stopped) latest(version)
@@ -32,9 +35,15 @@ class Watch(
                 // off, asleep or out of reach
             } catch (e: Exception) {
                 wait = 30_000L  // it answers but has no such page (an older server): just look now and then
+                answers = true
+                there = true
                 if (!stopped) changed(s)
             }
-            if (up && !stopped) changed(s)
+            // lost, or not found at the first try (the screen may still say Online from just before)
+            if (!answers && there != false && !stopped) {
+                there = false
+                changed(s)
+            }
             try {
                 Thread.sleep(wait)
             } catch (e: InterruptedException) {

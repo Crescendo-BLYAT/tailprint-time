@@ -556,7 +556,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Keeps a live connection to each server while the app is on screen. */
     private fun watchServers(list: List<Server>) {
-        fun key(servers: List<Server>) = servers.map { it.url to it.token }
+        fun key(servers: List<Server>) = servers.map { Triple(it.url, it.token, it.local) }
         val now = watch
         if (now != null && key(now.servers) == key(list)) return
         now?.stop()

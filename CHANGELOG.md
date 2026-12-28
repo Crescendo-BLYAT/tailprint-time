@@ -3,6 +3,13 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## Unreleased
+
+**Windows apps**
+
+- **Update inside the app:** the new-version banner's button now opens a window with what changed in every version you
+  missed, downloads the installer and starts it.
+
 ## 1.4.10
 
 **Printing without Tailscale or internet**

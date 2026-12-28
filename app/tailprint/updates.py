@@ -1,8 +1,13 @@
 """Is there a newer release? GitHub is asked at most once a day, and the answer is remembered in between.
-Nothing is downloaded: the banner only opens the Releases page."""
+On Windows the banner opens an update page that can download the installer; nothing is downloaded until asked.
+Elsewhere it opens the Releases page."""
+import hashlib
 import json
 import re
+import shutil
 import time
+from dataclasses import dataclass
+from pathlib import Path
 
 import requests
 
@@ -11,6 +16,7 @@ from .paths import data_dir
 
 API = "https://api.github.com/repos/Crescendo-BLYAT/tailprint-time/releases/latest"  # published ones only
 PAGE = "https://github.com/Crescendo-BLYAT/tailprint-time/releases/latest"
+ALL = "https://api.github.com/repos/Crescendo-BLYAT/tailprint-time/releases?per_page=50"
 HOUR = 60 * 60
 DAY = 24 * HOUR
 
@@ -53,6 +59,10 @@ def heard(version: str, current: str = __version__, now: float = None) -> str:
     return check(current, now, max_age=HOUR)
 
 
+def _remember(latest: str, now: float):
+    (data_dir() / "update.json").write_text(json.dumps({"checked": now, "latest": latest}), encoding="utf-8")
+
+
 def check(current: str = __version__, now: float = None, max_age: float = DAY) -> str:
     """Like known(), asking GitHub first if the last answer is a day old. Failing is silent: the next call retries."""
     now = time.time() if now is None else now
@@ -65,7 +75,85 @@ def check(current: str = __version__, now: float = None, max_age: float = DAY) -
             r = requests.get(API, timeout=10, headers={"Accept": "application/vnd.github+json"})
             r.raise_for_status()
             latest = str(r.json()["tag_name"]).strip().lstrip("v")
-            (data_dir() / "update.json").write_text(json.dumps({"checked": now, "latest": latest}), encoding="utf-8")
+            _remember(latest, now)
         except Exception:
             pass
     return known(current)
+
+
+@dataclass
+class Release:
+    version: str
+    date: str
+    notes: str
+    url: str = ""        # the Windows installer, "" if this release has none
+    size: int = 0
+    sha256: str = ""
+
+
+def _release(data: dict) -> Release:
+    version = str(data["tag_name"]).strip().lstrip("v")
+    found = next((a for a in data.get("assets", []) if a.get("name") == f"TailPrintTime-Setup-{version}.exe"), {})
+    digest = str(found.get("digest") or "")
+    return Release(version, str(data.get("published_at") or "")[:10], data.get("body") or "",
+                   found.get("browser_download_url", ""), found.get("size") or 0,
+                   digest[7:] if digest.startswith("sha256:") else "")
+
+
+def missed(current: str = __version__) -> list:
+    """Every release after `current`, newest first. Raises without internet."""
+    r = requests.get(ALL, timeout=15, headers={"Accept": "application/vnd.github+json"})
+    r.raise_for_status()
+    found = [_release(d) for d in r.json() if not d.get("draft") and not d.get("prerelease")]
+    found = sorted((x for x in found if newer(x.version, current)), key=lambda x: _numbers(x.version), reverse=True)
+    _remember(found[0].version if found else current, time.time())
+    return found
+
+
+def _folder() -> Path:
+    return data_dir() / "updates"
+
+
+def installer(release: Release) -> Path:
+    return _folder() / f"TailPrintTime-Setup-{release.version}.exe"
+
+
+def whole(release: Release) -> bool:
+    """Is the downloaded installer here, with GitHub's size and fingerprint? A cut or altered file is never run."""
+    path = installer(release)
+    try:
+        if release.size and path.stat().st_size != release.size:
+            return False
+        digest = hashlib.sha256()
+        with path.open("rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                digest.update(block)
+    except OSError:
+        return False
+    return not release.sha256 or digest.hexdigest() == release.sha256.lower()
+
+
+def fetch(release: Release, progress=lambda percent: None):
+    """Downloads the installer of `release`; raises if it doesn't arrive whole."""
+    tidy()     # older versions, and half a download from before
+    _folder().mkdir(parents=True, exist_ok=True)
+    part = _folder() / "download.part"
+    with requests.get(release.url, stream=True, timeout=30) as r:
+        r.raise_for_status()
+        total = release.size or int(r.headers.get("Content-Length") or 0)
+        done = 0
+        with part.open("wb") as f:
+            for block in r.iter_content(64 * 1024):
+                f.write(block)
+                done += len(block)
+                if total:
+                    progress(min(100, done * 100 // total))
+    part.replace(installer(release))
+    if not whole(release):
+        tidy()
+        raise OSError("the download is damaged")
+
+
+def tidy():
+    """Removes downloaded installers, once there is nothing left to install."""
+    shutil.rmtree(_folder(), ignore_errors=True)

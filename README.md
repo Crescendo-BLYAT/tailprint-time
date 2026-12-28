@@ -30,7 +30,10 @@ ios/        the iPhone and iPad app (SwiftUI)
 
 ## Download
 The Windows, Linux, Mac and Android apps look for a newer release once a day. When there is one, a red banner appears
-(at the top of the Status page; on Android, above your servers). On the computers its button opens the Releases page.
+(at the top of the Status page; on Android, above your servers). On Windows its button opens an update window listing
+what changed in every version you missed, with a **Download** button: the installer is downloaded, checked against
+GitHub's size and fingerprint, and then **Install** starts it (Windows asks for permission). On Linux and Mac the button
+opens the Releases page.
 On Android it opens an update page listing what changed in every version you missed, with a **Download** button: the app
 is downloaded, checked against GitHub's size and fingerprint, and Android asks you to install it (the first time, it also
 asks you to allow installs from TailPrint Time). Nothing is downloaded or installed until you tap. On Android it also checks once a day in the background and sends a

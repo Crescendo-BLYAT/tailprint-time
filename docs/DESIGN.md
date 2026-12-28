@@ -112,6 +112,19 @@ Follows "Update page" in the shared guide. TailPrint's own: the caption is "Your
 the "‹ Back" pill shows from 600 dp wide (tablets, DeX, wide windows), and very big windows are drawn larger like the
 home page. If the install box is closed the button says **Install**.
 
+## Update window on Windows
+The banner's "Get the update" opens a window of its own (the guide only describes the Android page so far). Linux and
+Mac still open the Releases page. Code: `app/tailprint/update_ui.py`.
+
+- 520 x 600, fixed, on top of the app. From the top: the page title "Update", "Version X is out. You have Y.", then one
+  rounded card with every missed version, newest first: number and date in bold, then its notes. It scrolls with the
+  wheel and has no scrollbar.
+- One main pill at the bottom: **Download**, then **Downloading 46%** with a progress bar above it, then **Install**.
+  A short line above it says what happens ("Windows asks for permission, and TailPrint closes while it updates.").
+  Offline or a damaged download: one short line and **Try again**.
+- Closing the window doesn't stop the download.
+- Not yet like the Android page: no app sign card, no "New" chips, no fade, and the progress isn't inside the button.
+
 ## Desktop (CustomTkinter)
 Shared with Attendance Time. `app/tailprint/theme.py` holds it and restyles CustomTkinter's defaults, so plain widgets
 already match. Page #F4F4FB / #000, cards #FFF / #18181D with 22 dp corners. Sidebar: the neon sign, pages with icon

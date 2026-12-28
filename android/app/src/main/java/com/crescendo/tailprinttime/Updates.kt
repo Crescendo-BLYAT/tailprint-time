@@ -61,23 +61,34 @@ object Updates {
         }
     }
 
-    private fun remember(c: Context, latest: String) =
-        sp(c).edit().putString("latest", latest).putLong("checked", System.currentTimeMillis()).apply()
+    /** [settled] starts the hour and the day over; without it the next time asks again. */
+    private fun remember(c: Context, latest: String, settled: Boolean = true) {
+        val edit = sp(c).edit().putString("latest", latest)
+        if (settled) edit.putLong("checked", System.currentTimeMillis())
+        edit.apply()
+    }
 
     private fun downloadable(url: String) =
         client.newCall(Request.Builder().url(url).head().build()).execute().use { it.isSuccessful }
 
-    /** The newest version there is an app for, or null if that can't be told. Throws without internet. */
-    private fun latest(current: String): String? {
+    /**
+     * The newest version there is an app for (null if that can't be told), and whether that answer is settled: it
+     * isn't while the version file names a release that can't be downloaded yet. Throws without internet.
+     */
+    private fun latest(current: String): Pair<String?, Boolean> {
+        var coming = false
         try {
             val file = JSONObject(get(VERSION_FILE))
             val version = file.getString("version")
             // the file is changed just before a release is published, so make sure the app is really there
-            if (!newer(version, current) || downloadable(file.getString("apk"))) return version
+            if (!newer(version, current)) return version to true
+            coming = true
+            if (downloadable(file.getString("apk"))) return version to true
         } catch (e: Exception) {
             // ask the release list instead
         }
-        return release(JSONObject(get("$API/latest"))).takeIf { it.apk != null }?.version
+        val found = release(JSONObject(get("$API/latest"))).takeIf { it.apk != null }?.version
+        return found to (!coming || newer(found ?: "", current))
     }
 
     /**
@@ -92,8 +103,9 @@ object Updates {
         val told = newer(heard, known(c, current) ?: current) && now - sp(c).getLong("checked", 0) !in 0 until HOUR
         if (daily || asked || told || always) {
             try {
-                latest(current)?.let { remember(c, it) }
-                if (pulled) sp(c).edit().putLong("pulled", now).apply()
+                val (found, settled) = latest(current)
+                found?.let { remember(c, it, settled) }
+                if (pulled && settled) sp(c).edit().putLong("pulled", now).apply()
             } catch (e: Exception) {
                 // no internet: say nothing and ask again next time
             }

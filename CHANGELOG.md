@@ -5,6 +5,10 @@ release, so write it for the people who install the app. Start each section with
 
 ## Unreleased
 
+**Android app**
+
+- Checking while a new release is still being put up no longer counts, so the next pull or check finds it.
+
 **Windows apps**
 
 - **Update inside the app:** the new-version banner's button now opens a window with what changed in every version you

@@ -140,13 +140,14 @@ if ($tagThere -or (Test-Quietly { & $gh release view $tag --repo $GitHubRepo }))
 
 Step "Signing key"
 # only this one file is ever looked at: the folder may hold keys for other projects
-$default = "X:\My Drive\GitHub signing keys\tailprint-time-signing-secrets.txt"
+$default = "X:\My Drive\CrescendoTime\GitHub signing keys\tailprint-time-signing-secrets.txt"
 $signing = $null
 if ($PickKey) {
     $signing = Select-SigningFile
 } else {
     if (Test-Path -LiteralPath $settings) { $signing = (Get-Content -LiteralPath $settings -Encoding UTF8 | Select-Object -First 1) }
-    if (-not $signing) { $signing = $default }
+    # a remembered place that is gone (the folder was moved) falls back to the usual one
+    if (-not $signing -or -not (Test-Path -LiteralPath $signing)) { $signing = $default }
 }
 if (-not (Test-Path -LiteralPath $signing)) {
     Stop-Release "The signing file is not there: $signing`nIf it is on Google Drive, check that Drive is running and X: is showing. Or run Release.cmd -PickKey."

@@ -82,7 +82,7 @@ It updates `main`, builds the Windows installer, the signed APK and the Linux pa
 `YES`. Then it creates the release with the tag, the notes and the files.
 
 - **Signing file:** keep it outside the repository, by default
-  `X:\My Drive\GitHub signing keys\tailprint-time-signing-secrets.txt` (only that file is read). `Release.cmd -PickKey` chooses
+  `X:\My Drive\CrescendoTime\GitHub signing keys\tailprint-time-signing-secrets.txt` (only that file is read). `Release.cmd -PickKey` chooses
   another one.
 - **First time:** it offers to install the GitHub CLI, opens your browser to sign in, and offers to let git use that
   sign-in so it can fetch by itself.

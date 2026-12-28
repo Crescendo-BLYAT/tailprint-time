@@ -1,0 +1,1 @@
+Update the app from inside it: see what changed, then download and install. New app icon.

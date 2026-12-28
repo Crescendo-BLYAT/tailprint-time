@@ -1,4 +1,4 @@
-; Inno Setup 6 script: builds TailPrintTime-Setup-x.y.z.exe  (Server + Client, pick during setup)
+; Inno Setup 6 script: builds TailPrintTime-Setup-x.y.z.exe  (a PC is a Server or a Client, picked during setup)
 #define MyAppName "TailPrint Time"
 #define MyAppVersion "1.4.10"
 #define ServerExe "TailPrintTimeServer.exe"
@@ -49,14 +49,13 @@ DialogFontSize=9
 BeveledLabel={#MyAppName} {#MyAppVersion}
 
 [Types]
-Name: "full"; Description: "Server and Client"
 Name: "server"; Description: "Server only (share this PC's printers)"
 Name: "client"; Description: "Client only (print to other computers)"
 Name: "custom"; Description: "Custom"; Flags: iscustom
 
 [Components]
-Name: "server"; Description: "TailPrint Time Server: share this PC's printers with phones and other computers"; Types: full server
-Name: "client"; Description: "TailPrint Time Client: print files on another computer's printer (adds 'Send to' menu)"; Types: full client
+Name: "server"; Description: "TailPrint Time Server: share this PC's printers with phones and other computers"; Types: server
+Name: "client"; Description: "TailPrint Time Client: print files on another computer's printer (adds 'Send to' menu)"; Types: client
 
 [Tasks]
 Name: "desktopicon"; Description: "Create desktop shortcuts"; Flags: unchecked
@@ -114,18 +113,26 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=TailPrint"; Flags: runhidden; RunOnceId: "DelFirewall"
 
 [Code]
-// "What is this PC for?" stands in for Inno's component list. It ticks the same components, so
-// /COMPONENTS= and /TYPE= on the command line and the choice made last time keep working.
+// "What is this PC for?" stands in for Inno's component list. An update keeps what the PC is without
+// asking; a first install, or a PC that still has both, has nothing chosen ahead.
 var
   RolePage: TWizardPage;
-  ServerButton, ClientButton, BothButton: TNewRadioButton;
+  ServerButton, ClientButton: TNewRadioButton;
 
-// As in Attendance Time, a first install has nothing chosen ahead, so the page is never passed by
-// without reading. An update, or a choice on the command line, starts with what it already says.
-function RoleKnown: Boolean;
+// A PC is a Server or a Client, never both. What is on it now is read from the program files.
+function HasServer: Boolean;
 begin
-  Result := (ExpandConstant('{param:TYPE}') <> '') or (ExpandConstant('{param:COMPONENTS}') <> '') or
-    RegKeyExists(HKA, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1B7C52-3D0A-4E8B-9C57-7A1E2B9D4F10}_is1');
+  Result := FileExists(ExpandConstant('{app}\server\{#ServerExe}'));
+end;
+
+function HasClient: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\client\{#ClientExe}'));
+end;
+
+function RoleGiven: Boolean;
+begin
+  Result := (ExpandConstant('{param:TYPE}') <> '') or (ExpandConstant('{param:COMPONENTS}') <> '');
 end;
 
 procedure RoleChosen(Sender: TObject);
@@ -159,36 +166,62 @@ end;
 procedure InitializeWizard;
 begin
   RolePage := CreateCustomPage(wpSelectDir, 'What is this PC for?',
-    'Choose one. You can run this setup again to add the other.');
+    'Choose one. To change it later, uninstall and run this setup again; your settings are kept.');
   ServerButton := AddRole(4, 'Server: this PC shares its printers',
     'Choose this for the PC your printer is connected to. Phones and other computers print through it.');
   ClientButton := AddRole(80, 'Client: this PC prints on another computer',
     'Choose this if the printer is on another PC or a Raspberry Pi. Adds TailPrint Time to the "Send to" menu.');
-  BothButton := AddRole(156, 'Both: share printers and print elsewhere',
-    'Choose this if this PC has a printer to share and also prints on another computer''s printer.');
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
+var
+  Note: TNewStaticText;
 begin
   // a silent setup never waits for an answer
   if (CurPageID = RolePage.ID) and not WizardSilent then
   begin
-    if ServerButton.Checked or ClientButton.Checked or BothButton.Checked then
+    if ServerButton.Checked or ClientButton.Checked then
       exit;   // came back to the page: keep what was picked
-    if not RoleKnown then
-      WizardForm.NextButton.Enabled := False
-    else if not WizardIsComponentSelected('client') then
-      ServerButton.Checked := True
-    else if not WizardIsComponentSelected('server') then
-      ClientButton.Checked := True
-    else
-      BothButton.Checked := True;
+    if RoleGiven then
+    begin
+      if WizardIsComponentSelected('client') then
+        ClientButton.Checked := True
+      else
+        ServerButton.Checked := True;
+      exit;
+    end;
+    WizardForm.NextButton.Enabled := False;
+    if HasServer and HasClient then
+    begin
+      Note := TNewStaticText.Create(RolePage);
+      Note.Parent := RolePage.Surface;
+      Note.AutoSize := False;
+      Note.WordWrap := True;
+      Note.Top := ScaleY(160);
+      Note.Width := RolePage.SurfaceWidth;
+      Note.Height := ScaleY(48);
+      Note.Caption := 'This PC has both now. A PC is one of them from this version on: the other is ' +
+        'removed, and its settings and paired devices are kept.';
+    end;
   end;
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := PageID = wpSelectComponents;
+  // A silent update of a PC that has both keeps both. It has to be said: the released installer recorded
+  // a "full" type that is gone, and Inno would fall back to Server only and remove the Client.
+  if (PageID = RolePage.ID) and WizardSilent and not RoleGiven and HasServer and HasClient then
+    WizardSelectComponents('server,client');
+  // an update of a PC that is already one of them
+  if (PageID = RolePage.ID) and not RoleGiven and (HasServer <> HasClient) then
+  begin
+    if HasServer then
+      WizardSelectComponents('server,!client')
+    else
+      WizardSelectComponents('!server,client');
+    Result := True;
+  end;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -199,31 +232,10 @@ begin
   begin
     if ServerButton.Checked then
       WizardSelectComponents('server,!client')
-    else if ClientButton.Checked then
-      WizardSelectComponents('!server,client')
     else
-      WizardSelectComponents('server,client');
+      WizardSelectComponents('!server,client');
   end;
 end;
-
-function PrepareToInstall(var NeedsRestart: Boolean): String;
-var
-  Code: Integer;
-begin
-  // the start-before-sign-in server has no window to close, so stop it before replacing its files
-  Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "TailPrint Time Server"', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  // a program that is still running (the tray helper has no window) would keep its old files locked
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#ServerExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#ClientExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im TailPrintTime.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Result := '';
-end;
-
-// The uninstaller offers the same choice as setup. Removing both is the normal uninstall; removing one part
-// takes out only that part's files, shortcuts and start-up entries, and leaves TailPrint installed.
-// /REMOVE=server or /REMOVE=client on the command line does the same without asking.
-const
-  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1B7C52-3D0A-4E8B-9C57-7A1E2B9D4F10}_is1';
 
 procedure Run(Exe, Params: String);
 var
@@ -238,129 +250,44 @@ begin
   DeleteFile(ExpandConstant('{autodesktop}\') + Name + '.lnk');
 end;
 
-// so that an update, or setup run again, doesn't quietly bring the removed part back
-procedure RememberOnly(Kept, Removed: String);
-begin
-  RegWriteStringValue(HKA, UninstallKey, 'Inno Setup: Selected Components', Kept);
-  RegWriteStringValue(HKA, UninstallKey, 'Inno Setup: Deselected Components', Removed);
-end;
-
+// Both removals leave %APPDATA%\TailPrint alone: settings and paired devices are still there
+// if the PC is ever set up that way again.
 procedure RemoveServer;
 begin
-  Run(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "TailPrint Time Server"');
   Run(ExpandConstant('{sys}\schtasks.exe'), '/delete /f /tn "TailPrint Time Server"');
-  Run(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#ServerExe}');
   Run(ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall delete rule name=TailPrint');
   RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'TailPrint');
   DeleteFile(ExpandConstant('{userappdata}\TailPrint\background-task'));
   DelTree(ExpandConstant('{app}\server'), True, True, True);
   DeleteShortcuts('TailPrint Time Server');
-  RememberOnly('client', 'server');
 end;
 
 procedure RemoveClient;
 begin
-  Run(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#ClientExe}');
   // while its script is still there
   Run('powershell.exe', ExpandConstant('-NoProfile -ExecutionPolicy Bypass -File "{app}\client\scripts\remove-printer.ps1"'));
   RegDeleteValue(HKLM, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'TailPrintTimeAgent');
   DelTree(ExpandConstant('{app}\client'), True, True, True);
   DeleteShortcuts('TailPrint Time Client');
   DeleteFile(ExpandConstant('{usersendto}\TailPrint Time.lnk'));
-  RememberOnly('server', 'client');
 end;
 
-function AddChoice(Form: TSetupForm; Top: Integer; Title: String): TNewRadioButton;
-begin
-  Result := TNewRadioButton.Create(Form);
-  Result.Parent := Form;
-  Result.Left := ScaleX(20);
-  Result.Top := ScaleY(Top);
-  Result.Width := Form.ClientWidth - ScaleX(40);
-  Result.Height := ScaleY(22);
-  Result.Caption := Title;
-end;
-
-// 'server', 'client', 'both', or '' for Cancel
-function AskWhatToRemove: String;
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Form: TSetupForm;
-  Question: TNewStaticText;
-  Server, Client, Both: TNewRadioButton;
-  Ok, Cancel: TNewButton;
+  Code: Integer;
 begin
-  Result := '';
-  // unscaled: Inno 6.7 scales the form itself
-  Form := CreateCustomForm(400, 190, True, True);
-  try
-    Form.Caption := 'Uninstall {#MyAppName}';
-    Question := TNewStaticText.Create(Form);
-    Question.Parent := Form;
-    Question.Left := ScaleX(20);
-    Question.Top := ScaleY(16);
-    Question.Caption := 'What do you want to remove? Your settings are kept.';
-    Server := AddChoice(Form, 48, 'Server: stop sharing this PC''s printers');
-    Client := AddChoice(Form, 76, 'Client: stop printing to other computers from this PC');
-    Both := AddChoice(Form, 104, 'Both: remove TailPrint Time completely');
-    Both.Checked := True;
-
-    Ok := TNewButton.Create(Form);
-    Ok.Parent := Form;
-    Ok.Caption := 'Uninstall';
-    Ok.ModalResult := mrOk;
-    Ok.Default := True;
-    Ok.SetBounds(Form.ClientWidth - ScaleX(196), Form.ClientHeight - ScaleY(44), ScaleX(84), ScaleY(28));
-    Cancel := TNewButton.Create(Form);
-    Cancel.Parent := Form;
-    Cancel.Caption := 'Cancel';
-    Cancel.ModalResult := mrCancel;
-    Cancel.Cancel := True;
-    Cancel.SetBounds(Form.ClientWidth - ScaleX(104), Form.ClientHeight - ScaleY(44), ScaleX(84), ScaleY(28));
-
-    if Form.ShowModal = mrOk then
-    begin
-      if Server.Checked then
-        Result := 'server'
-      else if Client.Checked then
-        Result := 'client'
-      else
-        Result := 'both';
-    end;
-  finally
-    Form.Free;
-  end;
-end;
-
-function InitializeUninstall: Boolean;
-var
-  Choice: String;
-begin
-  Result := True;
-  // only one part installed: there is nothing to choose
-  if not (FileExists(ExpandConstant('{app}\server\{#ServerExe}')) and
-          FileExists(ExpandConstant('{app}\client\{#ClientExe}'))) then
-    exit;
-  Choice := Lowercase(ExpandConstant('{param:REMOVE}'));
-  if (Choice = '') and not UninstallSilent then
-  begin
-    Choice := AskWhatToRemove;
-    if Choice = '' then
-    begin
-      Result := False;
-      exit;
-    end;
-  end;
-  if (Choice <> 'server') and (Choice <> 'client') then
-    exit;   // both: carry on with the normal uninstall
-  if Choice = 'server' then
-    RemoveServer
-  else
+  // the start-before-sign-in server has no window to close, so stop it before replacing its files
+  Exec(ExpandConstant('{sys}\schtasks.exe'), '/end /tn "TailPrint Time Server"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  // a program that is still running (the tray helper has no window) would keep its old files locked
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#ServerExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#ClientExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im TailPrintTime.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  // the part that was not chosen goes (a silent update of a PC with both has no choice made, so keeps both)
+  if WizardIsComponentSelected('server') and not WizardIsComponentSelected('client') and HasClient then
     RemoveClient;
-  if Choice = 'server' then
-    SuppressibleMsgBox('TailPrint Time Server was removed. The Client is still installed.', mbInformation, MB_OK, IDOK)
-  else
-    SuppressibleMsgBox('TailPrint Time Client was removed. The Server is still installed.', mbInformation, MB_OK, IDOK);
-  Result := False;
+  if WizardIsComponentSelected('client') and not WizardIsComponentSelected('server') and HasServer then
+    RemoveServer;
+  Result := '';
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

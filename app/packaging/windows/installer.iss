@@ -290,7 +290,8 @@ var
   Ok, Cancel: TNewButton;
 begin
   Result := '';
-  Form := CreateCustomForm(ScaleX(400), ScaleY(190), False, False);
+  // unscaled: Inno 6.7 scales the form itself
+  Form := CreateCustomForm(400, 190, True, True);
   try
     Form.Caption := 'Uninstall {#MyAppName}';
     Question := TNewStaticText.Create(Form);
@@ -308,13 +309,13 @@ begin
     Ok.Caption := 'Uninstall';
     Ok.ModalResult := mrOk;
     Ok.Default := True;
-    Ok.SetBounds(Form.ClientWidth - ScaleX(196), ScaleY(146), ScaleX(84), ScaleY(28));
+    Ok.SetBounds(Form.ClientWidth - ScaleX(196), Form.ClientHeight - ScaleY(44), ScaleX(84), ScaleY(28));
     Cancel := TNewButton.Create(Form);
     Cancel.Parent := Form;
     Cancel.Caption := 'Cancel';
     Cancel.ModalResult := mrCancel;
     Cancel.Cancel := True;
-    Cancel.SetBounds(Form.ClientWidth - ScaleX(104), ScaleY(146), ScaleX(84), ScaleY(28));
+    Cancel.SetBounds(Form.ClientWidth - ScaleX(104), Form.ClientHeight - ScaleY(44), ScaleX(84), ScaleY(28));
 
     if Form.ShowModal = mrOk then
     begin

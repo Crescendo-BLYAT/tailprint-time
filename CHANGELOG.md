@@ -23,6 +23,8 @@ release, so write it for the people who install the app. Start each section with
 
 **Windows apps**
 
+- **Uninstall one or both:** when the Server and the Client are both installed, the uninstaller asks which to remove,
+  like setup does.
 - **Update inside the app:** the new-version banner's button now opens a window with what changed in every version you
   missed, downloads the installer and starts it.
 

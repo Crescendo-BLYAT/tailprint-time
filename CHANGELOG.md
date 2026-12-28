@@ -3,6 +3,12 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## Unreleased
+
+**Android app**
+
+- **Pull down to refresh** now also checks for a new version, at most once an hour.
+
 ## 1.4.9
 
 **Android app**

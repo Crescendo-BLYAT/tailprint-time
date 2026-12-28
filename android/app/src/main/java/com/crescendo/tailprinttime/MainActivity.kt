@@ -101,7 +101,10 @@ class MainActivity : AppCompatActivity() {
         swipe.setColorSchemeResources(R.color.accent)
         swipe.setProgressBackgroundColorSchemeResource(R.color.card_bg)
         swipe.setOnChildScrollUpCallback { _, _ -> !pullFromTop || !atTop() }
-        swipe.setOnRefreshListener { refreshHealth() }
+        swipe.setOnRefreshListener {
+            refreshHealth()
+            checkForUpdate(pulled = true)
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(frame) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -219,8 +222,8 @@ class MainActivity : AppCompatActivity() {
         if (Sender.kept(this).isNotEmpty()) Work.sendLater(this)
     }
 
-    /** The banner for a newer release: what was last heard at once, then GitHub if that is a day old. */
-    private fun checkForUpdate() {
+    /** The banner for a newer release: what was last heard at once, then GitHub if it is time to ask again. */
+    private fun checkForUpdate(pulled: Boolean = false) {
         val app = applicationContext
         val current = Updates.current(app)
         if (Updates.known(app, current) == null) Download.tidy(app)  // installed, or never needed
@@ -233,7 +236,7 @@ class MainActivity : AppCompatActivity() {
         }
         show(Updates.known(app, current))
         Thread {
-            val latest = Updates.check(app, current)
+            val latest = Updates.check(app, current, pulled)
             runOnUiThread { if (!isFinishing && !isDestroyed) show(latest) }
         }.start()
     }
@@ -402,6 +405,7 @@ class MainActivity : AppCompatActivity() {
         if (keyCode == KeyEvent.KEYCODE_F5 || (keyCode == KeyEvent.KEYCODE_R && event.isCtrlPressed)) {
             swipe.isRefreshing = true
             refreshHealth()
+            checkForUpdate(pulled = true)
             return true
         }
         return super.onKeyDown(keyCode, event)

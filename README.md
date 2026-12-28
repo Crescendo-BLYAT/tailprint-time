@@ -33,7 +33,8 @@ The Windows, Linux, Mac and Android apps look for a newer release once a day. Wh
 (at the top of the Status page; on Android, above your servers). On the computers its button opens the Releases page.
 On Android it opens an update page listing what changed in every version you missed, with a **Download** button: the app
 is downloaded, checked against GitHub's size and fingerprint, and Android asks you to install it (the first time, it also
-asks you to allow installs from TailPrint Time). Nothing is downloaded or installed until you tap. The checks are plain
+asks you to allow installs from TailPrint Time). Nothing is downloaded or installed until you tap. On Android, pulling down to refresh also checks, at most once an
+hour. The checks are plain
 requests to GitHub and send nothing about you or your printing.
 
 Downloads are on the [**Releases** page](https://github.com/Crescendo-BLYAT/tailprint-time/releases): the Windows installer, the

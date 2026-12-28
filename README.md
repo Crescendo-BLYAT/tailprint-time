@@ -33,7 +33,7 @@ The Windows, Linux, Mac and Android apps look for a newer release once a day. Wh
 (at the top of the Status page; on Android, above your servers). On the computers its button opens the Releases page.
 On Android it opens an update page listing what changed in every version you missed, with a **Download** button: the app
 is downloaded, checked against GitHub's size and fingerprint, and Android asks you to install it (the first time, it also
-asks you to allow installs from TailPrint Time). Nothing is downloaded or installed until you tap. On Android it also checks in the background and sends a
+asks you to allow installs from TailPrint Time). Nothing is downloaded or installed until you tap. On Android it also checks once a day in the background and sends a
 notification for a new release, and pulling down to refresh checks at most once an hour. It reads `update.json` in this
 repository (written at each release), with GitHub's release list as the fallback. The checks are plain
 requests to GitHub and send nothing about you or your printing.

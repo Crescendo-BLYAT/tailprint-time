@@ -8,7 +8,7 @@ release, so write it for the people who install the app. Start each section with
 **Android app**
 
 - **Pull down to refresh** now also checks for a new version, at most once an hour.
-- **New version notification:** the phone checks in the background, even with the app closed, and tells you when a
+- **New version notification:** the phone checks once a day in the background, even with the app closed, and tells you when a
   release is out. Tap it to update.
 
 **Server and apps**

@@ -209,6 +209,10 @@ end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := PageID = wpSelectComponents;
+  // A silent update of a PC that has both keeps both. It has to be said: the released installer recorded
+  // a "full" type that is gone, and Inno would fall back to Server only and remove the Client.
+  if (PageID = RolePage.ID) and WizardSilent and not RoleGiven and HasServer and HasClient then
+    WizardSelectComponents('server,client');
   // an update of a PC that is already one of them
   if (PageID = RolePage.ID) and not RoleGiven and (HasServer <> HasClient) then
   begin

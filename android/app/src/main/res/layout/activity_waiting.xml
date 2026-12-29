@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- very big windows are drawn larger, see BigScreen.scale -->
-<com.crescendo.tailprinttime.ScaleFrame xmlns:android="http://schemas.android.com/apk/res/android"
+<com.crescendotime.tailprinttime.ScaleFrame xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/waitingScale"
     android:layout_width="match_parent"
@@ -101,4 +101,4 @@
 
 <include layout="@layout/menu_dock" />
 </FrameLayout>
-</com.crescendo.tailprinttime.ScaleFrame>
+</com.crescendotime.tailprinttime.ScaleFrame>

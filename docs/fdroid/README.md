@@ -8,7 +8,7 @@ Read them again before submitting.
 - GPL-3.0-or-later `LICENSE`.
 - No non-free libraries in the Android app (the Google QR scanner was replaced with ZXing).
 - Store text, icon and changelog in `fastlane/metadata/android/en-US/`.
-- Draft recipe: `com.crescendo.tailprinttime.yml` in this folder.
+- Draft recipe: `com.crescendotime.tailprinttime.yml` in this folder.
 
 ## Still to do
 - **Age:** the policy asks for 6 months of active public development (from late December 2026, so late June 2027),
@@ -20,7 +20,7 @@ Read them again before submitting.
 
 ## Reviewers may raise
 - The PayPal, Ko-fi and Reddit logos are trademarks, not free artwork. Plain text buttons would avoid the question.
-- F-Droid advises an application ID from a domain you own; `com.crescendo` is not one. Changing it would make
+- F-Droid advises an application ID from a domain you own; check that this holds for `com.crescendotime`. Changing the ID makes
   it a different app for people who already installed it.
 
 ## Signing

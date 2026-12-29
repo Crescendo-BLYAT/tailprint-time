@@ -1,4 +1,4 @@
-package com.crescendo.tailprinttime
+package com.crescendotime.tailprinttime
 
 import android.content.Context
 import android.graphics.Canvas

@@ -80,7 +80,7 @@ def test_every_menu_has_the_same_list():
     assert re.findall(r'value="([^"]+)"', select) == NAMES
     ios = (ROOT / "ios/Shared/PrintView.swift").read_text(encoding="utf-8")
     assert re.findall(r'^    \("([\w-]+)", ".*"\),$', ios, re.M) == NAMES
-    kotlin = (ROOT / "android/app/src/main/java/com/crescendo/tailprinttime/Papers.kt").read_text(encoding="utf-8")
+    kotlin = (ROOT / "android/app/src/main/java/com/crescendotime/tailprinttime/Papers.kt").read_text(encoding="utf-8")
     rows = re.findall(r'Paper\("([\w-]+)", ".*?", ([\d.]+), ([\d.]+)', kotlin)
     assert [(n, (float(w), float(h))) for n, w, h in rows] == list(papers.SIZES_MM.items())
 

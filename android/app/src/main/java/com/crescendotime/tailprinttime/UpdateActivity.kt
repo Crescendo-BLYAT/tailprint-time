@@ -1,4 +1,4 @@
-package com.crescendo.tailprinttime
+package com.crescendotime.tailprinttime
 
 import android.content.Intent
 import android.content.res.Configuration

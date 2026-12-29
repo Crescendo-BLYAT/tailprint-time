@@ -3,6 +3,20 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## 1.4.13
+
+**Android app: this version installs as a second app**
+
+The app's package name changed, so Android does not treat it as an update of the one you have. After installing:
+
+- Scan the pairing QR code again and choose your settings again.
+- Turn on the TailPrint Time print service again, and allow camera, notifications and app installs when asked.
+- Uninstall the old TailPrint Time. Until then it keeps offering this update, and Share and Print list the app twice.
+
+**Server app**
+
+- **Check for updates:** a button on the **About** page asks for a newer version right away.
+
 ## 1.4.12
 
 **Server and apps**

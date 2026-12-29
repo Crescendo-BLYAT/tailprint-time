@@ -12,7 +12,7 @@
 /app/tailprint/__init__.py @Crescendo-BLYAT
 /app/tailprint/about_ui.py @Crescendo-BLYAT
 /app/tailprint/assets/web.html @Crescendo-BLYAT
-/android/app/src/main/java/com/crescendo/tailprinttime/MainActivity.kt @Crescendo-BLYAT
+/android/app/src/main/java/com/crescendotime/tailprinttime/MainActivity.kt @Crescendo-BLYAT
 /ios/App/HomeView.swift @Crescendo-BLYAT
 /app/packaging/windows/installer.iss @Crescendo-BLYAT
 /app/packaging/linux/debian/control.in @Crescendo-BLYAT

@@ -1,4 +1,4 @@
-package com.crescendo.tailprinttime
+package com.crescendotime.tailprinttime
 
 /**
  * How a window is laid out, going by its size alone: tablets, Samsung DeX, split screen and

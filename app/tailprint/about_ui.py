@@ -6,12 +6,12 @@ from PIL import Image
 
 from . import APP_NAME, LINKS, __version__
 from .paths import asset
-from .theme import SUB, header
+from .theme import QUIET, SUB, header
 
 GREY = SUB
 
 
-def build_about(page, subtitle: str):
+def build_about(page, subtitle: str, check_updates=None):
     page.grid_columnconfigure(0, weight=1)
     header(page, "About", row=0, column=0, pady=(18, 8))
     card = ctk.CTkFrame(page)
@@ -20,7 +20,7 @@ def build_about(page, subtitle: str):
 
     logo = Image.open(asset("logo.png"))
     page._logo = ctk.CTkImage(light_image=logo, dark_image=logo, size=(120, 120))
-    ctk.CTkLabel(card, text="", image=page._logo).grid(row=0, column=0, rowspan=3, padx=20, pady=20)
+    ctk.CTkLabel(card, text="", image=page._logo).grid(row=0, column=0, rowspan=4, padx=20, pady=20)
     ctk.CTkLabel(card, text=f"{APP_NAME} {subtitle}", font=ctk.CTkFont(size=20, weight="bold"),
                  anchor="w").grid(row=0, column=1, sticky="sw", pady=(20, 0))
     ctk.CTkLabel(card, text=f"Version {__version__}  ·  made by Crescendo_BLYAT", text_color=GREY,
@@ -29,6 +29,9 @@ def build_about(page, subtitle: str):
                  text="Print from your phone or any computer to a printer anywhere, over Tailscale. "
                       "Free to use. If it saves you a trip to the printer, you can buy me a coffee."
                  ).grid(row=2, column=1, sticky="nw", pady=(4, 20), padx=(0, 20))
+    if check_updates:
+        ctk.CTkButton(card, text="Check for updates", width=150, command=check_updates,
+                      **QUIET).grid(row=3, column=1, sticky="w", pady=(0, 20))
 
     row = ctk.CTkFrame(page, fg_color="transparent")
     row.grid(row=2, column=0, sticky="w", padx=24, pady=14)

@@ -3,8 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// -PplayStore=true is the Google Play build (tools\release-windows.ps1 -Play). Same package name and signing key,
-// so either APK installs over the other. Play forbids apps that update themselves and requires a newer target.
+// -PplayStore=true is the Google Play build (tools\release-windows.ps1 -Play). Same package name, and the permanent
+// key is its upload key; Google signs what Play installs with its own key, so it and the GitHub APK do not install
+// over each other. Play forbids apps that update themselves and requires a newer target.
 val playStore = project.findProperty("playStore") == "true"
 
 android {

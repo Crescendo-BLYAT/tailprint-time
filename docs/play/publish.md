@@ -11,22 +11,22 @@ Merge the Google Play pull request, so the privacy policy link works.
 
 Play Console → **Create app**. Name `TailPrint Time`, app (not game), free. Accept the declarations.
 
-## 2. Give Play your own signing key, before anything is released
+## 2. Signing: let Google make its own key
 
-This is what lets the GitHub APK and the Play app install over each other. **It can't be changed after an open testing or
-production release**, and by default Google makes its own key.
+There is nothing to change in Play Console: a new app gets a Google-generated app signing key by default. `Release-G.cmd`
+signs the `.aab` with your permanent key, and the first upload makes that your **upload key**. Keep using it.
 
-1. Open **Protected with Play → Play Store distribution → Go to Play app signing & Protected with Play → Play Store
-   protection → Manage Play app signing → Change key**.
-2. Choose **Provide a copy of your app signing key**.
-3. Download the **PEPK tool** and the encryption key that page offers.
-4. Run `powershell -ExecutionPolicy Bypass -File tools\play-keystore.ps1` to get `tailprint.jks`.
-5. Run the PEPK command **exactly as the page shows it**, with keystore `tailprint.jks` and alias `tailprint`. Upload the
-   file it makes.
-6. Delete the `tailprint-play-key` folder on your Desktop, and PEPK's output.
+So the Play app and the GitHub APK have the same package name but different signatures. **Neither installs over the
+other.** To switch, uninstall one, install the other, and pair again.
 
-Check: the app signing certificate's SHA-256 shown in Play Console must start `67:06:E0:81` and end `24:56:A2`.
-If it doesn't, stop before releasing.
+Because the GitHub APK is signed with a different key from Play's, add your key to the package name, or Android may
+refuse to install the GitHub APK where developer verification is enforced:
+
+1. Play Console → **Android developer verification** → **Package names** → `com.crescendotime.tailprinttime`.
+2. Enter this SHA-256 certificate fingerprint and select **Add key**:
+   `67:06:E0:81:38:0C:37:1B:2D:B0:F0:B1:E9:29:3F:A8:2B:C8:2C:52:EB:49:D2:62:FA:5E:F6:47:29:24:56:A2`
+3. If it asks for proof of ownership, it gives you a snippet to put in an APK signed with that key
+   ([Google's steps](https://support.google.com/googleplay/android-developer/answer/16762301)).
 
 ## 3. Store listing
 

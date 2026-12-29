@@ -101,9 +101,10 @@ if you're happy to pay for the minutes.)
 Double-click **`Release-G.cmd`** to build the Android app for Google Play into `dist\play\<version>\`: the `.aab` to upload in
 Play Console and a matching `.apk` to try on a phone. It publishes nothing, and `Release.cmd` never puts these files on GitHub.
 
-It has the same package name and is signed with the same key as the GitHub APK. Play updates it itself, so it cannot install apps,
-and its update page opens Google Play. It has one "Tip the developer" button (Ko-fi) in place of the Ko-fi and PayPal ones, and a link to the [privacy policy](docs/play/privacy-policy.md). How to publish it is in [docs/play/publish.md](docs/play/publish.md). It targets Android 16 (API 36), as Play requires. For either one to install over the other,
-Play App Signing must be given this same key when the app is first set up in Play Console. Every upload needs a new version number.
+It has the same package name as the GitHub APK, but Google signs what people get from Play with its own key, so neither installs
+over the other: uninstall one before installing the other. Play updates it itself, so it cannot install apps,
+and its update page opens Google Play. It has one "Tip the developer" button (Ko-fi) in place of the Ko-fi and PayPal ones, and a link to the [privacy policy](docs/play/privacy-policy.md). How to publish it is in [docs/play/publish.md](docs/play/publish.md). It targets Android 16 (API 36), as Play requires. The permanent key is
+only the upload key there. Every upload needs a new version number.
 
 ## Paired devices
 Each phone, computer or browser gets its own token, so you can remove one without touching the others.

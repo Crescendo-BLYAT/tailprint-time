@@ -3,17 +3,25 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// -PplayStore=true is the Google Play build (tools\release-windows.ps1 -Play). Same package name and signing key,
+// so either APK installs over the other. Play forbids apps that update themselves and requires a newer target.
+val playStore = project.findProperty("playStore") == "true"
+
 android {
     namespace = "com.crescendotime.tailprinttime"
-    compileSdk = 35
+    compileSdk = if (playStore) 36 else 35
 
     defaultConfig {
         applicationId = "com.crescendotime.tailprinttime"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = if (playStore) 36 else 35
         versionCode = 1041300
         versionName = "1.4.13"
+        buildConfigField("boolean", "PLAY_STORE", "$playStore")
     }
+    buildFeatures { buildConfig = true }
+    // takes the install permission out of the Play build
+    if (playStore) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     // One permanent signing key, so a new APK installs over the old one. The workflow provides it from
     // repository secrets; without them Gradle falls back to the machine's own debug key.
     val keystore = System.getenv("ANDROID_KEYSTORE_FILE")

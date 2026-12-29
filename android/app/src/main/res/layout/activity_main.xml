@@ -599,6 +599,7 @@
                                 android:textStyle="bold" />
 
                             <TextView
+                                android:id="@+id/supportText"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -629,12 +630,42 @@
                             app:strokeWidth="1dp">
 
                             <ImageView
+                                android:id="@+id/kofiLogo"
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
                                 android:contentDescription="Ko-fi"
                                 android:padding="16dp"
                                 android:scaleType="fitCenter"
                                 android:src="@drawable/logo_kofi" />
+
+                            <!-- shown instead of the Ko-fi logo in the Google Play build -->
+                            <LinearLayout
+                                android:id="@+id/tipContent"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="10dp"
+                                android:visibility="gone">
+
+                                <ImageView
+                                    android:layout_width="24dp"
+                                    android:layout_height="34dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ct_cup" />
+
+                                <TextView
+                                    android:id="@+id/tipLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="8dp"
+                                    android:gravity="center"
+                                    android:maxLines="2"
+                                    android:text="Tip the developer"
+                                    android:textColor="#1C1B1F"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
                         <com.google.android.material.card.MaterialCardView

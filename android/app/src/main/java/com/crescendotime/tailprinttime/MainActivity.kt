@@ -198,7 +198,7 @@ class MainActivity : AppCompatActivity() {
         // Play wants the privacy policy inside the app as well as in the store listing
         if (BuildConfig.PLAY_STORE) findViewById<TextView>(R.id.footer).apply {
             append("\nPrivacy policy")
-            setOnClickListener { openUrl("https://github.com/Crescendo-BLYAT/ct-policy#tailprint-time") }
+            setOnClickListener { openUrl("https://github.com/Crescendo-BLYAT/tailprint-time/blob/main/docs/play/privacy-policy.md") }
         }
         BigMenu.select(this, waiting = false)
         Work.watchForUpdates(this)

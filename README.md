@@ -83,7 +83,7 @@ python -m pytest app/tests
 The Play version of the Android app has the same package name as the GitHub APK, but Google signs what people get from Play
 with its own key, so neither installs over the other: uninstall one before installing the other. Play updates it itself, so it
 cannot install apps, and its update page opens Google Play. It has one "Tip the developer" button (Ko-fi) in place of the
-Ko-fi and PayPal ones, and a link to the [privacy policy](docs/play/privacy-policy.md).
+Ko-fi and PayPal ones, and a link to the [privacy policy](https://github.com/Crescendo-BLYAT/ct-policy#tailprint-time).
 
 ## Paired devices
 Each phone, computer or browser gets its own token, so you can remove one without touching the others.

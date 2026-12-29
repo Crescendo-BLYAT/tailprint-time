@@ -1,1 +1,0 @@
-New app ID: installs as a second app. Pair again, turn on the print service, then uninstall the old one.

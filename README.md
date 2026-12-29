@@ -23,7 +23,7 @@ app/        the Windows, Linux and macOS apps (Python)
   packaging/linux   build-deb.sh               (.deb for amd64, arm64, armhf)
   packaging/macos   build.sh                   (.pkg for Apple silicon and Intel Macs)
 android/    the Android app
-docs/       DESIGN.md: TailPrint's design notes; design/: the look shared by the Time apps
+docs/       the privacy policy
 ios/        the iPhone and iPad app (SwiftUI)
 .github/workflows/  GitHub builds all of it for you
 ```
@@ -79,32 +79,11 @@ pip install -r app/requirements-linux.txt pytest httpx
 python -m pytest app/tests
 ```
 
-## Publish a release
-1. Add the new version at the top of `CHANGELOG.md` on `main`, for example `## 1.4.2`, with a few lines on what changed.
-2. On your Windows computer, double-click **`Release.cmd`** in the repository folder.
-
-It updates `main`, builds the Windows installer, the signed APK and the Linux packages (in WSL with Ubuntu), shows what will be published and waits for you to type
-`YES`. Then it creates the release with the tag, the notes and the files.
-
-- **Signing file:** keep it outside the repository, by default
-  `X:\My Drive\CrescendoTime\GitHub signing keys\tailprint-time.zip`. Only `tailprint-time-signing-secrets.txt` inside it is read,
-  without unpacking it; a plain copy of that file works too. `Release.cmd -PickKey` chooses
-  another one.
-- **First time:** it offers to install the GitHub CLI, opens your browser to sign in, and offers to let git use that
-  sign-in so it can fetch by itself.
-- **Try without publishing:** `Release.cmd -DryRun`.
-
-Publishing starts no GitHub build. (**Actions** → **Release** → **Run workflow** still builds and publishes on GitHub,
-if you're happy to pay for the minutes.)
-
-### Google Play build
-Double-click **`Release-G.cmd`** to build the Android app for Google Play into `dist\play\<version>\`: the `.aab` to upload in
-Play Console and a matching `.apk` to try on a phone. It publishes nothing, and `Release.cmd` never puts these files on GitHub.
-
-It has the same package name as the GitHub APK, but Google signs what people get from Play with its own key, so neither installs
-over the other: uninstall one before installing the other. Play updates it itself, so it cannot install apps,
-and its update page opens Google Play. It has one "Tip the developer" button (Ko-fi) in place of the Ko-fi and PayPal ones, and a link to the [privacy policy](docs/play/privacy-policy.md). How to publish it is in [docs/play/publish.md](docs/play/publish.md). It targets Android 16 (API 36), as Play requires. The permanent key is
-only the upload key there. Every upload needs a new version number.
+## Google Play build
+The Play version of the Android app has the same package name as the GitHub APK, but Google signs what people get from Play
+with its own key, so neither installs over the other: uninstall one before installing the other. Play updates it itself, so it
+cannot install apps, and its update page opens Google Play. It has one "Tip the developer" button (Ko-fi) in place of the
+Ko-fi and PayPal ones, and a link to the [privacy policy](docs/play/privacy-policy.md).
 
 ## Paired devices
 Each phone, computer or browser gets its own token, so you can remove one without touching the others.

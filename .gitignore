@@ -15,3 +15,19 @@ Thumbs.db
 
 # Kotlin build files
 .kotlin/
+
+# Kept on the developer's computer only, not on GitHub
+/Release.cmd
+/Release-G.cmd
+/publish.cmd
+/fastlane/
+/docs/*
+!/docs/play/
+/docs/play/*
+!/docs/play/privacy-policy.md
+*.md
+!/README.md
+!/CHANGELOG.md
+!/CONTRIBUTING.md
+!/THIRD-PARTY.md
+!/docs/play/privacy-policy.md

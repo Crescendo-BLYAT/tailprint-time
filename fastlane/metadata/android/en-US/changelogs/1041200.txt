@@ -1,1 +1,0 @@
-Shows when your server goes offline or comes back, without refreshing.

@@ -38,7 +38,9 @@ def test_android_signing_is_still_wired_up():
 def test_google_play_files_never_go_on_github():
     publish = (ROOT / "tools/publish-release.ps1").read_text(encoding="utf-8")
     assert "dist\\play" not in publish and "-Play" not in publish
-    assert "-Play" in (ROOT / "Release-G.cmd").read_text(encoding="utf-8")
+    wrapper = ROOT / "Release-G.cmd"  # the developer's own, not on GitHub
+    if wrapper.is_file():
+        assert "-Play" in wrapper.read_text(encoding="utf-8")
 
 
 def test_google_play_build_cannot_install_apps():

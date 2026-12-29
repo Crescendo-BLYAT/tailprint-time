@@ -1,4 +1,4 @@
-# Draft recipe for https://gitlab.com/fdroid/fdroiddata (metadata/com.crescendo.tailprinttime.yml).
+# Draft recipe for https://gitlab.com/fdroid/fdroiddata (metadata/com.crescendotime.tailprinttime.yml).
 # Not submitted. Before submitting: fill in the version from a release tag that contains the free QR scanner.
 Categories:
   - System

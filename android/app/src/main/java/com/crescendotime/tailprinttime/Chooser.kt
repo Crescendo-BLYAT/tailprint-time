@@ -1,4 +1,4 @@
-package com.crescendo.tailprinttime
+package com.crescendotime.tailprinttime
 
 import android.view.Gravity
 import android.view.View

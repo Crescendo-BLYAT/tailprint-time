@@ -26,7 +26,7 @@ REQUIRED = {
     "app/tailprint/__init__.py": [PAYPAL, KOFI],
     "app/tailprint/about_ui.py": ["paypal.me/CrescendoCoffeeTime", "ko-fi.com/coffeetime_with_crescendo"],
     "app/tailprint/assets/web.html": [PAYPAL, KOFI],
-    "android/app/src/main/java/com/crescendo/tailprinttime/MainActivity.kt": [PAYPAL, KOFI],
+    "android/app/src/main/java/com/crescendotime/tailprinttime/MainActivity.kt": [PAYPAL, KOFI],
     "ios/App/HomeView.swift": [PAYPAL, KOFI],
     "app/packaging/windows/installer.iss": [KOFI],
     "app/packaging/linux/debian/control.in": [KOFI],

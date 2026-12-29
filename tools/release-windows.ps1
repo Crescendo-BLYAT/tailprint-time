@@ -13,12 +13,17 @@
  (never copy it into the repository). Instead of -SigningFile you can set TAILPRINT_SIGNING_FILE.
  Needs: Python (py), JDK 17, the Android SDK, a Gradle 8 that has been used once on this computer, Inno Setup 6,
  WSL with Ubuntu (for the .deb files; -SkipLinux leaves them out).
+
+ -Play (Release-G.cmd) builds only the Google Play version of the Android app, into dist\play\<version>\:
+ the .aab to upload in Play Console and a matching .apk to try on a phone. Release.cmd never publishes these.
+ Without -SigningFile it uses the signing file Release.cmd remembers.
 #>
 param(
     [string]$SigningFile = $env:TAILPRINT_SIGNING_FILE,
     [switch]$SkipApk,
     [switch]$SkipWindows,
-    [switch]$SkipLinux
+    [switch]$SkipLinux,
+    [switch]$Play
 )
 $ErrorActionPreference = "Stop"
 # SHA-256 of the permanent signing certificate (public). An APK signed with anything else can't update the app.
@@ -48,7 +53,19 @@ function Clear-ReadOnlyFolders([string[]]$roots) {
 $version = (& py -3 $helper version)
 if ($LASTEXITCODE -ne 0 -or -not $version) { throw "Could not read the version from CHANGELOG.md." }
 $out = "$repo\dist\release\$version"
-Write-Host "==> TailPrint Time $version" -ForegroundColor Cyan
+if ($Play) {
+    $SkipWindows = $SkipLinux = $true
+    $SkipApk = $false
+    $out = "$repo\dist\play\$version"
+    if (-not $SigningFile) {
+        $settings = "$env:APPDATA\TailPrint-release\signing-file.txt"
+        if (Test-Path -LiteralPath $settings) { $SigningFile = Get-Content -LiteralPath $settings -Encoding UTF8 | Select-Object -First 1 }
+        if (-not $SigningFile -or -not (Test-Path -LiteralPath $SigningFile)) {
+            $SigningFile = "X:\My Drive\CrescendoTime\GitHub signing keys\tailprint-time.zip"
+        }
+    }
+}
+Write-Host "==> TailPrint Time $version$(if ($Play) { ' for Google Play' })" -ForegroundColor Cyan
 
 # a changed donation link stops the build (CONTRIBUTING.md)
 & py -3 "$repo\.github\scripts\check_links.py"
@@ -105,16 +122,30 @@ try {
         $env:ANDROID_KEYSTORE_FILE = $keystore
         $env:ANDROID_HOME = $sdk
         $apk = "$repo\android\app\build\outputs\apk\release\app-release.apk"
-        Remove-Item $apk -ErrorAction SilentlyContinue
+        $aab = "$repo\android\app\build\outputs\bundle\release\app-release.aab"
+        Remove-Item $apk, $aab -ErrorAction SilentlyContinue
         Clear-ReadOnlyFolders "$repo\android\.gradle", "$repo\android\build", "$repo\android\app\build"
         Set-Location "$repo\android"
-        & $gradle.FullName assembleRelease --no-daemon
+        # said both ways, so a setting left on this computer can't turn a GitHub build into a Play build
+        $tasks = @("assembleRelease")
+        if ($Play) { $tasks += "bundleRelease" }
+        & $gradle.FullName @tasks "-PplayStore=$("$Play".ToLower())" --no-daemon
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path $apk)) { throw "The Android build failed (see above)." }
         $certs = (& "$($buildTools.FullName)\apksigner.bat" verify --print-certs $apk) -join "`n"
         if ($LASTEXITCODE -ne 0 -or $certs -notmatch $ExpectedCert) {
             throw "The APK is not signed with the permanent key, so it was not copied. Check the signing file."
         }
-        Copy-Item $apk "$out\TailPrintTime-$version.apk" -Force
+        if ($Play) {
+            $keytool = if ($env:JAVA_HOME) { "$env:JAVA_HOME\bin\keytool.exe" } else { "keytool" }
+            $signed = ((& $keytool -printcert -jarfile $aab) -join "`n") -replace ':'
+            if (-not (Test-Path $aab) -or $signed -notmatch $ExpectedCert) {
+                throw "The app bundle is not signed with the permanent key, so it was not copied."
+            }
+            Copy-Item $aab "$out\TailPrintTime-$version-play.aab" -Force
+            Copy-Item $apk "$out\TailPrintTime-$version-play.apk" -Force
+        } else {
+            Copy-Item $apk "$out\TailPrintTime-$version.apk" -Force
+        }
     }
 
     if (-not $SkipLinux) {
@@ -138,8 +169,10 @@ try {
         }
     }
 
-    Start-Process py -ArgumentList "-3", "`"$helper`"", "notes", $version -NoNewWindow -Wait `
-        -RedirectStandardOutput "$out\release-notes.md"
+    if (-not $Play) {
+        Start-Process py -ArgumentList "-3", "`"$helper`"", "notes", $version -NoNewWindow -Wait `
+            -RedirectStandardOutput "$out\release-notes.md"
+    }
 }
 finally {
     Set-Location $here
@@ -148,5 +181,7 @@ finally {
     foreach ($f in $original.Keys) { [IO.File]::WriteAllBytes("$repo\$f", $original[$f]) }
 }
 
-Write-Host "`nDone. Upload these to a new release with the tag v$version, and paste release-notes.md as its text:" -ForegroundColor Green
+$done = "Done. Upload these to a new release with the tag v$version, and paste release-notes.md as its text:"
+if ($Play) { $done = "Done. Upload the .aab in Play Console. Nothing was published, and these don't go on GitHub. Files are in $out" }
+Write-Host "`n$done" -ForegroundColor Green
 Get-ChildItem $out | Format-Table Name, Length

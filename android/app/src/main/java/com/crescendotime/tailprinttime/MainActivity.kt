@@ -179,9 +179,27 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnKofi).setOnClickListener { openUrl("https://ko-fi.com/coffeetime_with_crescendo") }
         findViewById<View>(R.id.btnPaypal).setOnClickListener { openUrl("https://paypal.me/CrescendoCoffeeTime") }
         findViewById<View>(R.id.btnReddit).setOnClickListener { openUrl("https://www.reddit.com/r/CrescendoTime/") }
+        // Google Play: one tip button (Ko-fi), and it says that a tip buys nothing
+        if (BuildConfig.PLAY_STORE) {
+            findViewById<View>(R.id.btnPaypal).visibility = View.GONE
+            findViewById<View>(R.id.kofiLogo).visibility = View.GONE
+            findViewById<View>(R.id.tipContent).visibility = View.VISIBLE
+            // on a narrow phone, two short lines: text that wraps by itself leaves the margins uneven
+            findViewById<TextView>(R.id.tipLabel).addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                val label = v as TextView
+                if (label.lineCount > 1 && '\n' !in label.text) label.post { label.text = "Tip the\ndeveloper" }
+            }
+            findViewById<TextView>(R.id.supportText).text =
+                "If it saved you a trip to the printer, buy me a coffee. Tips are 100% voluntary and unlock nothing in the app."
+        }
 
         val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         findViewById<TextView>(R.id.footer).text = "Made by Crescendo_BLYAT · v$version"
+        // Play wants the privacy policy inside the app as well as in the store listing
+        if (BuildConfig.PLAY_STORE) findViewById<TextView>(R.id.footer).apply {
+            append("\nPrivacy policy")
+            setOnClickListener { openUrl("https://github.com/Crescendo-BLYAT/tailprint-time/blob/main/docs/play/privacy-policy.md") }
+        }
         BigMenu.select(this, waiting = false)
         Work.watchForUpdates(this)
         // for the new-version notice; asked once, here or at the first share
@@ -340,7 +358,7 @@ class MainActivity : AppCompatActivity() {
 
         BigMenu.show(this, shape, heightDp)
         findViewById<View>(R.id.cardWaiting).visibility = if (big) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.footer).visibility = if (side) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.footer).visibility = if (side && !BuildConfig.PLAY_STORE) View.GONE else View.VISIBLE
 
         val content = findViewById<LinearLayout>(R.id.content)
         val edge = maxOf(dp(20), (dp(pageWidth) - dp(columnMax)) / 2)

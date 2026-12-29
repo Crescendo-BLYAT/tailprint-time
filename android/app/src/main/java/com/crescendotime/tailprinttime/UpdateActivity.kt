@@ -152,7 +152,7 @@ class UpdateActivity : AppCompatActivity() {
         val head = layoutInflater.inflate(R.layout.item_update_head, list, false)
         head.findViewById<ImageView>(R.id.headSign).clipToOutline = true
         head.findViewById<TextView>(R.id.headTitle).text = top?.let { "Version ${it.version}" } ?: "You're up to date"
-        val size = top?.takeIf { it.size > 0 }?.let { " · ${maxOf(1L, (it.size + 500_000) / 1_000_000)} MB" } ?: ""
+        val size = top?.takeIf { it.size > 0 && !BuildConfig.PLAY_STORE }?.let { " · ${maxOf(1L, (it.size + 500_000) / 1_000_000)} MB" } ?: ""
         head.findViewById<TextView>(R.id.headSub).text = "You have $current$size"
         head.findViewById<View>(R.id.headCaption).visibility = if (top == null) View.GONE else View.VISIBLE
         list.addView(head)
@@ -211,6 +211,7 @@ class UpdateActivity : AppCompatActivity() {
                 label = if (list.childCount == 0) "Checking…" else null
                 enabled = false
             }
+            BuildConfig.PLAY_STORE -> label = "Open Google Play"
             r.apk == null -> { label = "Open the Releases page"; said = "This release has no Android app attached yet." }
             Download.state == Download.State.RUNNING -> {
                 label = "Downloading… ${Download.percent}%"
@@ -237,6 +238,8 @@ class UpdateActivity : AppCompatActivity() {
         when {
             failedToAsk -> ask()
             r == null -> Unit
+            // Google Play installs its own updates
+            BuildConfig.PLAY_STORE -> open(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")))
             r.apk == null -> open(Intent(Intent.ACTION_VIEW, Uri.parse(Updates.PAGE)))
             Download.state == Download.State.READY -> install()
             else -> { installWhenReady = true; Download.start(this, r) }

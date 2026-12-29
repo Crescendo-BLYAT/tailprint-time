@@ -226,7 +226,7 @@ class UpdateBanner(ctk.CTkFrame):
     def _ask(self):
         # every hour; updates.check() itself goes to GitHub only once a day
         def work():
-            self._latest = updates.check()
+            updates.check()
         threading.Thread(target=work, daemon=True).start()
         self.after(60 * 60 * 1000, self._ask)
 
@@ -235,10 +235,11 @@ class UpdateBanner(ctk.CTkFrame):
         said = client.server_latest
         if said and said != self._said:
             self._said = said
-            self._latest = updates.hear(said)
+            updates.hear(said)
 
     def _refresh(self):
         self._hear()
+        self._latest = updates.known()     # a check made anywhere else shows here too
         if self._latest != self._shown:
             self._shown = self._latest
             if self._latest:

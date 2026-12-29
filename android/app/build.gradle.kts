@@ -11,8 +11,8 @@ android {
         applicationId = "com.crescendotime.tailprinttime"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1041200
-        versionName = "1.4.12"
+        versionCode = 1041300
+        versionName = "1.4.13"
     }
     // One permanent signing key, so a new APK installs over the old one. The workflow provides it from
     // repository secrets; without them Gradle falls back to the machine's own debug key.

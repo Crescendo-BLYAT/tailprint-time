@@ -10,7 +10,7 @@ import customtkinter as ctk
 import qrcode
 
 from . import (APP_NAME, SERVER_NAME, autostart, background, devices, firewall, logs, netutil,
-               printers, printing)
+               printers, printing, updates)
 from . import guigc, marks
 from .paths import asset, data_dir
 from .about_ui import build_about
@@ -19,7 +19,7 @@ from .guest_ui import build_guests
 from .qr_ui import open_qr
 from .theme import GOOD, QUIET, SOFT, SUB, WARN, GoButton, Sidebar, header, hero, section
 from .tray import Tray
-from .update_ui import UpdateBanner
+from .update_ui import UpdateBanner, open_update
 from .ui import Scroll, fixed_window, scroll_keys, short, tip, tip_if_cut
 from .util import IS_MAC, IS_WIN, clip, notify, open_path
 
@@ -76,7 +76,7 @@ class App(ctk.CTk):
         self._build_settings(self.pages["settings"])
         build_guests(self, self.pages["guests"])
         build_devices(self, self.pages["devices"])
-        build_about(self.pages["about"], "Server")
+        build_about(self.pages["about"], "Server", self.check_updates)
 
         self.toast_lbl = ctk.CTkLabel(self, text="", anchor="w", justify="left", wraplength=650, text_color=GREY)
         self.toast_lbl.grid(row=1, column=1, sticky="ew", padx=24, pady=(0, 8))
@@ -479,6 +479,26 @@ class App(ctk.CTk):
             return
         ok = firewall.allow(self.cfg.get("port"), self.cfg.get("allow_lan"))
         self.toast("Firewall rule updated ✔" if ok else "Couldn't update the firewall rule")
+
+    def check_updates(self):
+        """Ask GitHub now, not at the next daily check."""
+        if IS_WIN:
+            open_update(self)     # says what is new, or that this is the newest, and installs it
+            return
+        self.toast("Checking for updates…")
+
+        def work():
+            try:
+                found = updates.missed()
+            except Exception:
+                self.cmds.put(("toast", "Couldn't reach GitHub. Check the internet connection."))
+                return
+            if found:
+                self.cmds.put(("toast", f"Version {found[0].version} is out"))
+                webbrowser.open(updates.PAGE)
+            else:
+                self.cmds.put(("toast", "You have the newest version."))
+        threading.Thread(target=work, daemon=True).start()
 
     # ---------------------------------------------------------------- main loop
     def handle(self, cmd):

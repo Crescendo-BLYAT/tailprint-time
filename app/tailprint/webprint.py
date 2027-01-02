@@ -43,5 +43,5 @@ def link(cfg, token: str, lan: bool = False, host: str = "") -> str:
         host = netutil.lan_ip() or host
     if not host:
         ts = netutil.tailscale_info()
-        host = ts.dns or ts.ip or platform.node()
+        host = ts.dns or ts.ip or netutil.lan_ip() or platform.node()
     return f"http://{host}:{cfg.get('port')}/#k={urllib.parse.quote(token)}"

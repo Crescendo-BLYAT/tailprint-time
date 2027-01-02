@@ -68,16 +68,52 @@ object Api {
     private class Route(val base: String, val client: OkHttpClient)
 
     /**
+     * Pure string check (no DNS lookup) for RFC1918 IPv4 or IPv6 ULA literals.
+     * Tailscale addresses (100.64.0.0/10, .ts.net) and public hosts return false.
+     */
+    private fun isPrivateIp(base: String): Boolean {
+        val raw = try {
+            java.net.URI(base).host?.trim('[', ']') ?: return false
+        } catch (e: Exception) {
+            return false
+        }
+        if (':' in raw) {
+            val first = raw.substringBefore(':').toIntOrNull(16) ?: return false
+            return first in 0xfc00..0xfdff
+        }
+        val parts = raw.split('.')
+        if (parts.size != 4) return false
+        val a = parts[0].toIntOrNull() ?: return false
+        val b = parts[1].toIntOrNull() ?: return false
+        if (parts[2].toIntOrNull() == null || parts[3].toIntOrNull() == null) return false
+        return a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168)
+    }
+
+    /**
      * The usual address, or the local one while that can't be reached. With the internet down Android
      * prefers mobile data over the Wi-Fi, so local requests are tied to the Wi-Fi (or cable) network.
      */
     private fun route(client: OkHttpClient, s: Server): Route {
         val usual = base(s.url)
         val local = base(s.local)
-        if (local.isEmpty() || (usual != local && answers(usual))) return Route(usual, client)
+        if (usual != local && local.isNotEmpty()) {
+            if (answers(usual)) {
+                if (isPrivateIp(usual)) checkLocal(client, s, usual)
+                return Route(usual, client)
+            }
+            val there = onHomeNetwork(client)
+            checkLocal(there, s, local)
+            return Route(local, there)
+        }
+        if (!isPrivateIp(usual)) return Route(usual, client)
+        if (answers(usual)) {
+            checkLocal(client, s, usual)
+            return Route(usual, client)
+        }
+        val target = local.ifEmpty { usual }
         val there = onHomeNetwork(client)
-        checkLocal(there, s, local)
-        return Route(local, there)
+        checkLocal(there, s, target)
+        return Route(target, there)
     }
 
     private fun answers(base: String): Boolean = try {
@@ -121,7 +157,7 @@ object Api {
             throw Unreachable("Can't reach $name through Tailscale or on the local network", false)
         }
         if (code == 403) {
-            throw Unreachable("$name is on this network but refuses local devices. Turn on 'home Wi-Fi' on the server", false)
+            throw Unreachable("$name is on this network but refuses local devices. Turn on 'home Wi-Fi' or 'Tailscale is on my router' on the server", false)
         }
         if (code == 401) throw Unreachable("Wrong token", false)
         val got = try { JSONObject(body).optString("proof") } catch (e: Exception) { "" }
@@ -132,7 +168,7 @@ object Api {
 
     private fun errorOf(r: Response): String {
         if (r.code == 401) return "Wrong token"
-        if (r.code == 403) return "Server refused this device (use Tailscale, or turn on 'home Wi-Fi' on the server)"
+        if (r.code == 403) return "Server refused this device (use Tailscale, or turn on 'home Wi-Fi' or 'Tailscale is on my router' on the server)"
         val body = r.body?.string().orEmpty()
         val detail = try { JSONObject(body).optString("detail", body) } catch (e: Exception) { body }
         return detail.ifBlank { "HTTP ${r.code}" }

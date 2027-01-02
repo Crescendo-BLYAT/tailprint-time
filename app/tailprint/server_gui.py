@@ -235,11 +235,18 @@ class App(ctk.CTk):
         self.dot.configure(text_color=COLORS[st], text="●  On" if st == "running" else "●  Off")
         busy = st in ("running", "starting")
         self.toggle_btn.configure(text="Stop server" if busy else "Start server", **(WARN if busy else SOFT))
+        gateway = bool(self.cfg.get("tailscale_gateway"))
         if not self._ts_checked:
             self.addr_var.set("Checking…")
             self.local_var.set("Checking…")
         else:
-            self.addr_var.set(f"{self.ts.dns or self.ts.ip}:{port}" if self.ts.online else "(no Tailscale connection)")
+            if self.ts.online:
+                addr = f"{self.ts.dns or self.ts.ip}:{port}"
+            elif gateway and self.lan:
+                addr = f"{self.lan}:{port}"
+            else:
+                addr = "(no Tailscale connection)"
+            self.addr_var.set(addr)
             self.local_var.set(f"{self.lan}:{port}" if self.lan else "(no local network)")
         self.token_var.set(devices.pairing_token())
 
@@ -253,13 +260,21 @@ class App(ctk.CTk):
             self._qr_img = ctk.CTkImage(light_image=img, dark_image=img, size=(170, 170))
             self.qr_lbl.configure(image=self._qr_img)
 
-        if self._ts_checked and self.lan and not self.cfg.get("allow_lan"):
+        if self._ts_checked and self.lan and not (self.cfg.get("allow_lan") or gateway):
             local_off = "\nLocal IP works only with “home Wi-Fi” switched on in Settings."
         else:
             local_off = ""
-        if not self.ts.installed:
-            self.ts_hint.configure(text="Tailscale isn't installed on this computer. Install it and sign in, "
-                                        "then use the same account on your phone." + local_off)
+        if gateway and not self.ts.online:
+            self.ts_btn.pack_forget()
+            if self.lan:
+                self.ts_hint.grid_remove()
+            else:
+                self.ts_hint.configure(text="No local network address found for router-based Tailscale.")
+                self.ts_hint.grid()
+        elif not self.ts.installed:
+            self.ts_hint.configure(text="Tailscale isn't installed on this computer. Install it and sign in — or if "
+                                        "Tailscale runs on your router, turn on “Tailscale is on my router” in Settings."
+                                        + local_off)
             self.ts_hint.grid()
             self.ts_btn.pack(side="left", padx=(10, 0))
         elif not self.ts.running:
@@ -405,26 +420,30 @@ class App(ctk.CTk):
                           width=180).grid(row=1, column=1, sticky="w", pady=6)
 
         self.sw = {}
-        for i, (key, label) in enumerate([
+        switches = [
                 ("start_with_windows", f"Start TailPrint Time when I {'sign in to Windows' if IS_WIN else 'log in'}"),
                 *([("start_minimized", f"Start hidden in the {'menu bar' if IS_MAC else 'system tray'}")]
                   if IS_WIN or IS_MAC else []),
                 ("notifications", "Show a notification when something prints"),
                 ("allow_lan", "Also allow devices on my home Wi-Fi (not just Tailscale)"),
+                ("tailscale_gateway", "Tailscale is on my router (subnet router — not installed on this PC)"),
                 ("keep_awake", "Keep this computer awake while the server is running"),
-                ("debug_log", "Save a debug log (for troubleshooting)")]):
+                ("debug_log", "Save a debug log (for troubleshooting)")]
+        for i, (key, label) in enumerate(switches):
             var = ctk.BooleanVar(value=bool(self.cfg.get(key)))
             self.sw[key] = var
             ctk.CTkSwitch(box, text=label, variable=var).grid(row=2 + i, column=0, columnspan=2, sticky="w",
-                                                              padx=16, pady=6)
+                                                              padx=16, pady=5)
+        bg_row = 2 + len(switches)
         if background.available():
             self.bg_var = ctk.BooleanVar(value=background.enabled())
             ctk.CTkSwitch(box, text="Print even before anyone signs in to Windows (needs admin approval)",
                           variable=self.bg_var, command=self.toggle_background).grid(
-                row=8, column=0, columnspan=2, sticky="w", padx=16, pady=6)
+                row=bg_row, column=0, columnspan=2, sticky="w", padx=16, pady=5)
 
+        btn_row = bg_row + (1 if background.available() else 0)
         row = ctk.CTkFrame(box, fg_color="transparent")
-        row.grid(row=9, column=0, columnspan=2, sticky="w", padx=16, pady=(10, 16))
+        row.grid(row=btn_row, column=0, columnspan=2, sticky="w", padx=16, pady=(10, 16))
         GoButton(row, "Save", self.save_settings, width=100, height=36).pack(side="left", padx=(0, 8))
         if IS_WIN:
             ctk.CTkButton(row, text="Fix firewall", width=110, **QUIET,
@@ -445,7 +464,7 @@ class App(ctk.CTk):
         except Exception:
             messagebox.showerror(APP_NAME, "Port must be a number between 1024 and 65535.")
             return
-        old = (self.cfg.get("port"), self.cfg.get("allow_lan"))
+        old = (self.cfg.get("port"), self.cfg.get("allow_lan"), self.cfg.get("tailscale_gateway"))
         old_awake = self.cfg.get("keep_awake")
         self.cfg.set(port=port, scale=self.scale_names[self.scale_var.get()],
                      **{k: bool(v.get()) for k, v in self.sw.items()})
@@ -454,7 +473,7 @@ class App(ctk.CTk):
             autostart.apply(self.cfg.get("start_with_windows"))
         except Exception as e:
             self.toast(f"Couldn't change startup setting: {e}")
-        network_changed = old != (port, self.cfg.get("allow_lan"))
+        network_changed = old != (port, self.cfg.get("allow_lan"), self.cfg.get("tailscale_gateway"))
         if network_changed or old_awake != self.cfg.get("keep_awake"):
             threading.Thread(target=self.service.restart, daemon=True).start()
         if network_changed:
@@ -469,7 +488,7 @@ class App(ctk.CTk):
             self.bg_var.set(not on)
             self.toast("Windows didn't allow the change")
             return
-        if on:
+        if on and not self.cfg.get("tailscale_gateway"):
             messagebox.showinfo(APP_NAME, "After approving, also turn on “Run unattended” in Tailscale "
                                           "(tray icon → Preferences), or Tailscale stays off until you sign in.")
         self.after(8000, lambda: self.bg_var.set(background.enabled()))  # show what really happened
@@ -477,7 +496,7 @@ class App(ctk.CTk):
     def fix_firewall(self):
         if not IS_WIN:
             return
-        ok = firewall.allow(self.cfg.get("port"), self.cfg.get("allow_lan"))
+        ok = firewall.allow(self.cfg.get("port"), bool(self.cfg.get("allow_lan") or self.cfg.get("tailscale_gateway")))
         self.toast("Firewall rule updated ✔" if ok else "Couldn't update the firewall rule")
 
     def check_updates(self):

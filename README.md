@@ -106,6 +106,13 @@ If the server gets a new local address while Tailscale is down and your app hasn
 **Local IP** into the app, or give the server a fixed address in your router. The web print page, guest passes and the
 iPhone app don't switch by themselves.
 
+## Tailscale on your router (subnet router)
+If Tailscale runs on your gateway router instead of on the printer computer, turn on **Tailscale is on my router**
+in the server's Settings (`tailprint-time-server set gateway on`) and, on Windows, let it update the firewall. The
+server then accepts routed connections from your Tailscale subnet router (and private subnets), uses its local IP for
+pairing and web print links, and stops asking you to install Tailscale on that computer. Pair your devices normally;
+the apps still verify the server's token before sending your token to a private address.
+
 ## Held jobs: print when you're there
 On the phone, turn on **Hold until I scan the printer's QR** and the job waits on the server. It comes out only when you, at the
 printer, scan its QR code, so nobody else picks up your pages.

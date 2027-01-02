@@ -93,3 +93,67 @@ def test_a_new_local_address_is_remembered(monkeypatch):
     cfg.add(cl.Server(**SERVER))
     cl.list_printers(cfg.find("Laptop"))
     assert cl.ClientConfig().find("Laptop").local == "192.168.1.99:8631"
+
+
+def test_gateway_mode_allows_private_lan_ips():
+    app = app_from("192.168.1.30", allow_lan=False, tailscale_gateway=True)
+    token = devices.pairing_token()
+    assert ask(app, token).json()["proof"] == devices.proof(token, "abc")
+    assert app.get("/printers", headers={"X-Token": token}).status_code == 200
+
+
+def test_gateway_mode_allows_tailscale_only_guest_pass_from_router_ip():
+    from tailprint import guests
+    g = guests.create("Visitor", hours=1, jobs=2, lan=False)
+    app_off = app_from("192.168.1.1", allow_lan=False, tailscale_gateway=False)
+    assert app_off.get("/printers", headers={"X-Token": g.token}).status_code == 403
+    app_on = app_from("192.168.1.1", allow_lan=False, tailscale_gateway=True)
+    assert app_on.get("/printers", headers={"X-Token": g.token}).status_code == 200
+    app_lan_only = app_from("192.168.1.1", allow_lan=True, tailscale_gateway=False)
+    assert app_lan_only.get("/printers", headers={"X-Token": g.token}).status_code == 403
+
+
+def test_webprint_link_falls_back_to_lan_ip_without_tailscale(monkeypatch):
+    from tailprint import webprint
+    monkeypatch.setattr(netutil, "tailscale_info", lambda: netutil.TailscaleInfo())
+    monkeypatch.setattr(netutil, "lan_ip", lambda: "192.168.1.44")
+    cfg = Config()
+    cfg.set(port=8631)
+    assert webprint.link(cfg, "tok").startswith("http://192.168.1.44:8631/#k=tok")
+
+
+def test_lan_url_without_local_still_verifies_proof(monkeypatch):
+    net = Net(monkeypatch, usual_up=True, holds="not-ours")
+    srv = cl.Server(name="Gateway", url="192.168.1.20:8631", token="secret", local="")
+    try:
+        cl._request("GET", srv, "/printers")
+        raise AssertionError("should not have sent")
+    except cl.Unreachable:
+        pass
+    assert net.sent == []
+
+
+def test_lan_url_matching_local_still_verifies_proof(monkeypatch):
+    net = Net(monkeypatch, usual_up=True, holds="not-ours")
+    srv = cl.Server(name="Gateway", url="192.168.1.20:8631", token="secret", local="192.168.1.20:8631")
+    try:
+        cl._request("GET", srv, "/printers")
+        raise AssertionError("should not have sent")
+    except cl.Unreachable:
+        pass
+    assert net.sent == []
+
+
+def test_cli_set_gateway_and_info(monkeypatch, capsys):
+    from tailprint import server_cli
+    monkeypatch.setattr(netutil, "tailscale_info", lambda: netutil.TailscaleInfo())
+    monkeypatch.setattr(netutil, "lan_ip", lambda: "192.168.1.20")
+    assert server_cli.main(["set", "gateway", "on"]) == 0
+    assert Config().get("tailscale_gateway") is True
+    capsys.readouterr()
+    assert server_cli.main(["info"]) == 0
+    out = capsys.readouterr().out
+    assert "192.168.1.20:8631 (via router)" in out
+    assert "Tailscale via router (subnet router)" in out
+    assert "Tailscale isn't installed" not in out
+

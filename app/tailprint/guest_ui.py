@@ -127,7 +127,7 @@ def build_guests(app, page):
     def create():
         g = guests.create(name.get() or "Guest", HOURS[hours.get()], int(prints.get().split()[0]),
                           lan=bool(wifi.get()))
-        if g.lan and IS_WIN and not app.cfg.get("allow_lan"):
+        if g.lan and IS_WIN and not (app.cfg.get("allow_lan") or app.cfg.get("tailscale_gateway")):
             # the server still refuses everyone on Wi-Fi except holders of a live Wi-Fi pass
             port = app.cfg.get("port")
             threading.Thread(target=firewall.allow, args=(port, True), daemon=True).start()

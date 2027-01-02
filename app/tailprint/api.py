@@ -41,9 +41,10 @@ def create_app(cfg, jobs, on_job=lambda job: None) -> FastAPI:
             if throttle.blocked(host):
                 return refuse(429, "Too many wrong tokens. Wait a few minutes and try again")
             throttle.fail(host)
-        if not netutil.allowed(host, cfg.get("allow_lan")) and not lan_guest(request, host, guest):
+        lan_ok = bool(cfg.get("allow_lan") or cfg.get("tailscale_gateway"))
+        if not netutil.allowed(host, lan_ok) and not lan_guest(request, host, guest):
             return refuse(403, "Only Tailscale devices are allowed")
-        if guest and not guest.lan and not netutil.allowed(host, False):
+        if guest and not guest.lan and not netutil.allowed(host, bool(cfg.get("tailscale_gateway"))):
             return refuse(403, "This guest pass only works over Tailscale")
         if owner:  # only after the network checks: a refused request must not claim the pairing code
             try:

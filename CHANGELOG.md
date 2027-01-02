@@ -3,6 +3,13 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## 1.4.14
+
+**Android app**
+
+- **Smaller, faster app:** code optimisation and shrinking are now enabled for release builds.
+- **Android 15 & 16 display polish:** migrated edge-to-edge system bar handling to Android's current APIs and updated Material components.
+
 ## 1.4.13
 
 **Android app: this version installs as a second app**

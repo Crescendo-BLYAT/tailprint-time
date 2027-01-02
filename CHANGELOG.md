@@ -3,6 +3,13 @@
 The newest version goes on top. The **Release** workflow copies a version's section into its GitHub
 release, so write it for the people who install the app. Start each section with `## 1.2.3`.
 
+## 1.4.15
+
+**Tailscale on your router (subnet router)**
+
+- **No Tailscale needed on the printer PC:** turn on **Tailscale is on my router** in the server's Settings (`tailprint-time-server set gateway on`) and accept the firewall update on Windows. The server uses its local IP for pairing and web print links and accepts routed connections from your Tailscale gateway.
+- **Android & desktop apps:** fixed remote printing to a gateway-routed server when your phone is on another Wi-Fi network, and kept the server-proof check active whenever connecting to a private IP.
+
 ## 1.4.14
 
 **Android app**

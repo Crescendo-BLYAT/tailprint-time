@@ -1,6 +1,6 @@
 ; Inno Setup 6 script: builds TailPrintTime-Setup-x.y.z.exe  (a PC is a Server or a Client, picked during setup)
 #define MyAppName "TailPrint Time"
-#define MyAppVersion "1.4.14"
+#define MyAppVersion "1.4.15"
 #define ServerExe "TailPrintTimeServer.exe"
 #define ClientExe "TailPrintTimeClient.exe"
 ; Windows caches icons by file path: give the shortcuts their own file, and rename it if the art changes again

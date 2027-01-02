@@ -136,7 +136,7 @@ def _error_text(r: requests.Response) -> str:
     if r.status_code == 401:
         return "Wrong token"
     if r.status_code == 403:
-        return "The server refused this computer (connect through Tailscale, or enable 'home Wi-Fi' on the server)"
+        return "The server refused this computer (connect through Tailscale, or enable 'home Wi-Fi' or 'Tailscale is on my router' on the server)"
     try:
         return r.json().get("detail") or f"HTTP {r.status_code}"
     except Exception:
@@ -158,6 +158,11 @@ def _answers(base: str) -> bool:
         return False
 
 
+def _is_lan_base(base: str) -> bool:
+    u = urllib.parse.urlparse(base)
+    return netutil.is_lan_ip(u.hostname or "")
+
+
 def _check_local(server: Server, base: str):
     """The local address is plain HTTP and, on another network, may belong to a stranger. So whoever is
     there has to show it already holds our token before we send it."""
@@ -168,8 +173,8 @@ def _check_local(server: Server, base: str):
     except requests.RequestException:
         raise Unreachable(f"Can't reach {name} through Tailscale or on the local network. Is the server running?")
     if r.status_code == 403:
-        raise Unreachable(f"{name} is on this network but refuses local devices. Turn on 'home Wi-Fi' in the "
-                          "server's Settings")
+        raise Unreachable(f"{name} is on this network but refuses local devices. Turn on 'home Wi-Fi' or "
+                          "'Tailscale is on my router' in the server's Settings")
     if r.status_code == 401:
         raise Unreachable("Wrong token")
     try:
@@ -183,7 +188,13 @@ def _check_local(server: Server, base: str):
 def _pick(server: Server) -> str:
     """The address to use now: the usual one, or the local one while that can't be reached."""
     usual, local = server.base, _base(server.local)
-    if not local or (usual != local and _answers(usual)):
+    if not local or usual == local:
+        if _is_lan_base(usual):
+            _check_local(server, usual)
+        return usual
+    if _answers(usual):
+        if _is_lan_base(usual):
+            _check_local(server, usual)
         return usual
     _check_local(server, local)
     return local

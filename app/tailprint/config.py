@@ -8,6 +8,7 @@ DEFAULTS = {
     "port": 8631,
     "debug_log": False,            # write a log file for troubleshooting
     "allow_lan": False,            # also accept devices on the home Wi-Fi (private IPs)
+    "tailscale_gateway": False,    # Tailscale runs on the gateway router (subnet router), not on this PC
     "default_printer": "",
     "printer_enabled": {},         # name -> bool (absent = on for real printers, off for virtual ones)
     "start_with_windows": True,

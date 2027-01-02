@@ -25,13 +25,25 @@ def cmd_info(cfg, args):
     print(f"{APP_NAME} server {__version__}")
     lan = netutil.lan_ip()
     port = cfg.get("port")
-    print(f"  Address : {f'{ts.dns or ts.ip}:{port}' if ts.online else '(no Tailscale connection)'}")
+    gateway = bool(cfg.get("tailscale_gateway"))
+    lan_on = bool(cfg.get("allow_lan"))
+    if ts.online:
+        addr = f"{ts.dns or ts.ip}:{port}"
+    elif gateway and lan:
+        addr = f"{lan}:{port} (via router)"
+    else:
+        addr = "(no Tailscale connection)"
+    print(f"  Address : {addr}")
     print(f"  Local IP: {f'{lan}:{port}' if lan else '(no local network)'}")
     print(f"  Token   : {token}  (for one new device)")
-    print(f"  Network : Tailscale only" + (" + home LAN" if cfg.get("allow_lan") else "  (for Local IP: tailprint-time-server set lan on)"))
-    if not ts.installed:
+    if gateway:
+        print("  Network : Tailscale via router (subnet router)" + (" + home LAN" if lan_on else ""))
+    else:
+        print("  Network : Tailscale only" + (" + home LAN" if lan_on else "  (for Local IP: tailprint-time-server set lan on)"))
+    if not gateway and not ts.installed:
         print("  ! Tailscale isn't installed on this computer (https://tailscale.com/download)")
-    elif not ts.running:
+        print("    If Tailscale runs on your router: tailprint-time-server set gateway on")
+    elif not gateway and not ts.running:
         print("  ! Tailscale is installed but not connected (sudo tailscale up)")
     print(f"\nPairing link (paste into the client, or scan the QR in the Android app):\n  {link}\n")
     _print_qr(link)
@@ -136,6 +148,8 @@ def cmd_set(cfg, args):
         cfg.set(port=port)
     elif key == "lan":
         cfg.set(allow_lan=val.lower() in ("on", "yes", "true", "1"))
+    elif key == "gateway":
+        cfg.set(tailscale_gateway=val.lower() in ("on", "yes", "true", "1"))
     elif key == "scale":
         if val not in ("fit", "shrink", "none"):
             print("scale must be fit, shrink or none", file=sys.stderr)
@@ -261,9 +275,9 @@ def main(argv=None):
                       ("default", "set the default printer")):
         sp = sub.add_parser(name, help=hlp)
         sp.add_argument("name", help="printer name (see `printers`)")
-    sp = sub.add_parser("set", help="change a setting: port N | lan on/off | scale fit/shrink/none | awake on/off | debug on/off | "
+    sp = sub.add_parser("set", help="change a setting: port N | lan on/off | gateway on/off | scale fit/shrink/none | awake on/off | debug on/off | "
                                     "reverse-backs/normal-backs PRINTER (two-sided by hand)")
-    sp.add_argument("key", choices=["port", "lan", "scale", "awake", "debug", "reverse-backs",
+    sp.add_argument("key", choices=["port", "lan", "gateway", "scale", "awake", "debug", "reverse-backs",
                                    "normal-backs"])
     sp.add_argument("value")
     sp = sub.add_parser("qr", help="the QR code that releases held jobs at a printer")

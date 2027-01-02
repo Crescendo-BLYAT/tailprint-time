@@ -10,7 +10,7 @@ val playStore = project.findProperty("playStore") == "true"
 
 android {
     namespace = "com.crescendotime.tailprinttime"
-    compileSdk = if (playStore) 36 else 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.crescendotime.tailprinttime"
@@ -37,6 +37,12 @@ android {
     // The released APK is a release build, signed with that same key so it installs over earlier ones.
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -48,9 +54,10 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.core:core-ktx:1.16.0")
+    implementation("androidx.activity:activity-ktx:1.10.1")
+    implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("com.google.android.material:material:1.14.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.work:work-runtime:2.9.1")

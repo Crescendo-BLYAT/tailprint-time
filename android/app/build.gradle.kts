@@ -16,8 +16,8 @@ android {
         applicationId = "com.crescendotime.tailprinttime"
         minSdk = 26
         targetSdk = if (playStore) 36 else 35
-        versionCode = 1041400
-        versionName = "1.4.14"
+        versionCode = 1041500
+        versionName = "1.4.15"
         buildConfigField("boolean", "PLAY_STORE", "$playStore")
     }
     buildFeatures { buildConfig = true }
